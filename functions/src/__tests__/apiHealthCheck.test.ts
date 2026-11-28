@@ -1,4 +1,4 @@
-import { getLastScheduledTick, evaluateSchedulerStatus, resolveFailureStatus, evaluateCalendarSyncStatus } from "../handlers/https/apiHealthCheck";
+import { getLastScheduledTick, evaluateSchedulerStatus, resolveFailureStatus, evaluateCalendarSyncStatus, evaluateVehicleApiProbe } from "../handlers/https/apiHealthCheck";
 
 // 평일 08~18시 매시 정각 (예약 알림과 동일)
 const WEEKDAY_BIZ = { days: [1, 2, 3, 4, 5], startHour: 8, endHour: 18 };
@@ -178,5 +178,46 @@ describe("apiHealthCheck — 캘린더 동기화 판정", () => {
         }));
         // excludedCount는 제외된 차량 전체가 아니라 그중 실패 상태인 것만 센다
         expect(r.statusDetail).toContain("실패 5대는 동기화 미작동으로 제외");
+    });
+});
+
+describe("apiHealthCheck — 외부 연동 API 판정 (evaluateVehicleApiProbe)", () => {
+    it("키 없는 요청이 401로 거절되면 정상 — 재작성·서비스·핸들러가 모두 살아 있다", () => {
+        const r = evaluateVehicleApiProbe({ httpStatus: 401 }, 3);
+        expect(r.status).toBe("ok");
+        expect(r.detail).toBe("키 보유 기관 3곳");
+    });
+
+    it("키 보유 기관이 0곳이어도 401이면 정상", () => {
+        expect(evaluateVehicleApiProbe({ httpStatus: 401 }, 0).status).toBe("ok");
+    });
+
+    it("200은 정상이 아니다 — 키 없이 데이터가 나갔다는 뜻이다", () => {
+        const r = evaluateVehicleApiProbe({ httpStatus: 200 }, 1);
+        expect(r.status).toBe("error");
+        expect(r.detail).toContain("HTTP 200 (기대값 401)");
+    });
+
+    it("404(재작성 어긋남)·5xx는 키 보유 기관이 있으면 에러", () => {
+        expect(evaluateVehicleApiProbe({ httpStatus: 404 }, 1).status).toBe("error");
+        expect(evaluateVehicleApiProbe({ httpStatus: 500 }, 2).status).toBe("error");
+    });
+
+    it("키 보유 기관이 0곳이면 고장이어도 노랑으로 낮춘다 — 영향받는 곳이 없다", () => {
+        const r = evaluateVehicleApiProbe({ httpStatus: 503 }, 0);
+        expect(r.status).toBe("degraded");
+        expect(r.detail).toBe("HTTP 503 (기대값 401) — 키 보유 기관 0곳");
+    });
+
+    it("응답 없음도 실패로 본다", () => {
+        const r = evaluateVehicleApiProbe({ failure: "응답 없음 (5초 초과)" }, 1);
+        expect(r.status).toBe("error");
+        expect(r.detail).toContain("응답 없음");
+    });
+
+    it("키 수를 못 셌으면 보수적으로 에러", () => {
+        const r = evaluateVehicleApiProbe({ httpStatus: 502 }, null);
+        expect(r.status).toBe("error");
+        expect(r.detail).toContain("키 보유 기관 수 확인 실패");
     });
 });

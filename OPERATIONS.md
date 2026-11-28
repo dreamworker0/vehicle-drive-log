@@ -74,6 +74,11 @@ Google 캘린더 연동은 키가 아니라 **Functions 서비스 계정에 캘�
 >
 > 스케줄 함수의 생존 확인은 `npx tsx scripts/check-health-heartbeats.ts`가
 > `_health/*` 하트비트를 읽어 `apiHealthCheck`의 활성 창 판정을 그대로 재현합니다(읽기 전용).
+>
+> 슈퍼관리자 대시보드 헬스 체크의 **외부 연동 API** 칸은 기관용 `/api/v1/vehicles`를 키 없이
+> 불러 401 거절이 오는지 봅니다. 그래서 헬스 체크를 돌릴 때마다 `vehicleStatusApi`에 401 요청 로그가
+> 한 줄씩 남고, `npm run health`는 이를 요청 에러로 셉니다. 이 줄은 장애가 아닙니다. 키 보유 기관이
+> 0곳이면 고장이어도 노랑으로만 표시합니다.
 
 ### 주간 확인
 
