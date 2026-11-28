@@ -2,7 +2,7 @@
 
 > **자동 생성 문서** — `scripts/generate-functions-doc.ts`로 생성됨
 >
-> 마지막 업데이트: 2026. 11. 28. 오후 12:49:43
+> 마지막 업데이트: 2026. 11. 29. 오전 2:59:25
 >
 > 총 함수 수: **83개**
 
@@ -340,7 +340,7 @@
 | 항목 | 내용 |
 |------|------|
 | **파일** | `functions/src/handlers/https/apiHealthCheck.ts` |
-| **설명** | 외부 API(Tmap, Gemini, 이메일, Discord) 및 Firestore·스케줄러 하트비트 종합 점검 |
+| **설명** | 외부 API(Tmap, Gemini, 이메일, Discord) 및 Firestore·스케줄러 하트비트 종합 점검. 기관 외부 연동 API(`/api/v1/vehicles`)는 키 없이 불러 401이 오면 정상으로 보고(DB 읽기 없음), 키 보유 기관이 0곳이면 고장이어도 노랑으로 낮춘다 |
 | **인증** | superAdmin |
 | **반환값** | `{ status: "ok" | "degraded", services: Record<string, boolean> }` |
 

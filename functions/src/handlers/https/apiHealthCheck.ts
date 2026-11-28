@@ -13,6 +13,7 @@ import { getStorage } from "firebase-admin/storage";
 import { log, requireSuperAdmin } from "../../utils/helpers";
 import { toKSTDate } from "../../utils/kstDate";
 import { MAX_FAIL_COUNT } from "../../services/calendar/calendarFailTracking";
+import { API_KEYS_COLLECTION } from "../../services/externalApi/apiKeys";
 
 const TMAP_API_KEY = defineString("TMAP_API_KEY");
 const HOLIDAY_API_KEY = defineString("HOLIDAY_API_KEY");
@@ -352,6 +353,91 @@ export function evaluateCalendarSyncStatus(s: CalendarSyncStatus): {
     };
 }
 
+/**
+ * 외부 연동 API(vehicleStatusApi) 점검 주소.
+ *
+ * Cloud Run 서비스를 바로 부르지 않고 **기관이 쓰는 주소 그대로** Hosting을 거친다 —
+ * 이 기능은 Hosting 재작성(`/api/v1/vehicles` → `vehiclestatusapi`)이 따로 있어서, 재작성이
+ * 어긋나면 앱 화면은 멀쩡한데 기관 스크립트만 깨진다. 그걸 잡으려는 점검이다.
+ */
+const VEHICLE_API_PROBE_URL = "https://drivelog.socialprism.co.kr/api/v1/vehicles";
+
+/** 외부 연동 API 점검 결과 — 응답을 받았으면 상태 코드, 못 받았으면 실패 사유 */
+export type VehicleApiProbe = { httpStatus: number } | { failure: string };
+
+/**
+ * 외부 연동 API 점검 → 신호등 판정 (순수 함수).
+ *
+ * 키 없이 GET을 보내면 핸들러는 **DB를 읽기 전에** 401로 거절한다. 그래서 401이 정상이다 —
+ * Hosting 재작성·Cloud Run 서비스·핸들러가 모두 살아 있다는 뜻이다. 그 밖의 응답(404·5xx)이나
+ * 응답 없음은 이상이다.
+ *
+ * 다만 이 기능은 기관이 직접 켜는 선택 기능이라, 키를 가진 기관이 0곳이면 고장 나도 영향받는
+ * 곳이 없다. 그때는 노랑으로 낮춘다 — 아무도 안 쓰는 기능 때문에 대시보드가 빨개지면 경보가
+ * 무뎌진다(캘린더 판정을 비율로 바꾼 것과 같은 이유). 키 수를 못 셌으면 보수적으로 빨강.
+ */
+export function evaluateVehicleApiProbe(
+    probe: VehicleApiProbe,
+    keyCount: number | null,
+): { status: "ok" | "degraded" | "error"; detail: string } {
+    const keyText = keyCount === null ? "키 보유 기관 수 확인 실패" : `키 보유 기관 ${keyCount}곳`;
+
+    if ("httpStatus" in probe && probe.httpStatus === 401) {
+        return { status: "ok", detail: keyText };
+    }
+
+    const reason = "httpStatus" in probe
+        ? `HTTP ${probe.httpStatus} (기대값 401)`
+        : probe.failure;
+    return {
+        status: keyCount === 0 ? "degraded" : "error",
+        detail: `${reason} — ${keyText}`,
+    };
+}
+
+/** 외부 연동 API에 키 없이 GET을 보낸다 — 401 거절은 DB를 읽지 않으므로 비용이 없다 */
+async function probeVehicleApi(): Promise<VehicleApiProbe> {
+    try {
+        const response = await fetch(VEHICLE_API_PROBE_URL, {
+            method: "GET",
+            signal: AbortSignal.timeout(PING_TIMEOUT_MS),
+        });
+        return { httpStatus: response.status };
+    } catch (err: unknown) {
+        return {
+            failure: isTimeoutError(err)
+                ? `응답 없음 (${PING_TIMEOUT_MS / 1000}초 초과)`
+                : ((err as Error).message || "요청 실패").substring(0, 200),
+        };
+    }
+}
+
+/** 외부 연동 키를 가진 기관 수 — 기관당 키는 하나라 문서 수가 곧 기관 수다 */
+async function countExternalApiKeys(): Promise<number | null> {
+    try {
+        const snap = await getFirestore().collection(API_KEYS_COLLECTION).count().get();
+        return snap.data().count;
+    } catch {
+        return null;
+    }
+}
+
+async function checkVehicleApi(): Promise<ApiHealthResult> {
+    const start = Date.now();
+    const [probe, keyCount] = await Promise.all([probeVehicleApi(), countExternalApiKeys()]);
+    const latencyMs = Date.now() - start;
+    const { status, detail } = evaluateVehicleApiProbe(probe, keyCount);
+    return {
+        name: "vehicleStatusApi",
+        displayName: "외부 연동 API",
+        status,
+        latencyMs,
+        // 정상일 때도 키 보유 기관 수를 보여 준다 — 빨강이 떴을 때 얼마나 급한지 판단하는 근거다
+        error: detail,
+        checkedAt: new Date().toISOString(),
+    };
+}
+
 /** Firebase Auth 핑 — 사용자 1명 조회 */
 async function pingAuth(): Promise<void> {
     const auth = getAuth();
@@ -516,10 +602,12 @@ export const apiHealthCheck = onCall(
         ]);
 
         // 내부 서비스 핑 (병렬)
-        const [firestoreResult, authResult, storageResult] = await Promise.all([
+        // 외부 연동 API는 우리가 내주는 서비스라 '외부 API'(우리가 부르는 쪽)가 아니라 여기에 둔다
+        const [firestoreResult, authResult, storageResult, vehicleApiResult] = await Promise.all([
             pingApi("firestore", "Firestore DB", pingFirestore),
             pingApi("auth", "Firebase Auth", pingAuth),
             pingApi("storage", "Cloud Storage", pingStorage),
+            checkVehicleApi(),
         ]);
 
         // Calendar Sync 상태 (핑이 아니라 DB 조회)
@@ -570,7 +658,7 @@ export const apiHealthCheck = onCall(
             // 스케줄러 체크 실패 시 무시
         }
 
-        const internalResults = [firestoreResult, authResult, storageResult, calendarSyncResult, ...schedulerResults];
+        const internalResults = [firestoreResult, authResult, storageResult, vehicleApiResult, calendarSyncResult, ...schedulerResults];
         const allResults = [...externalResults, ...internalResults];
 
         const errorCount = allResults.filter(r => r.status === "error").length;
