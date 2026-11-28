@@ -80,6 +80,7 @@
 | Gemini OCR 연동 | [gemini-ocr-integration](.agent/skills/gemini-ocr-integration/SKILL.md) |
 | 배포 전 점검 · 배포 | `/deploy` 워크플로 ([deploy.md](.agent/workflows/deploy.md)) |
 | 코드 정리 (미사용 코드·패키지) | `/cleanup` 워크플로 ([cleanup.md](.agent/workflows/cleanup.md)) |
+| 왜 이렇게 만들었나 · 구조 설명 · 변경의 파급 범위 · 반복 실수 막기 | `/why`·`/how`·`/blast-radius`·`/correct` 워크플로 — 판단 기준은 [engineering-principles](.agent/rules/engineering-principles.md) (pstack에서 골라 흡수) |
 
 위 테이블의 스킬은 모두 `.claude/skills/`로 동기화되어 Claude Code에서 자동 발동된다. `.agent/workflows/`도 `.claude/commands/`로 동기화되어 `/deploy`, `/cleanup`, `/rollback` 등 **슬래시 커맨드**로 사용할 수 있다. 두 브리지 모두 `scripts/sync-claude-agents.ts`가 생성하므로 **원본은 항상 `.agent/`에서만 수정**하고 `npm run sync:agents`로 재생성한다 (CI가 `--check`로 강제).
 
