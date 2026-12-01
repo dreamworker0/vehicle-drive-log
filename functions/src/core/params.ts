@@ -25,6 +25,13 @@ import { defineSecret } from "firebase-functions/params";
  */
 export const GEMINI_API_KEY = defineSecret("GEMINI_API_KEY");
 
+/**
+ * Anthropic Claude API 키 — core/claude 사용 함수(askAI) (2026-12-01).
+ * 시스템관리자가 AI 설정에서 Claude를 고른 기능만 이 키로 부른다. 기본은 Gemini라 평소에는 쓰지 않는다.
+ * 배포 전에 Secret Manager에 있어야 한다(`firebase functions:secrets:set ANTHROPIC_API_KEY`).
+ */
+export const ANTHROPIC_API_KEY = defineSecret("ANTHROPIC_API_KEY");
+
 /** Gmail SMTP 앱 비밀번호 — core/mailer 사용 함수 전부 */
 export const GMAIL_APP_PASSWORD = defineSecret("GMAIL_APP_PASSWORD");
 

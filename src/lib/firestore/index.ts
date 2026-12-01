@@ -161,6 +161,7 @@ export {
     getUserByEmail,
     addSuperAdmin,
     removeSuperAdmin,
+    getAiSettings,
 } from './superAdmin';
 
 // 일별일지 쿼리 (Daily Log Queries)

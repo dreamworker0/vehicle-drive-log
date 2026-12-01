@@ -2,7 +2,7 @@
  * Firestore — 슈퍼관리자 관리 관련 함수
  */
 import {
-    doc, updateDoc,
+    doc, updateDoc, getDoc,
     collection, query, where, getDocs,
     limit, serverTimestamp, getCountFromServer,
     type DocumentData,
@@ -10,6 +10,7 @@ import {
 import { db } from '../firebase';
 import { captureError } from '../sentry';
 import { actorStamp } from './actorStamp';
+import { normalizeAiProviders, type AiProviders } from '../../../shared/aiProviders';
 
 /** 전체 슈퍼관리자 목록 조회 */
 export const getSuperAdmins = async () => {
@@ -85,6 +86,21 @@ export const removeSuperAdmin = async (uid: string, currentAdminCount: number) =
         });
     } catch (error) {
         captureError(error as Error, { context: 'removeSuperAdmin', uid });
+        throw error;
+    }
+};
+
+/**
+ * AI 공급자 설정 조회 — system/aiSettings (시스템관리자만 읽기, 쓰기는 setAiSettings 콜러블).
+ * 문서가 없거나 값이 빠졌으면 기본값(Gemini)으로 채운다.
+ */
+export const getAiSettings = async (): Promise<{ providers: AiProviders; updatedAt: Date | null }> => {
+    try {
+        const snap = await getDoc(doc(db, 'system', 'aiSettings'));
+        const ts = snap.get('updatedAt') as { toDate?: () => Date } | undefined;
+        return { providers: normalizeAiProviders(snap.get('providers')), updatedAt: ts?.toDate?.() ?? null };
+    } catch (error) {
+        captureError(error, { context: 'getAiSettings' });
         throw error;
     }
 };

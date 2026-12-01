@@ -1,4 +1,5 @@
 import DashboardApiHealth from './dashboard/DashboardApiHealth';
+import AiSettingsCard from './AiSettingsCard';
 
 export default function ApiHealthPage() {
     return (
@@ -12,6 +13,8 @@ export default function ApiHealthPage() {
             <div className="bg-surface-50 dark:bg-surface-900/50 p-6 rounded-2xl border border-surface-100 dark:border-surface-700 shadow-sm">
                 <DashboardApiHealth />
             </div>
+
+            <AiSettingsCard />
         </div>
     );
 }

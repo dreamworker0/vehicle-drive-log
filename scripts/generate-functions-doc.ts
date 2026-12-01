@@ -295,10 +295,19 @@ const FUNCTIONS: FunctionEntry[] = [
     name: 'askAI',
     type: 'onCall',
     file: 'handlers/callable/askAI.ts',
-    description: 'FAQ·매뉴얼 기반 Gemini AI 답변 (앱 내 "AI에게 물어보기" 기능)',
+    description: 'FAQ·매뉴얼 기반 AI 답변 (앱 내 "AI에게 물어보기" 기능). 기본 Gemini, AI 설정에서 Claude를 고르면 Claude 먼저·실패 시 Gemini',
     auth: '인증 필수',
     params: '{ question: string }',
-    returns: '{ answer: string, faqId: string | null, confidence: number }',
+    returns: '{ answer: string }',
+  },
+  {
+    name: 'setAiSettings',
+    type: 'onCall',
+    file: 'handlers/callable/setAiSettings.ts',
+    description: '기능마다 AI 공급자(Gemini/Claude)를 고른다 — system/aiSettings에 저장, 최근 20건 변경 기록',
+    auth: 'superAdmin',
+    params: '{ providers: { askAI: "gemini" | "claude" } }',
+    returns: '{ providers }',
   },
 
   // ── 통계·정리 ──

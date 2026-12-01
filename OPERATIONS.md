@@ -26,7 +26,7 @@
 
 | 위치 | 이름 | 교체 절차 |
 |---|---|---|
-| GCP Secret Manager | `GEMINI_API_KEY` · `GMAIL_APP_PASSWORD` · `EMAILJS_PRIVATE_KEY` · `ALIMTALK_PROXY_TOKEN` · `SLACK_CLIENT_ID` · `SLACK_CLIENT_SECRET` · `SLACK_SIGNING_SECRET` · `SLACK_STATE_SECRET` · `SLACK_TOKEN_ENC_KEY` | 새 버전 추가 → master에 아무 변경이나 머지해 재배포(함수는 배포 시점의 최신 버전을 쓴다) → 옛 버전 비활성화 → 하루 뒤 삭제. 비활성 버전도 삭제 전까지는 보관 요금이 나올 수 있다 |
+| GCP Secret Manager | `GEMINI_API_KEY` · `ANTHROPIC_API_KEY` · `GMAIL_APP_PASSWORD` · `EMAILJS_PRIVATE_KEY` · `ALIMTALK_PROXY_TOKEN` · `SLACK_CLIENT_ID` · `SLACK_CLIENT_SECRET` · `SLACK_SIGNING_SECRET` · `SLACK_STATE_SECRET` · `SLACK_TOKEN_ENC_KEY` | 새 버전 추가 → master에 아무 변경이나 머지해 재배포(함수는 배포 시점의 최신 버전을 쓴다) → 옛 버전 비활성화 → 하루 뒤 삭제. 비활성 버전도 삭제 전까지는 보관 요금이 나올 수 있다 |
 | GitHub Actions Secrets | `ENV_FILE`(프론트 `.env`) · `FUNCTIONS_ENV_FILE`(`functions/.env`) · `FIREBASE_SERVICE_ACCOUNT` · `SENTRY_AUTH_TOKEN` · `GEMINI_API_KEY`(PR 리뷰용) | 저장소 Settings → Secrets에서 교체. 다음 배포부터 반영 |
 | `functions/.env` 값 | `DISCORD_WEBHOOK_URL` · `TMAP_API_KEY` · `HOLIDAY_API_KEY` 등 (목록은 `functions/.env.example`) | `FUNCTIONS_ENV_FILE` Secret을 고친다 — 로컬 파일은 배포에 쓰이지 않는다 |
 
@@ -303,6 +303,7 @@ npx tsx ../scripts/backfillMonthlyStats.ts --apply --months=12  # 최근 12개�
 | 키 | 갱신 주기 | 갱신 방법 |
 |----|----------|----------|
 | `GEMINI_API_KEY` | API 키 변경 시 | `firebase functions:secrets:set GEMINI_API_KEY`(Secret Manager) → 다음 배포에서 반영 (2026-09-02부터 `functions/.env`에 두지 않는다 — 같은 키가 있으면 이름 충돌로 배포 거부) |
+| `ANTHROPIC_API_KEY` | API 키 변경·크레딧 계정 변경 시 | `firebase functions:secrets:set ANTHROPIC_API_KEY` → 다음 배포에서 반영. askAI가 이 값을 선언하므로 **Claude를 쓰지 않아도 시크릿은 있어야 배포된다**(2026-12-01). 처음 만들 때는 런타임 계정(`…-compute@developer.gserviceaccount.com`)에 이 시크릿의 `roles/secretmanager.secretAccessor`를 직접 붙인다 — CI 배포 계정은 IAM을 바꿀 수 없어 배포가 `setIamPolicy` 403으로 멈춘다(GEMINI_API_KEY 이관 때와 같은 일). 기능마다 Claude를 쓸지는 시스템관리자 › 헬스 체크 › AI 사용 설정에서 고른다(기본 Gemini) |
 | `EMAILJS_*` | 키 만료 시 | EmailJS 대시보드에서 재발급 → `.env` 수정 |
 | `VITE_TMAP_API_KEY` | 키 만료 시 | 티맵 개발자센터에서 재발급 → `.env` 수정 → 빌드+배포 (⚠️ 이름이 `..._APP_KEY`가 아니다 — 틀리면 경로 탐색이 **에러 없이** 죽는다) |
 | `VITE_SENTRY_DSN` | 프로젝트 변경 시 | Sentry 대시보드 → `.env` 수정 → 빌드+배포 |

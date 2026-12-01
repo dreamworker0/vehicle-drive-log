@@ -128,8 +128,11 @@ export { notifyNewFeedback } from "./handlers/triggers/notifyNewFeedback";
 // 피드백 답변 발송 (슈퍼관리자 → 사용자 알림)
 export { sendFeedbackReply } from "./handlers/callable/sendFeedbackReply";
 
-// AI에게 물어보기 (FAQ 기반 Gemini 답변)
+// AI에게 물어보기 (FAQ 기반 답변 — 기본 Gemini, 시스템관리자가 Claude로 바꿀 수 있다)
 export { askAI } from "./handlers/callable/askAI";
+
+// AI 공급자 설정 (시스템관리자 — 기능마다 Gemini/Claude)
+export { setAiSettings } from "./handlers/callable/setAiSettings";
 
 // 슈퍼관리자 API 헬스 체크
 export { apiHealthCheck } from "./handlers/https/apiHealthCheck";
