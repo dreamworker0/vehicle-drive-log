@@ -13,7 +13,12 @@ const mockCheckDailyOcrQuota = jest.fn().mockResolvedValue(undefined);
 jest.mock('../core/gemini', () => ({
     generateAiContent: (...args: unknown[]) => mockGenerateAiContent(...args),
 }));
-jest.mock('../core/params', () => ({ GEMINI_API_KEY: {} }));
+jest.mock('../core/params', () => ({ GEMINI_API_KEY: {}, ANTHROPIC_API_KEY: {} }));
+// AI 공급자 설정 — 기본 Gemini. Claude 경로는 아래 'askAI — Claude 설정' 묶음에서 바꾼다
+const mockGetAiProvider = jest.fn().mockResolvedValue('gemini');
+jest.mock('../core/aiSettings', () => ({ getAiProvider: (...args: unknown[]) => mockGetAiProvider(...args) }));
+const mockTryClaude = jest.fn();
+jest.mock('../core/claude', () => ({ tryClaude: (...args: unknown[]) => mockTryClaude(...args) }));
 jest.mock('../utils/rateLimit', () => ({
     checkRateLimitByUid: (...args: unknown[]) => mockCheckRateLimitByUid(...args),
     checkDailyOcrQuota: (...args: unknown[]) => mockCheckDailyOcrQuota(...args),
@@ -54,6 +59,7 @@ beforeEach(() => {
     jest.clearAllMocks();
     mockCheckRateLimitByUid.mockResolvedValue(undefined);
     mockCheckDailyOcrQuota.mockResolvedValue(undefined);
+    mockGetAiProvider.mockResolvedValue('gemini');
     jest.spyOn(console, 'log').mockImplementation(() => {});
     jest.spyOn(console, 'warn').mockImplementation(() => {});
     jest.spyOn(console, 'error').mockImplementation(() => {});
@@ -102,6 +108,53 @@ describe('askAI', () => {
         await expect(ask({ auth: employee, data: { question: '?' } })).rejects.toMatchObject({
             code: 'internal', message: expect.not.stringContaining('secret'),
         });
+    });
+});
+
+describe('askAI — Claude 설정', () => {
+    it('기본(Gemini)이면 Claude를 부르지 않는다', async () => {
+        mockGenerateAiContent.mockResolvedValueOnce('답');
+        await ask({ auth: employee, data: { question: '설치?' } });
+        expect(mockGetAiProvider).toHaveBeenCalledWith('askAI');
+        expect(mockTryClaude).not.toHaveBeenCalled();
+    });
+
+    it('Claude를 고르면 같은 지시문으로 Claude가 답하고 Gemini는 부르지 않는다', async () => {
+        mockGetAiProvider.mockResolvedValueOnce('claude');
+        mockTryClaude.mockResolvedValueOnce('Claude 답\nFAQ[app-install]');
+        await expect(ask({ auth: employee, data: { question: ' 앱 설치는? ' } })).resolves.toEqual({ answer: 'Claude 답\nFAQ[app-install]' });
+
+        const [fn, prompt, call] = mockTryClaude.mock.calls[0];
+        expect(fn).toBe('askAI');
+        expect(prompt).toContain('[FAQ] 앱 설치 방법');
+        expect(prompt).toContain('"앱 설치는?"');
+        expect(call).toMatchObject({ model: expect.stringMatching(/^claude-/), effort: 'low' });
+        // 함수 제한(30초) 안에 Gemini로 한 번 더 부를 여유를 남긴다
+        expect(call.timeoutMs).toBeLessThanOrEqual(15_000);
+        expect(mockGenerateAiContent).not.toHaveBeenCalled();
+    });
+
+    it('Claude가 실패하면(null) 같은 지시문으로 Gemini가 답한다', async () => {
+        mockGetAiProvider.mockResolvedValueOnce('claude');
+        mockTryClaude.mockResolvedValueOnce(null);
+        mockGenerateAiContent.mockResolvedValueOnce('Gemini 답');
+        await expect(ask({ auth: employee, data: { question: '설치?' } })).resolves.toEqual({ answer: 'Gemini 답' });
+        expect(mockGenerateAiContent.mock.calls[0][0]).toBe(mockTryClaude.mock.calls[0][1]);
+        expect(mockGenerateAiContent.mock.calls[0][2]).toBe('gemini-3.1-flash-lite');
+    });
+
+    it('답의 꾸밈 기호(**·`)는 지우고 FAQ 토큰·목록 줄은 그대로 둔다 — 답 창은 마크다운을 그리지 않는다', async () => {
+        mockGetAiProvider.mockResolvedValueOnce('claude');
+        mockTryClaude.mockResolvedValueOnce('**[프로젝트 설정]**에서 `DRIVELOG_API_KEY`를 바꾸세요.' + String.fromCharCode(10) + '- 목록 줄' + String.fromCharCode(10) + 'FAQ[external-api]');
+        const { answer } = await ask({ auth: employee, data: { question: '키 교체?' } });
+        expect(answer).toBe(['[프로젝트 설정]에서 DRIVELOG_API_KEY를 바꾸세요.', '- 목록 줄', 'FAQ[external-api]'].join(String.fromCharCode(10)));
+    });
+
+    it('분 단위 상한에 걸리면 Claude도 부르지 않는다', async () => {
+        mockGetAiProvider.mockResolvedValueOnce('claude');
+        mockCheckRateLimitByUid.mockRejectedValueOnce(exhausted());
+        await expect(ask({ auth: employee, data: { question: '설치?' } })).rejects.toMatchObject({ code: 'resource-exhausted' });
+        expect(mockTryClaude).not.toHaveBeenCalled();
     });
 });
 

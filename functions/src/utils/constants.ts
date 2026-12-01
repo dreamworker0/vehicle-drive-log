@@ -46,6 +46,8 @@ export const DEFAULT_RATE_LIMITS = {
     // 외부 연동 조회 API — 기관당. 앱스 스크립트 시간 트리거는 보통 1시간~1분 간격이다.
     // 1분 간격(시간당 60회)까지는 받아 준다. 그보다 잦으면 값이 거의 바뀌지 않는 조회를 반복하는 것이다.
     vehicleStatusApi: { max: 60, windowSec: 3600 },           // 기관당 시간당 60회
+    // AI 공급자 설정(시스템관리자) — 정상 사용은 가끔 한 번. 잘못 누른 반복 저장만 막는다.
+    setAiSettings: { max: 20, windowSec: 3600 },              // uid당 시간당 20회
 } as const;
 
 export type RateLimitKey = keyof typeof DEFAULT_RATE_LIMITS;

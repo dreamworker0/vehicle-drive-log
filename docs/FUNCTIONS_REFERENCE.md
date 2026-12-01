@@ -2,9 +2,9 @@
 
 > **자동 생성 문서** — `scripts/generate-functions-doc.ts`로 생성됨
 >
-> 마지막 업데이트: 2026. 11. 29. 오전 2:59:25
+> 마지막 업데이트: 2026. 12. 1. 오후 10:20:21
 >
-> 총 함수 수: **83개**
+> 총 함수 수: **84개**
 
 ---
 
@@ -23,7 +23,7 @@
 
 ## 📞 onCall (클라이언트 직접 호출)
 
-> 총 43개
+> 총 44개
 
 ### `ocrDashboard`
 
@@ -305,10 +305,20 @@
 | 항목 | 내용 |
 |------|------|
 | **파일** | `functions/src/handlers/callable/askAI.ts` |
-| **설명** | FAQ·매뉴얼 기반 Gemini AI 답변 (앱 내 "AI에게 물어보기" 기능) |
+| **설명** | FAQ·매뉴얼 기반 AI 답변 (앱 내 "AI에게 물어보기" 기능). 기본 Gemini, AI 설정에서 Claude를 고르면 Claude 먼저·실패 시 Gemini |
 | **인증** | 인증 필수 |
 | **요청 파라미터** | `{ question: string }` |
-| **반환값** | `{ answer: string, faqId: string | null, confidence: number }` |
+| **반환값** | `{ answer: string }` |
+
+### `setAiSettings`
+
+| 항목 | 내용 |
+|------|------|
+| **파일** | `functions/src/handlers/callable/setAiSettings.ts` |
+| **설명** | 기능마다 AI 공급자(Gemini/Claude)를 고른다 — system/aiSettings에 저장, 최근 20건 변경 기록 |
+| **인증** | superAdmin |
+| **요청 파라미터** | `{ providers: { askAI: "gemini" | "claude" } }` |
+| **반환값** | `{ providers }` |
 
 ### `refreshDashboardStats`
 
