@@ -83,7 +83,7 @@ export default function AiSettingsCard() {
                 그 자리에서 Gemini로 다시 시도합니다. 바꾼 설정은 1분 안에 반영됩니다. 사진 판독은 OCR 시험 화면에서 같은 사진으로 두 AI를 먼저 비교해 보세요.
             </p>
             <p className="mt-2 text-sm text-amber-700 dark:text-amber-300">
-                ⚠️ Claude로 바꾼 기능은 아래 'Anthropic으로 가는 것'이 Anthropic(미국)으로 전달됩니다. 바꾸기 전에 개인정보 처리방침에 Anthropic을 추가하고 기관에 알려 주세요.
+                ⚠️ Claude로 바꾼 기능은 아래 'Anthropic으로 가는 것'이 Anthropic(미국)으로 전달됩니다. Anthropic은 약관·처리방침 2026년 12월 14일 시행분부터 수탁자로 공개되므로, 그날 이전에는 Claude로 바꾸지 마세요(약관 제9조 ④ — 공개 범위 밖 재위탁은 기관의 사전 동의가 필요).
             </p>
 
             {loadError ? (

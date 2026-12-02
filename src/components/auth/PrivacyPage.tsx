@@ -15,6 +15,9 @@ const EFFECTIVE_DATE = formatLegalVersion(PRIVACY_VERSION);
  * - Gemini: functions/src/handlers/callable/{ocrDashboard,askAI}.ts,
  *           functions/src/handlers/triggers/{autoVerifyDocument,generateFeedbackDraft}.ts,
  *           functions/src/services/assistant/
+ * - Anthropic(Claude): functions/src/core/claude.ts — core/aiRoute.ts를 거쳐 시스템관리자가
+ *           기능별로 Claude를 고른 경우만(askAI·ocrDashboard·documentScreen·assistant).
+ *           generateFeedbackDraft(문의 답변 초안)는 Gemini 고정이라 여기에 넣지 않는다.
  * - Gmail: functions/src/core/mailer.ts 사용처
  * - EmailJS: functions/src/services/driveLog/verifyHelpers.ts (승인 메일 트리거 경로)
  * - Calendar: functions/src/services/calendar/calendarSync.ts
@@ -54,6 +57,13 @@ const PROCESSORS: {
         task: '계기판 사진의 주행거리·배터리 잔량 판독, 비영리 증빙서류 유형 자동 판별, 문의 답변 초안 생성, 챗봇 질문 응답',
         items: '계기판 사진, 비영리 증빙서류 이미지, 문의·질문 내용 및 첨부 이미지, 예약자 이름·예약 일시·용도·목적지·차량명',
         contact: 'https://support.google.com/policies/troubleshooter/7575787',
+    },
+    {
+        name: 'Anthropic, PBC (Claude API)',
+        country: '미국',
+        task: '계기판 사진의 주행거리·배터리 잔량 판독, 비영리 증빙서류 유형 자동 판별, 사용법 질문 응답, 챗봇 질문 응답 (해당 기능에 서비스 운영자가 Google Gemini API 대신 지정한 경우)',
+        items: '계기판 사진, 비영리 증빙서류 이미지·PDF와 신청 기관명, 사용법 질문 내용, 챗봇 메시지, 예약자 이름·예약 일시·용도·목적지·차량명',
+        contact: 'privacy@anthropic.com',
     },
     {
         name: 'Google LLC (Gmail)',
@@ -277,7 +287,7 @@ export default function PrivacyPage() {
                             <div className="bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 dark:bg-amber-900/20 dark:border-amber-800">
                                 <p className="font-medium text-amber-800 dark:text-amber-300 mb-2">📷 계기판 사진 처리</p>
                                 <ul className="list-disc list-inside space-y-1 ml-2 text-amber-700 dark:text-amber-400 text-xs">
-                                    <li>계기판 사진은 <strong>Google Gemini API</strong>를 통해 서버사이드에서 분석됩니다.</li>
+                                    <li>계기판 사진은 <strong>AI(Google Gemini API 또는 Anthropic Claude API)</strong>를 통해 서버사이드에서 분석됩니다.</li>
                                     <li>분석 목적: 누적 주행거리(Km), 배터리 잔량(%) 숫자 추출</li>
                                     <li>사진은 분석 완료 후 <strong>즉시 폐기</strong>되며, 서버나 스토리지에 저장되지 않습니다.</li>
                                 </ul>
@@ -287,7 +297,7 @@ export default function PrivacyPage() {
                                 <p className="font-medium text-amber-800 dark:text-amber-300 mb-2">📄 비영리 증빙서류 처리</p>
                                 <ul className="list-disc list-inside space-y-1 ml-2 text-amber-700 dark:text-amber-400 text-xs">
                                     <li>비영리 증빙서류(고유번호증 또는 사업자등록증)는 기관 신청 심사 목적으로 업로드됩니다.</li>
-                                    <li>AI(Google Gemini API)가 문서 유형을 판별하고 기관 정보를 추출합니다.</li>
+                                    <li>AI(Google Gemini API 또는 Anthropic Claude API)가 문서 유형을 판별하고 기관 정보를 추출합니다.</li>
                                     <li>업로드된 사본은 Firebase Storage에 암호화되어 저장되며, <strong>심사 완료(승인) 후 30일 경과 시 자동 삭제</strong>됩니다.</li>
                                 </ul>
                             </div>
@@ -296,13 +306,15 @@ export default function PrivacyPage() {
                                 <p className="font-medium text-amber-800 dark:text-amber-300 mb-2">💬 문의 답변 및 챗봇 응답</p>
                                 <ul className="list-disc list-inside space-y-1 ml-2 text-amber-700 dark:text-amber-400 text-xs">
                                     <li>서비스 내 문의·의견의 답변 초안 작성에 AI(Google Gemini API)가 사용되며, 문의 내용과 첨부 이미지가 전달됩니다.</li>
+                                    <li>서비스 사용법 질문(AI에게 물어보기)과 챗봇 응답에는 AI(Google Gemini API 또는 Anthropic Claude API)가 사용됩니다.</li>
                                     <li>챗봇에 예약 관련 질문을 하는 경우, 소속 기관의 예약 목록(예약자 이름·일시·용도·목적지)이 답변 근거로 함께 전달됩니다.</li>
                                     <li>전달 범위는 <strong>질문자가 속한 기관의 데이터로 한정</strong>되며, 다른 기관의 데이터는 포함되지 않습니다.</li>
                                 </ul>
                             </div>
 
                             <p className="text-xs">
-                                Google Gemini API는 미국에 소재한 Google LLC가 운영하므로, 위 정보는 처리 과정에서 국외로 이전됩니다.
+                                Google Gemini API와 Anthropic Claude API는 각각 미국에 소재한 Google LLC와 Anthropic, PBC가 운영하므로, 위 정보는 처리 과정에서 국외로 이전됩니다.
+                                기능마다 두 AI 중 어느 것을 쓸지는 서비스 운영자가 정하며, Anthropic Claude API가 응답하지 못하면 같은 내용으로 Google Gemini API를 한 번 더 이용합니다.
                                 자세한 내용은 <strong>제7조(위탁)</strong> 및 <strong>제8조(국외 이전)</strong>를 참고해 주십시오.
                             </p>
                         </div>
@@ -584,8 +596,9 @@ export default function PrivacyPage() {
                             개인정보처리자와 수탁자의 지위 명시, 법령상 의무 기록인 접속기록 항목 명시 /
                             2026년 10월 12일 수집 항목 정정(기관 신청 전화번호 필수, 푸시 알림 토큰·이용 통계 자동 수집 정보 신설,
                             직원 동의 기록 명시), 오류 모니터링 전달 항목 정정 /
-                            {' '}{EFFECTIVE_DATE} 파기 조항 구체화(기관 삭제 시 파기 범위와 접속기록·백업·운행일지 보관본의 보관 기간),
-                            증빙서류 사본·운행일지 보관본의 저장 위치 명시
+                            2026년 10월 26일 파기 조항 구체화(기관 삭제 시 파기 범위와 접속기록·백업·운행일지 보관본의 보관 기간),
+                            증빙서류 사본·운행일지 보관본의 저장 위치 명시 /
+                            {' '}{EFFECTIVE_DATE} AI 처리 수탁자에 Anthropic, PBC(Claude API) 추가
                         </p>
                     </div>
                 </div>
