@@ -255,7 +255,8 @@ export default function TermsPage() {
                         <p className="text-xs text-surface-500 dark:text-surface-400">
                             {/* 지난 개정의 날짜는 고정한다 — EFFECTIVE_DATE로 쓰면 다음 개정 때 과거 내용이 새 날짜로 바뀐다 */}
                             개정 이력 · 2026년 2월 1일 최초 시행 / 2026년 8월 10일 개인정보 처리의 위탁 조항 신설 /
-                            {' '}{EFFECTIVE_DATE} 개인정보 처리방침 개정에 맞춰 시행일 변경(본문 변경 없음)
+                            2026년 10월 26일 개인정보 처리방침 개정에 맞춰 시행일 변경(본문 변경 없음) /
+                            {' '}{EFFECTIVE_DATE} 개인정보 처리방침 개정(재위탁 수탁자 추가)에 맞춰 시행일 변경(본문 변경 없음)
                         </p>
                     </div>
                 </div>
