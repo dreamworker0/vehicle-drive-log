@@ -33,6 +33,9 @@ const BATCH_LIMIT = 500;
 /** FCM sendEach 1회 상한 */
 const PUSH_CHUNK = 500;
 
+/** FCM이 "더는 없는 토큰"이라고 답하는 코드 — 개별 푸시(sendPushToUser)와 같은 기준으로 지운다 */
+const EXPIRED_TOKEN_CODE = "messaging/registration-token-not-registered";
+
 /** 공지 식별자 — 문서 ID에 들어가므로 좁게 제한한다 */
 const NOTICE_ID_PATTERN = /^[A-Za-z0-9_-]{8,64}$/;
 
@@ -109,30 +112,58 @@ async function writeInAppNotices(
 }
 
 /**
+ * 만료된 토큰을 users 문서에서 지운다. 실패해도 발송 결과에는 영향을 주지 않는다.
+ *
+ * 공지를 보내는 사이 사용자가 새 토큰을 등록했을 수 있으므로, 문서의 토큰이 실패한 토큰과
+ * 같을 때만, 그리고 읽은 뒤 문서가 바뀌지 않았을 때만(lastUpdateTime) 지운다.
+ * 예약 알림 같은 개별 푸시를 받을 일이 없는 사용자는 만료 토큰이 계속 남아,
+ * 전체 공지 때마다 실패로 잡혔다(2026-12-03 공지 14건 중 5건).
+ */
+async function removeExpiredTokens(expired: { uid: string; token: string }[]): Promise<number> {
+    const db = getFirestore();
+    const results = await Promise.allSettled(
+        expired.map(async ({ uid, token }) => {
+            const ref = db.collection("users").doc(uid);
+            const snap = await ref.get();
+            if (snap.get("fcmToken") !== token) return false;
+            await ref.update({ fcmToken: null }, { lastUpdateTime: snap.updateTime });
+            return true;
+        })
+    );
+    return results.filter((r) => r.status === "fulfilled" && r.value).length;
+}
+
+/**
  * 푸시를 500건 단위로 보낸다. **실패해도 throw하지 않는다** —
  * 앱 내 알림은 이미 남았고, 푸시 실패로 전체를 되돌리면 일부만 받은 상태에서
  * 재발송해야 한다. 성공 수만 세어 돌려준다.
+ *
+ * 실패는 이유(FCM 오류 코드)별로 세어 기록하고, 만료된 토큰은 지운다.
+ * 예전에는 건수만 남아 실패 원인을 알 수 없었다(2026-12-03 공지 푸시 실패 14건).
  */
 async function sendPushes(
     recipients: Recipient[],
     title: string,
     message: string
 ): Promise<{ pushSent: number; pushFailed: number }> {
-    const tokens = recipients.map((r) => r.fcmToken).filter((t): t is string => !!t);
-    if (tokens.length === 0) return { pushSent: 0, pushFailed: 0 };
+    const targets = recipients.filter((r): r is Recipient & { fcmToken: string } => !!r.fcmToken);
+    if (targets.length === 0) return { pushSent: 0, pushFailed: 0 };
 
     const messaging = getMessaging();
     let pushSent = 0;
     let pushFailed = 0;
+    /** 오류 코드 → 건수. 같은 코드의 첫 오류 문구를 한 줄 곁들인다(토큰·사용자 정보는 남기지 않는다) */
+    const failures: Record<string, { count: number; sample: string }> = {};
+    const expired: { uid: string; token: string }[] = [];
 
-    for (let i = 0; i < tokens.length; i += PUSH_CHUNK) {
-        const chunk = tokens.slice(i, i + PUSH_CHUNK);
+    for (let i = 0; i < targets.length; i += PUSH_CHUNK) {
+        const chunk = targets.slice(i, i + PUSH_CHUNK);
         try {
             const res = await messaging.sendEach(
                 // data-only — 표시·클릭 모두 서비스 워커가 맡는다.
                 // (이유는 services/alimtalk/sendNotification.ts의 주석 참고)
-                chunk.map((token) => ({
-                    token,
+                chunk.map(({ fcmToken }) => ({
+                    token: fcmToken,
                     data: {
                         title: `공지: ${title}`,
                         body: message,
@@ -143,6 +174,13 @@ async function sendPushes(
             );
             pushSent += res.successCount;
             pushFailed += res.failureCount;
+            (res.responses ?? []).forEach((r, j) => {
+                if (r.success) return;
+                const code = r.error?.code ?? "unknown";
+                const f = (failures[code] ??= { count: 0, sample: (r.error?.message ?? "").slice(0, 200) });
+                f.count += 1;
+                if (code === EXPIRED_TOKEN_CODE) expired.push({ uid: chunk[j].uid, token: chunk[j].fcmToken });
+            });
         } catch (err: unknown) {
             // 청크 단위 실패는 그 청크만 실패로 세고 계속 진행한다.
             pushFailed += chunk.length;
@@ -150,6 +188,11 @@ async function sendPushes(
                 chunkSize: chunk.length, error: (err as Error).message,
             });
         }
+    }
+
+    if (Object.keys(failures).length > 0) {
+        const expiredTokensRemoved = expired.length > 0 ? await removeExpiredTokens(expired) : 0;
+        log("WARNING", "sendBroadcastNotice", "푸시 실패 이유", { failures, expiredTokensRemoved });
     }
 
     return { pushSent, pushFailed };

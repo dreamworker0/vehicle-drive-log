@@ -8,6 +8,7 @@
  *  (4) 비활성·기관 미소속 계정은 대상에서 빠진다
  *  (5) 500건 배치 상한을 넘기지 않는다
  *  (6) 푸시 실패가 앱 내 알림을 되돌리지 않는다
+ *  (7) 푸시 실패는 이유별로 기록하고, 만료된 토큰은 (그 사이 바뀌지 않았을 때만) 지운다
  */
 
 let capturedHandler: any;
@@ -53,12 +54,27 @@ const makeBatch = () => {
 const broadcastSets: { id: string; data: any; merge: boolean }[] = [];
 let broadcastSetFails = false;
 
+/** users 문서 update 기록 (만료 토큰 삭제) */
+const userUpdates: { id: string; data: any; precondition: any }[] = [];
+/** true면 users update가 실패한다(사전 조건 불일치 등) */
+let userUpdateFails = false;
+
 jest.mock('firebase-admin/firestore', () => ({
     getFirestore: () => ({
         collection: (name: string) => ({
             doc: (id: string) => ({
                 __col: name,
                 __id: id,
+                get: async () => {
+                    if (name !== 'users') throw new Error(`예상하지 못한 문서 조회: ${name}`);
+                    const u = userDocs.find((d) => d.id === id);
+                    return { get: (field: string) => u?.data[field], updateTime: `UT_${id}` };
+                },
+                update: async (data: any, precondition?: any) => {
+                    if (name !== 'users') throw new Error(`예상하지 못한 문서 수정: ${name}`);
+                    if (userUpdateFails) throw new Error('precondition failed');
+                    userUpdates.push({ id, data, precondition });
+                },
                 set: async (data: any, opts?: any) => {
                     if (name !== 'broadcasts') throw new Error(`예상하지 못한 직접 쓰기: ${name}`);
                     if (broadcastSetFails) throw new Error('이력 쓰기 실패');
@@ -128,6 +144,8 @@ beforeEach(() => {
     callOrder.length = 0;
     broadcastSets.length = 0;
     broadcastSetFails = false;
+    userUpdates.length = 0;
+    userUpdateFails = false;
     userDocs = [activeUser('u1', 'tok1'), activeUser('u2', 'tok2')];
     mockSendEach.mockResolvedValue({ successCount: 2, failureCount: 0 });
 });
@@ -312,6 +330,80 @@ describe('sendBroadcastNotice — 푸시', () => {
         // (이력 쓰기는 이 테스트의 관심사가 아니므로 걸러낸다 — 순서는 별도 테스트가 본다.)
         expect(callOrder.filter((c) => !c.startsWith('broadcast:')))
             .toEqual(['commit', 'commit', 'push', 'push']);
+    });
+});
+
+describe('sendBroadcastNotice — 푸시 실패 이유·만료 토큰', () => {
+    const fail = (code: string, message = code) => ({ success: false, error: { code, message } });
+    const EXPIRED = 'messaging/registration-token-not-registered';
+    const THIRD_PARTY = 'messaging/third-party-auth-error';
+
+    it('실패를 오류 코드별로 세어 기록한다 — 토큰·사용자 ID는 남기지 않는다', async () => {
+        userDocs = [activeUser('u1', 'tok1'), activeUser('u2', 'tok2'), activeUser('u3', 'tok3'), activeUser('u4', 'tok4')];
+        mockSendEach.mockResolvedValue({
+            successCount: 1,
+            failureCount: 3,
+            responses: [
+                { success: true },
+                fail(THIRD_PARTY, 'Permission denied by the third party webpush service.'),
+                fail(THIRD_PARTY, '두 번째 문구'),
+                fail(EXPIRED, 'NotRegistered'),
+            ],
+        });
+
+        const res = await call();
+
+        expect(res).toMatchObject({ pushSent: 1, pushFailed: 3 });
+        expect(mockLog).toHaveBeenCalledWith('WARNING', 'sendBroadcastNotice', '푸시 실패 이유', {
+            failures: {
+                [THIRD_PARTY]: { count: 2, sample: 'Permission denied by the third party webpush service.' },
+                [EXPIRED]: { count: 1, sample: 'NotRegistered' },
+            },
+            expiredTokensRemoved: 1,
+        });
+        const logged = JSON.stringify(mockLog.mock.calls);
+        expect(logged).not.toMatch(/tok\d|"u\d"/);
+    });
+
+    it('만료된 토큰만 지운다 — 다른 실패(403 등)의 토큰은 그대로 둔다', async () => {
+        userDocs = [activeUser('u1', 'tok1'), activeUser('u2', 'tok2')];
+        mockSendEach.mockResolvedValue({ successCount: 0, failureCount: 2, responses: [fail(EXPIRED), fail(THIRD_PARTY)] });
+
+        await call();
+
+        expect(userUpdates).toEqual([{ id: 'u1', data: { fcmToken: null }, precondition: { lastUpdateTime: 'UT_u1' } }]);
+    });
+
+    it('그 사이 새 토큰이 등록됐으면 지우지 않는다', async () => {
+        userDocs = [activeUser('u1', 'tok1')];
+        mockSendEach.mockImplementation(async () => {
+            userDocs = [activeUser('u1', 'tok1-new')]; // 발송 도중 앱이 새 토큰을 저장
+            return { successCount: 0, failureCount: 1, responses: [fail(EXPIRED)] };
+        });
+
+        await call();
+
+        expect(userUpdates).toEqual([]);
+        expect(mockLog).toHaveBeenCalledWith('WARNING', 'sendBroadcastNotice', '푸시 실패 이유', expect.objectContaining({ expiredTokensRemoved: 0 }));
+    });
+
+    it('토큰 삭제가 실패해도 발송은 성공으로 끝난다', async () => {
+        userDocs = [activeUser('u1', 'tok1')];
+        mockSendEach.mockResolvedValue({ successCount: 0, failureCount: 1, responses: [fail(EXPIRED)] });
+        userUpdateFails = true;
+
+        const res = await call();
+
+        expect(res).toMatchObject({ success: true, pushFailed: 1 });
+        expect(mockLog).toHaveBeenCalledWith('WARNING', 'sendBroadcastNotice', '푸시 실패 이유', expect.objectContaining({ expiredTokensRemoved: 0 }));
+    });
+
+    it('실패가 없으면 실패 이유를 기록하지 않는다', async () => {
+        mockSendEach.mockResolvedValue({ successCount: 2, failureCount: 0, responses: [{ success: true }, { success: true }] });
+
+        await call();
+
+        expect(mockLog).not.toHaveBeenCalledWith('WARNING', 'sendBroadcastNotice', '푸시 실패 이유', expect.anything());
     });
 });
 
