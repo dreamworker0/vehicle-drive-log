@@ -1,4 +1,5 @@
 import { isFirestoreTerminated } from './firestoreLifecycle';
+import { STALE_CHUNK_PATTERNS } from './staleChunk';
 import { scrubContext, scrubConsoleArgs, joinConsoleArgs, scrubUrl, scrubDomTarget, scrubSpanAttributes, scrubSpanName } from './sentryScrub';
 
 const SENTRY_DSN = import.meta.env.VITE_SENTRY_DSN;
@@ -230,12 +231,10 @@ function initSentryWithModule(Sentry: SentryModule) {
             /FirebaseError.*internal/,
             // 모바일 네트워크 불안정 시 Firestore 연결 실패 (환경 이슈, 앱 버그 아님)
             /FirebaseError.*Connection failed/,
-            /is not a valid JavaScript MIME type/,
-            // 배포 후 구버전 청크 로드 에러
-            'ChunkLoadError',
-            /Loading chunk .* failed/,
-            /Failed to fetch dynamically imported module/,
-            /Importing a module script failed/,
+            // 배포 후 구버전 청크 로드 에러 — 앱의 판별(staleChunk.ts)과 같은 목록을 쓴다.
+            // 따로 적어 두었을 때 Firefox 문구("error loading dynamically imported module")만
+            // 빠져 새 이슈로 올라왔다(JAVASCRIPT-REACT-6V). 사용자는 자동 새로고침 → '새 버전' 화면으로 복구된다.
+            ...STALE_CHUNK_PATTERNS,
             // 인앱 브라우저(WebView)에서 불안정한 네트워크로 HTML 응답이 다운로드 중 잘려
             // 인라인 스크립트 파싱이 EOF에 도달할 때 발생 (문서 URL /login:1 로 보고됨, 앱 버그 아님).
             // 진짜 JSON.parse 버그는 "Unexpected end of JSON input"로 뜨므로 매칭되지 않음.

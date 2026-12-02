@@ -13,9 +13,10 @@
  * - 원문 대신 고정 문구를 띄우던 catch(`useAdminLogExport` 등)는 이 함수로 가려
  *   `STALE_CHUNK_MESSAGE`를 넘긴다.
  *
- * 패턴은 브라우저별 원문이다. Sentry `ignoreErrors`의 청크 항목과 같은 범위를 본다.
+ * 패턴은 브라우저별 원문이다. Sentry `ignoreErrors`도 이 목록을 그대로 펼쳐 쓴다 — 따로 적어 두었을 때
+ * Firefox 문구가 Sentry 쪽에서만 빠져 배포 직후 구버전 탭이 새 이슈로 올라왔다(JAVASCRIPT-REACT-6V).
  */
-const STALE_CHUNK_PATTERNS: RegExp[] = [
+export const STALE_CHUNK_PATTERNS: RegExp[] = [
     /Failed to fetch dynamically imported module/i, // Chrome·Edge
     /error loading dynamically imported module/i, // Firefox
     /Importing a module script failed/i, // Safari
