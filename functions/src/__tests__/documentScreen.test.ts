@@ -13,6 +13,7 @@ jest.mock('@google/genai', () => ({ GoogleGenAI: jest.fn() }));
 import {
     parseScreenResponse, getScreenRejection, isNonProfitDocument,
     normalizeStoredScreen, buildOcrPrompt, classifyByBizNumber,
+    needsManualReview, isAutoApprovable, manualReviewReason,
 } from '../services/driveLog/documentScreen';
 
 const ocrJson = (fields: Record<string, unknown>) => JSON.stringify({
@@ -129,5 +130,64 @@ describe('classifyByBizNumber() — 이관 후에도 기존 점수 규칙 유지
     });
     it('주식회사 포함 → -50점 이하', () => {
         expect(classifyByBizNumber(null, '(주)행복주식회사', '기타').score).toBeLessThanOrEqual(-50);
+    });
+    it('사업자번호 중간 80은 감점하지 않는다 (법인 아닌 단체도 80을 받는다)', () => {
+        expect(classifyByBizNumber('123-80-12345', null, '사업자등록증(비영리)').score).toBe(0);
+    });
+});
+
+describe('가운데 80 서류 — 지역아동센터는 자동 승인, 나머지는 수동 심사', () => {
+    const screen80 = (documentType: string, extractedName: string | null) =>
+        parseScreenResponse(ocrJson({ documentType, uniqueNumber: '123-80-12345', extractedName }));
+
+    it('80 사업자등록증(비영리) + 지역아동센터 → 접수·자동 승인', () => {
+        const r = screen80('사업자등록증(비영리)', '행복 지역아동센터');
+        expect(r.documentType).toBe('사업자등록증(비영리)');
+        expect(getScreenRejection(r.documentType)).toBeNull();
+        expect(needsManualReview(r)).toBe(false);
+        expect(isAutoApprovable(r)).toBe(true);
+    });
+
+    it('80 사업자등록증(비영리) + 다른 기관명 → 접수하되 수동 심사', () => {
+        const r = screen80('사업자등록증(비영리)', '행복노인쉼터');
+        expect(r.documentType).toBe('사업자등록증(비영리)');
+        expect(getScreenRejection(r.documentType)).toBeNull();
+        expect(needsManualReview(r)).toBe(true);
+        expect(isAutoApprovable(r)).toBe(false);
+    });
+
+    it('80인데 AI가 영리로 봐도 접수에서 막지 않는다 (개인 운영 시설 오판 방지)', () => {
+        const r = screen80('사업자등록증(영리)', '행복지역아동센터');
+        expect(r.documentType).toBe('사업자등록증(비영리)');
+        expect(isAutoApprovable(r)).toBe(true);
+
+        const other = screen80('사업자등록증(영리)', '행복상사');
+        expect(getScreenRejection(other.documentType)).toBeNull();
+        expect(isAutoApprovable(other)).toBe(false);
+    });
+
+    it('기관명을 못 읽은 80 사업자등록증은 수동 심사', () => {
+        expect(isAutoApprovable(screen80('사업자등록증(비영리)', null))).toBe(false);
+    });
+
+    it('80 고유번호증은 지금처럼 자동 승인한다 (고유번호증은 비영리 단체에만 발급)', () => {
+        expect(isAutoApprovable(screen80('고유번호증', '행복노인쉼터'))).toBe(true);
+    });
+
+    it('수동 심사 사유는 자동 승인되지 않은 비영리 증빙에만 붙는다', () => {
+        expect(manualReviewReason(screen80('사업자등록증(비영리)', '행복노인쉼터'))).toContain('가운데 자리가 80');
+        expect(manualReviewReason(screen80('사업자등록증(비영리)', '행복지역아동센터'))).toBeNull();
+        expect(manualReviewReason(screen80('고유번호증', '행복노인쉼터'))).toBeNull();
+        expect(manualReviewReason(parseScreenResponse(ocrJson({ documentType: '고유번호증', uniqueNumber: null }))))
+            .toContain('읽지 못해');
+        // 접수 차단·거절 대상은 사유를 달지 않는다(거절 사유가 따로 있다)
+        expect(manualReviewReason(parseScreenResponse(ocrJson({ documentType: '기타' })))).toBeNull();
+    });
+
+    it('80이 아닌 영리 사업자등록증은 여전히 접수 차단', () => {
+        const r = parseScreenResponse(ocrJson({
+            documentType: '사업자등록증(영리)', uniqueNumber: '123-81-12345', extractedName: '행복지역아동센터',
+        }));
+        expect(getScreenRejection(r.documentType)).toMatchObject({ code: 'forProfit' });
     });
 });

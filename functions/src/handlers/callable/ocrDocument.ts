@@ -16,13 +16,15 @@ import { getStorage } from "firebase-admin/storage";
 import { wrapCallableHandler, sanitizePromptValue } from "../../utils/helpers";
 import { MAX_BASE64_SIZE, getRateLimits } from "../../utils/constants";
 import { checkDailyOcrQuota } from "../../utils/rateLimit";
-import { readDocumentText, parseScreenResponse, isNonProfitDocument, type ScreenResult } from "../../services/driveLog/documentScreen";
+import { readDocumentText, parseScreenResponse, isAutoApprovable, manualReviewReason, type ScreenResult } from "../../services/driveLog/documentScreen";
 import * as logger from "firebase-functions/logger";
 
 /** 화면(OrgApplicationList [AI 재분석])이 기관 문서의 aiVerifyDetail로 저장하는 모양 */
 interface OcrResult extends ScreenResult {
-    /** 비영리 증빙 + 고유번호를 읽었을 때만 true — autoVerifyDocument의 자동 승인 조건과 같다 */
+    /** 자동 승인 조건(isAutoApprovable) — autoVerifyDocument와 같다 */
     aiVerified: boolean;
+    /** 비영리 증빙인데 자동 승인하지 않은 이유 (manualReviewReason) — 없으면 null */
+    reviewReason: string | null;
     raw: string;
 }
 
@@ -115,7 +117,8 @@ export const ocrDocument = onCall(
         const screen = parseScreenResponse(text);
         const result: OcrResult = {
             ...screen,
-            aiVerified: isNonProfitDocument(screen.documentType) && screen.uniqueNumber != null,
+            aiVerified: isAutoApprovable(screen),
+            reviewReason: manualReviewReason(screen),
             raw: text,
         };
 

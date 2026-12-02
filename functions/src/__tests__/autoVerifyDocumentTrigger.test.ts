@@ -158,6 +158,27 @@ describe('판독', () => {
         expect(mockWhere).toHaveBeenCalledWith('status', 'in', ['pending', 'approved']);
     });
 
+    it('가운데 80 사업자등록증(지역아동센터 아님)은 대기로 남기고 수동 심사 사유를 적는다', async () => {
+        gemini({ documentType: '사업자등록증(비영리)', uniqueNumber: '123-80-00001', extractedName: '행복쉼터' });
+        await run(null, applied());
+
+        const update = lastUpdate();
+        expect(update.aiVerified).toBe(false);
+        expect(update.status).toBeUndefined();
+        expect((update.aiVerifyDetail as { reviewReason: string }).reviewReason).toContain('가운데 자리가 80');
+        expect(mockApprovalEmail).not.toHaveBeenCalled();
+        expect(mockRejectionEmail).not.toHaveBeenCalled();
+    });
+
+    it('가운데 80 사업자등록증이라도 지역아동센터면 자동 승인하고 사유를 남기지 않는다', async () => {
+        gemini({ documentType: '사업자등록증(비영리)', uniqueNumber: '123-80-00001', extractedName: '행복지역아동센터' });
+        await run(null, applied());
+
+        const update = lastUpdate();
+        expect(update).toMatchObject({ aiVerified: true, status: 'approved' });
+        expect(update.aiVerifyDetail).not.toHaveProperty('reviewReason');
+    });
+
     it('영리 사업자등록증은 거절하고 사유를 메일로 보낸다(중복 확인 안 함)', async () => {
         gemini({ documentType: '사업자등록증(영리)', uniqueNumber: '123-81-00001' });
         await run(null, applied());

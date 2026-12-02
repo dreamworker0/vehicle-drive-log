@@ -71,13 +71,11 @@ export function classifyByBizNumber(
         return { score: 100, result: "비영리 확정" };
     }
 
-    if (bizNumber) {
-        const bizMatch = bizNumber.match(/\d{3}-(\d{2})-\d{5}/);
-        const mid = bizMatch ? bizMatch[1] : null;
-        if (mid === "82") score += 40;
-        else if (mid === "81") score -= 40;
-        else if (mid === "80") score -= 30;
-    }
+    // 80(법인 아닌 단체·아파트관리사무소·다단계판매원 등)은 점수에 넣지 않는다 — 개인이 운영하는
+    // 지역아동센터 같은 정상 기관도 80을 받는다. 80 서류는 applyBizScore·needsManualReview가 따로 다룬다.
+    const mid = bizMiddleDigits(bizNumber);
+    if (mid === "82") score += 40;
+    else if (mid === "81") score -= 40;
 
     const name = (orgName || "").toLowerCase();
     if (name.includes("사단법인")) score += 30;
@@ -92,6 +90,59 @@ export function classifyByBizNumber(
     if (name.includes("유한회사") || name.includes("유한책임")) score -= 40;
 
     return { score };
+}
+
+/** 사업자번호(고유번호) 가운데 두 자리 — 형식이 아니면 null */
+export function bizMiddleDigits(bizNumber: string | null): string | null {
+    if (!bizNumber) return null;
+    const m = bizNumber.match(/\d{3}-(\d{2})-\d{5}/);
+    return m ? m[1] : null;
+}
+
+/** 80번 사업자등록증 중 자동 승인을 허용하는 기관명 (서류에서 읽은 이름 기준, 띄어쓰기 무시) */
+const AUTO_APPROVE_80_KEYWORDS = ["지역아동센터"];
+
+/**
+ * 사람이 심사해야 하는 서류인가 — 비영리 증빙으로 인정하되 자동 승인은 하지 않는다.
+ *
+ * 가운데 80인 사업자등록증은 법인 아닌 단체(개인 운영 지역아동센터 등)와 다단계판매원·
+ * 아파트관리사무소가 섞여 있어 번호만으로 가를 수 없다. 서류의 단체명에 '지역아동센터'가
+ * 있으면 자동 승인하고, 나머지는 거부하지 않고 수동 심사로 남긴다.
+ * 고유번호증은 비영리 단체에만 발급되므로 80이어도 지금처럼 자동 승인한다.
+ */
+export function needsManualReview(
+    result: Pick<ScreenResult, "documentType" | "uniqueNumber" | "extractedName">
+): boolean {
+    if (result.documentType !== "사업자등록증(비영리)") return false;
+    if (bizMiddleDigits(result.uniqueNumber) !== "80") return false;
+    const name = (result.extractedName || "").replace(/\s/g, "");
+    return !AUTO_APPROVE_80_KEYWORDS.some((kw) => name.includes(kw));
+}
+
+/**
+ * 비영리 증빙인데 자동 승인하지 않은 이유 — 시스템관리자 신청 카드에 그대로 보여준다.
+ * 비영리 증빙이 아니거나(접수 차단·거절 대상) 자동 승인되는 서류면 null.
+ */
+export function manualReviewReason(
+    result: Pick<ScreenResult, "documentType" | "uniqueNumber" | "extractedName">
+): string | null {
+    if (!isNonProfitDocument(result.documentType)) return null;
+    if (result.uniqueNumber == null) {
+        return "서류에서 고유번호(사업자번호)를 읽지 못해 자동 승인하지 않았습니다. 서류 원본에서 번호를 확인해 주세요.";
+    }
+    if (needsManualReview(result)) {
+        return "사업자번호 가운데 자리가 80인 사업자등록증입니다. 법인 아닌 단체와 다단계판매원·아파트관리사무소 등이 함께 쓰는 번호라 자동 승인하지 않았습니다. 단체명과 시설 성격을 확인해 주세요.";
+    }
+    return null;
+}
+
+/** 자동 승인 조건 — 자동 검증 트리거와 [AI 재분석]이 같이 쓴다 */
+export function isAutoApprovable(
+    result: Pick<ScreenResult, "documentType" | "uniqueNumber" | "extractedName">
+): boolean {
+    return isNonProfitDocument(result.documentType)
+        && result.uniqueNumber != null
+        && !needsManualReview(result);
 }
 
 // ── OCR 프롬프트 ──
@@ -185,6 +236,11 @@ export function applyBizScore(result: ScreenResult): ScreenResult {
     }
     if (documentType === "사업자등록증(비영리)" && bizScore.score <= -30) {
         documentType = "사업자등록증(영리)";
+    }
+    // 80번 사업자등록증은 AI가 영리로 봐도 접수에서 막지 않는다 — 개인 운영 시설이 '개인사업자'처럼
+    // 보여 영리로 오판되기 쉽다. 비영리로 받아 두고 자동 승인 여부는 needsManualReview가 가른다.
+    if (documentType === "사업자등록증(영리)" && bizMiddleDigits(result.uniqueNumber) === "80") {
+        documentType = "사업자등록증(비영리)";
     }
 
     return { ...result, documentType, bizScore: bizScore.score };

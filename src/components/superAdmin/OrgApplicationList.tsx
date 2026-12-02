@@ -234,6 +234,8 @@ export default function OrgApplicationList({ onCountChange }: OrgApplicationList
                     extractedName: ocrResult.extractedName,
                     nameMatch: ocrResult.nameMatch,
                     address: ocrResult.address,
+                    // 재분석으로 사유가 사라지면 이전 사유도 지운다(null) — 남아 있으면 카드가 옛 사유를 보여준다
+                    reviewReason: ocrResult.reviewReason ?? null,
                 },
                 uniqueNumber: ocrResult.uniqueNumber || '',
                 address: ocrResult.address || '',
@@ -248,6 +250,7 @@ export default function OrgApplicationList({ onCountChange }: OrgApplicationList
                     extractedName: ocrResult.extractedName as string,
                     nameMatch: ocrResult.nameMatch as boolean,
                     address: ocrResult.address as string,
+                    reviewReason: (ocrResult.reviewReason as string | null) ?? undefined,
                 },
                 uniqueNumber: (ocrResult.uniqueNumber as string) || '',
                 address: (ocrResult.address as string) || '',

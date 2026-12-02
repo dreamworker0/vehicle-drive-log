@@ -95,6 +95,8 @@ export const organizationSchema = z.object({
         address: z.string().optional().catch(undefined),
         rejected: z.boolean().optional().catch(undefined),
         reason: z.string().optional().catch(undefined),
+        /** 비영리 증빙인데 자동 승인하지 않은 이유 (서버 manualReviewReason) — 대기 카드에 표시 */
+        reviewReason: z.string().optional().catch(undefined),
     }).optional().catch(undefined),
     /**
      * 접수 단계(submitOrgApplication)에서 판별한 증빙서류 결과.
