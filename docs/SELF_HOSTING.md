@@ -91,7 +91,7 @@ Gemini API 키는 평문 `.env`가 아니라 **Secret Manager**에 넣습니다 
 firebase functions:secrets:set GEMINI_API_KEY
 ```
 
-'AI에게 물어보기'를 Anthropic Claude로 돌릴 수 있게 `ANTHROPIC_API_KEY`도 함께 선언돼 있어, 이 시크릿도 있어야 배포됩니다. Claude를 쓰지 않으면 아무 값(예: `unused`)이나 넣어 두세요 — 기본은 Gemini이고, 시스템관리자 › 헬스 체크 › AI 사용 설정에서 Claude를 고르지 않는 한 부르지 않습니다(골라도 실패하면 Gemini로 넘어갑니다):
+AI 기능(AI에게 물어보기·계기판 판독·증빙서류 판별·메신저 도우미)을 Anthropic Claude로 돌릴 수 있게 `ANTHROPIC_API_KEY`도 함께 선언돼 있어, 이 시크릿도 있어야 배포됩니다. Claude를 쓰지 않으면 아무 값(예: `unused`)이나 넣어 두세요 — 기본은 Gemini이고, 시스템관리자 › 헬스 체크 › AI 사용 설정에서 Claude를 고르지 않는 한 부르지 않습니다(골라도 실패하면 Gemini로 넘어갑니다):
 
 ```bash
 firebase functions:secrets:set ANTHROPIC_API_KEY

@@ -14,6 +14,8 @@ const mockDownload = jest.fn().mockResolvedValue([Buffer.from('pdf-bytes')]);
 const mockFile = jest.fn((_path: string) => ({ download: mockDownload }));
 
 jest.mock('../core/gemini', () => ({ generateAiContent: (...args: unknown[]) => mockGenerateAiContent(...args) }));
+// AI 설정은 기본(Gemini) — 공급자 전환은 aiRoute.test가 본다
+jest.mock('../core/aiSettings', () => ({ getAiProvider: jest.fn().mockResolvedValue('gemini') }));
 jest.mock('../core/params', () => ({ GEMINI_API_KEY: {} }));
 jest.mock('../utils/rateLimit', () => ({
     checkRateLimitByUid: (...args: unknown[]) => mockCheckRateLimitByUid(...args),

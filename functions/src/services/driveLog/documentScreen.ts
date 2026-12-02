@@ -7,8 +7,11 @@
  *
  * 접수 단계에서 판별한 결과는 기관 문서의 `ocrPrescreen`으로 저장되고, 트리거는 그 값을
  * 재사용한다 → Gemini 호출은 신청 1건당 1회로 유지된다 (ocr-cost-security §1).
+ *
+ * 판독 공급자는 시스템관리자 AI 설정의 '기관 증빙서류 판별'을 따른다(readDocumentText — 기본 Gemini,
+ * Claude는 실패 시 Gemini). [AI 재분석]·자동 검증·접수 프리스크린 세 곳이 모두 readDocumentText를 쓴다.
  */
-import { generateAiContent } from "../../core/gemini";
+import { generateForFeature } from "../../core/aiRoute";
 import * as logger from "firebase-functions/logger";
 
 /**
@@ -235,10 +238,22 @@ export async function screenDocument(
     file: { mimeType: string; base64: string }
 ): Promise<ScreenResult> {
     const text = await withTimeout(
-        generateAiContent(buildOcrPrompt(orgName), { mimeType: file.mimeType, data: file.base64 }),
+        readDocumentText(orgName, file),
         SCREEN_TIMEOUT_MS
     );
     return parseScreenResponse(text);
+}
+
+/**
+ * 증빙서류 1건을 판독해 AI 원문 답을 돌려준다(판정 전). 공급자는 AI 설정을 따른다.
+ * @param orgName 신청 기관명 — **반드시 sanitizePromptValue를 거친 값**을 넘긴다
+ */
+export async function readDocumentText(orgName: string, file: { mimeType: string; base64: string }): Promise<string> {
+    const { text } = await generateForFeature("documentScreen", {
+        prompt: buildOcrPrompt(orgName),
+        attachments: [{ mimeType: file.mimeType, data: file.base64 }],
+    });
+    return text;
 }
 
 async function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {

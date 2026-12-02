@@ -1,9 +1,13 @@
 /**
- * ocrDashboard — 계기판 OCR (Gemini API)
+ * ocrDashboard — 계기판 OCR
+ *
+ * 공급자는 시스템관리자 AI 설정을 따른다(core/aiRoute — 기본 Gemini, Claude는 실패 시 Gemini).
+ * 시스템관리자는 OCR 시험 화면에서 provider로 공급자를 직접 정해 같은 사진을 비교할 수 있다(설정은 안 바뀐다).
  */
-import { GEMINI_API_KEY } from "../../core/params";
+import { ANTHROPIC_API_KEY, GEMINI_API_KEY } from "../../core/params";
 import { onCall, HttpsError } from "firebase-functions/v2/https";
-import { generateAiContent } from "../../core/gemini";
+import { generateForFeature } from "../../core/aiRoute";
+import { isAiProvider } from "../../../../shared/aiProviders";
 import { wrapCallableHandler } from "../../utils/helpers";
 import { MAX_BASE64_SIZE, getRateLimits } from "../../utils/constants";
 import { checkDailyOcrQuota } from "../../utils/rateLimit";
@@ -59,13 +63,17 @@ export function parseDashboardReading(text: string, isElectric: boolean): { km: 
 export const ocrDashboard = onCall(
     {
         region: "asia-northeast3",
-        secrets: [GEMINI_API_KEY],
+        secrets: [GEMINI_API_KEY, ANTHROPIC_API_KEY],
         timeoutSeconds: 60,
         memory: "512MiB",
         enforceAppCheck: true,
     },
     wrapCallableHandler("ocrDashboard", { rateLimitKey: "ocrDashboard", rateLimitFailMode: "closed" }, async (request) => {
-        const { imageBase64, mimeType, isElectric } = request.data as { imageBase64?: string; mimeType?: string; isElectric?: boolean };
+        const { imageBase64, mimeType, isElectric, provider } = request.data as {
+            imageBase64?: string; mimeType?: string; isElectric?: boolean; provider?: unknown;
+        };
+        // 공급자 직접 지정은 시스템관리자 OCR 시험에서만 — 다른 사용자가 보내면 무시하고 설정을 따른다
+        const forced = request.auth!.token.role === "superAdmin" && isAiProvider(provider) ? provider : undefined;
 
         if (!imageBase64) {
             throw new HttpsError("invalid-argument", "이미지 데이터가 필요합니다.");
@@ -114,13 +122,11 @@ export const ocrDashboard = onCall(
 
 값을 확인할 수 없는 경우 null로 표시해주세요.`;
 
-        const text = await generateAiContent(
+        const { text, provider: answeredBy } = await generateForFeature("ocrDashboard", {
             prompt,
-            {
-                mimeType: mimeType || "image/jpeg",
-                data: imageBase64,
-            }
-        );
+            attachments: [{ mimeType: mimeType || "image/jpeg", data: imageBase64 }],
+            provider: forced,
+        });
 
         const result = parseDashboardReading(text, !!isElectric);
 
@@ -128,6 +134,7 @@ export const ocrDashboard = onCall(
             km: result.km,
             battery: result.battery,
             raw: text,
+            provider: answeredBy,
         };
     })
 );

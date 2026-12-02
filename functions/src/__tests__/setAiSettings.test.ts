@@ -58,6 +58,10 @@ jest.mock('../utils/helpers', () => {
 });
 
 import { setAiSettings } from '../handlers/callable/setAiSettings';
+import { DEFAULT_AI_PROVIDERS } from '../../../shared/aiProviders';
+
+/** 기본(모두 Gemini)에서 askAI만 바꾼 설정 */
+const withAskAI = (p: 'gemini' | 'claude') => ({ ...DEFAULT_AI_PROVIDERS, askAI: p });
 import { clearAiSettingsCache, getAiProvider } from '../core/aiSettings';
 
 type Handler = (req: Record<string, unknown>) => Promise<Record<string, unknown>>;
@@ -72,7 +76,7 @@ beforeEach(() => {
 
 describe('setAiSettings', () => {
     it('시스템관리자가 아니면 저장하지 않는다', async () => {
-        await expect(save({ auth: { uid: 'a1', token: { role: 'admin' } }, data: { providers: { askAI: 'claude' } } }))
+        await expect(save({ auth: { uid: 'a1', token: { role: 'admin' } }, data: { providers: withAskAI('claude') } }))
             .rejects.toMatchObject({ code: 'permission-denied' });
         expect(mockTxSet).not.toHaveBeenCalled();
     });
@@ -81,8 +85,8 @@ describe('setAiSettings', () => {
         ['값 없음', undefined],
         ['배열', ['claude']],
         ['모르는 공급자', { askAI: 'openai' }],
-        ['모르는 기능', { askAI: 'claude', ocr: 'claude' }],
-        ['기능 빠짐', {}],
+        ['모르는 기능', { ...DEFAULT_AI_PROVIDERS, ocr: 'claude' }],
+        ['기능 빠짐', { askAI: 'claude' }],
     ])('%s은 거부한다', async (_label, providers) => {
         await expect(save({ auth: superAdmin, data: { providers } })).rejects.toMatchObject({ code: 'invalid-argument' });
         expect(mockTxSet).not.toHaveBeenCalled();
@@ -90,15 +94,15 @@ describe('setAiSettings', () => {
 
     it('저장하고 바뀌기 전·후를 기록 맨 앞에 남긴다(최근 20건)', async () => {
         const old = Array.from({ length: 20 }, (_, i) => ({ at: i }));
-        docData.set('aiSettings', { providers: { askAI: 'gemini' }, history: old });
+        docData.set('aiSettings', { providers: withAskAI('gemini'), history: old });
 
-        await expect(save({ auth: superAdmin, data: { providers: { askAI: 'claude' } } }))
-            .resolves.toEqual({ providers: { askAI: 'claude' } });
+        await expect(save({ auth: superAdmin, data: { providers: withAskAI('claude') } }))
+            .resolves.toEqual({ providers: withAskAI('claude') });
 
         const [, written] = mockTxSet.mock.calls[0];
-        expect(written).toMatchObject({ providers: { askAI: 'claude' }, updatedBy: 'sa1', updatedAt: 'SERVER_TIMESTAMP' });
+        expect(written).toMatchObject({ providers: withAskAI('claude'), updatedBy: 'sa1', updatedAt: 'SERVER_TIMESTAMP' });
         expect(written.history).toHaveLength(20);
-        expect(written.history[0]).toEqual({ at: 'NOW', by: 'sa1', before: { askAI: 'gemini' }, after: { askAI: 'claude' } });
+        expect(written.history[0]).toEqual({ at: 'NOW', by: 'sa1', before: withAskAI('gemini'), after: withAskAI('claude') });
         expect(written.history[1]).toEqual({ at: 0 });
     });
 
@@ -106,7 +110,7 @@ describe('setAiSettings', () => {
         mockDocGet.mockResolvedValueOnce(snapOf({ providers: { askAI: 'gemini' } }));
         await expect(getAiProvider('askAI')).resolves.toBe('gemini');
 
-        await save({ auth: superAdmin, data: { providers: { askAI: 'claude' } } });
+        await save({ auth: superAdmin, data: { providers: withAskAI('claude') } });
         mockDocGet.mockResolvedValueOnce(snapOf({ providers: { askAI: 'claude' } }));
         await expect(getAiProvider('askAI')).resolves.toBe('claude');
     });

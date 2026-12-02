@@ -6,6 +6,8 @@ const mockGenerateAiContent = jest.fn();
 jest.mock('../core/gemini', () => ({
     generateAiContent: (...args: unknown[]) => mockGenerateAiContent(...args),
 }));
+// AI 설정은 기본(Gemini) — 공급자 전환은 aiRoute.test가 본다
+jest.mock('../core/aiSettings', () => ({ getAiProvider: jest.fn().mockResolvedValue('gemini') }));
 
 // ── Firestore Mock: reservations(where…get) — where 인자 캡처 ──
 let mockReservationDocs: Array<{ data: () => Record<string, unknown> }> = [];

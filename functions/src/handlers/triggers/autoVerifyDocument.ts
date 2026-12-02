@@ -2,13 +2,12 @@
  * autoVerifyDocument — 기관 신청 자동 검증 (OCR + AI 분석 + 이메일)
  */
 import { onDocumentWritten } from "firebase-functions/firestore";
-import { generateAiContent } from "../../core/gemini";
 import { defineString } from "firebase-functions/params";
 import { getFirestore } from "firebase-admin/firestore";
 import { sendApprovalAlimtalk } from "../../services/alimtalk/sendAlimtalk";
 import { sanitizePromptValue } from "../../utils/helpers";
 import { generateInviteCode } from "../../utils/inviteCode";
-import { GEMINI_API_KEY, GMAIL_APP_PASSWORD, EMAILJS_PRIVATE_KEY, ALIMTALK_PROXY_TOKEN } from "../../core/params";
+import { ANTHROPIC_API_KEY, GEMINI_API_KEY, GMAIL_APP_PASSWORD, EMAILJS_PRIVATE_KEY, ALIMTALK_PROXY_TOKEN } from "../../core/params";
 import {
     maskName, maskEmail,
     downloadFileAsBase64, searchAddressByTmap, geocodeByTmap,
@@ -16,7 +15,7 @@ import {
     DUPLICATE_APPROVED_EMAIL, DUPLICATE_PENDING_EMAIL,
 } from "../../services/driveLog/verifyHelpers";
 import {
-    ScreenResult, isNonProfitDocument, normalizeStoredScreen, parseScreenResponse, buildOcrPrompt,
+    ScreenResult, isNonProfitDocument, normalizeStoredScreen, parseScreenResponse, readDocumentText,
 } from "../../services/driveLog/documentScreen";
 import * as logger from "firebase-functions/logger";
 
@@ -53,7 +52,7 @@ export const autoVerifyDocument = onDocumentWritten(
         region: "asia-northeast3",
         timeoutSeconds: 120,
         memory: "512MiB",
-        secrets: [GEMINI_API_KEY, GMAIL_APP_PASSWORD, EMAILJS_PRIVATE_KEY, ALIMTALK_PROXY_TOKEN],
+        secrets: [GEMINI_API_KEY, ANTHROPIC_API_KEY, GMAIL_APP_PASSWORD, EMAILJS_PRIVATE_KEY, ALIMTALK_PROXY_TOKEN],
     },
     async (event) => {
         const before = event.data?.before?.data();
@@ -154,13 +153,7 @@ export const autoVerifyDocument = onDocumentWritten(
                 // 반드시 현재 기관 경로의 증빙서류만 다운로드 (교차 테넌트 OCR 차단, 감사 #3)
                 const fileInfo = await downloadFileAsBase64(imagePath, `organizations/${orgId}/`);
 
-                const text = await generateAiContent(
-                    buildOcrPrompt(orgName),
-                    {
-                        mimeType: fileInfo.mimeType,
-                        data: fileInfo.base64,
-                    }
-                );
+                const text = await readDocumentText(orgName, { mimeType: fileInfo.mimeType, base64: fileInfo.base64 });
 
                 result = parseScreenResponse(text);
             }
