@@ -36,6 +36,11 @@ jest.mock('../utils/rateLimit', () => ({
 jest.mock('../utils/constants', () => ({
     getRateLimits: async () => ({ max: 30, windowSec: 60 }),
 }));
+// 하루 호출 수 세기(한도 알림) — 세기 자체는 tmapUsageCounter.test가 본다. 여기서는 무엇을 어떤 출처로 세는지만
+const mockRecordTmapCall = jest.fn().mockResolvedValue(undefined);
+jest.mock('../services/tmap/usageCounter', () => ({
+    recordTmapCallSafe: (...a: unknown[]) => mockRecordTmapCall(...a),
+}));
 
 import { tmapProxy } from '../handlers/https/tmapProxy';
 
@@ -208,5 +213,30 @@ describe('tmapProxy — 외부 API 실패 처리', () => {
 
         expect(res.status).toHaveBeenCalledWith(429);
         expect(findLog('WARNING')).toBeDefined();
+    });
+});
+
+describe('tmapProxy — 하루 호출 수 세기', () => {
+    beforeEach(() => {
+        mockRecordTmapCall.mockClear();
+        global.fetch = jest.fn().mockResolvedValue({ status: 200, text: async () => '{}' }) as unknown as typeof fetch;
+    });
+
+    it('주소 변환·경로 계산을 API별로 센다(앱 출처)', async () => {
+        await proxy(geocodeReq, makeRes());
+        await proxy(routeReq, makeRes());
+        expect(mockRecordTmapCall.mock.calls).toEqual([['geocode', 'app'], ['route', 'app']]);
+    });
+
+    it('POI는 요청 개수로 자동완성(10건)과 좌표 확인(1건)을 나눠 센다', async () => {
+        const poiReq = (count?: string) => ({ ...geocodeReq, query: { action: 'poi', keyword: '서울시청', ...(count ? { count } : {}) } });
+        await proxy(poiReq('10'), makeRes());
+        await proxy(poiReq(), makeRes());
+        expect(mockRecordTmapCall.mock.calls).toEqual([['poi', 'autocomplete'], ['poi', 'lookup']]);
+    });
+
+    it('잘못된 요청(TMAP을 부르지 않음)은 세지 않는다', async () => {
+        await proxy({ ...geocodeReq, query: { action: 'geocode', address: '' } }, makeRes());
+        expect(mockRecordTmapCall).not.toHaveBeenCalled();
     });
 });

@@ -337,7 +337,7 @@ const FUNCTIONS: FunctionEntry[] = [
     name: 'apiHealthCheck',
     type: 'onCall',
     file: 'handlers/https/apiHealthCheck.ts',
-    description: '외부 API(Tmap, Gemini, 이메일, Discord) 및 Firestore·스케줄러 하트비트 종합 점검. 기관 외부 연동 API(`/api/v1/vehicles`)는 키 없이 불러 401이 오면 정상으로 보고(DB 읽기 없음), 키 보유 기관이 0곳이면 고장이어도 노랑으로 낮춘다',
+    description: '외부 API(Tmap, Gemini, 이메일, Discord) 및 Firestore·스케줄러 하트비트 종합 점검. 기관 외부 연동 API(`/api/v1/vehicles`)는 키 없이 불러 401이 오면 정상으로 보고(DB 읽기 없음), 키 보유 기관이 0곳이면 고장이어도 노랑으로 낮춘다. TMAP 오늘 사용량(tmapUsage 문서, 경로안내 70% 노랑·90% 빨강)도 보여 준다',
     auth: 'superAdmin',
     returns: '{ status: "ok" | "degraded", services: Record<string, boolean> }',
   },

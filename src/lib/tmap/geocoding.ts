@@ -139,14 +139,18 @@ export const geocode = async (address: string) => {
                 }
             }
         } catch (err) {
+            // 인증·5xx·네트워크 오류는 일시적인 실패다 — '없는 장소'로 기록하지 않는다(다음에 다시 묻는다).
+            // 연속 실패는 recordFail이 쿨다운으로 막는다.
             console.error('지오코딩 실패:', err);
             recordFail();
-            geoCache.set(address, null);
             return null;
         }
     }
 
     if (result) recordSuccess();
+    // 429(요청 과다)·쿨다운 중이면 위 호출들이 null을 준다 — '찾을 수 없음'이 아니라 '지금 못 물음'이라 기록하지 않는다.
+    // 예전에는 이 기기에 '찾을 수 없음'으로 영구 저장돼, 한도가 풀린 뒤에도 그 목적지의 경로가 안 나왔다(2026-12-02).
+    if (!result && isTmapCoolingDown()) return null;
     geoCache.set(address, result);
     return result;
 };
