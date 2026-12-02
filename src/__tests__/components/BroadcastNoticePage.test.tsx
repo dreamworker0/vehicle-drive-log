@@ -73,7 +73,7 @@ describe('BroadcastNoticePage', () => {
         const message = (screen.getByLabelText('내용') as HTMLTextAreaElement).value;
         expect(message).toContain(`${effectiveDate}부터 개정 시행됩니다`);
         // 관리자(차단 모달)와 직원(배너)의 재동의 방법을 둘 다 안내한다
-        expect(message).toContain('기관 관리자: 앱에 접속하면 동의 창이');
+        expect(message).toContain(`기관 관리자: ${effectiveDate.replace(/^\d+년 /, '')} 이후 앱에 접속하면 동의 창이`);
         expect(message).toContain('[확인했습니다]');
     });
 
