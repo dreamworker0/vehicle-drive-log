@@ -13,7 +13,7 @@ jest.mock('@google/genai', () => ({ GoogleGenAI: jest.fn() }));
 import {
     parseScreenResponse, getScreenRejection, isNonProfitDocument,
     normalizeStoredScreen, buildOcrPrompt, classifyByBizNumber,
-    needsManualReview, isAutoApprovable,
+    needsManualReview, isAutoApprovable, manualReviewReason,
 } from '../services/driveLog/documentScreen';
 
 const ocrJson = (fields: Record<string, unknown>) => JSON.stringify({
@@ -172,6 +172,16 @@ describe('가운데 80 서류 — 지역아동센터는 자동 승인, 나머지
 
     it('80 고유번호증은 지금처럼 자동 승인한다 (고유번호증은 비영리 단체에만 발급)', () => {
         expect(isAutoApprovable(screen80('고유번호증', '행복노인쉼터'))).toBe(true);
+    });
+
+    it('수동 심사 사유는 자동 승인되지 않은 비영리 증빙에만 붙는다', () => {
+        expect(manualReviewReason(screen80('사업자등록증(비영리)', '행복노인쉼터'))).toContain('가운데 자리가 80');
+        expect(manualReviewReason(screen80('사업자등록증(비영리)', '행복지역아동센터'))).toBeNull();
+        expect(manualReviewReason(screen80('고유번호증', '행복노인쉼터'))).toBeNull();
+        expect(manualReviewReason(parseScreenResponse(ocrJson({ documentType: '고유번호증', uniqueNumber: null }))))
+            .toContain('읽지 못해');
+        // 접수 차단·거절 대상은 사유를 달지 않는다(거절 사유가 따로 있다)
+        expect(manualReviewReason(parseScreenResponse(ocrJson({ documentType: '기타' })))).toBeNull();
     });
 
     it('80이 아닌 영리 사업자등록증은 여전히 접수 차단', () => {

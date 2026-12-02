@@ -226,6 +226,11 @@ export default memo(function OrgAppCard({
                                         </a>
                                     </div>
                                 )}
+                                {!app.aiVerifyDetail.rejected && app.aiVerifyDetail.reviewReason && (
+                                    <div className="sm:col-span-2 mt-1 px-2.5 py-1.5 rounded-md bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-700 text-xs text-amber-800 dark:text-amber-300">
+                                        🔎 <span className="font-semibold">수동 심사 사유:</span> {app.aiVerifyDetail.reviewReason}
+                                    </div>
+                                )}
                                 {app.aiVerifyDetail.rejected && app.aiVerifyDetail.reason && (
                                     <div className="sm:col-span-2 mt-1 px-2.5 py-1.5 rounded-md bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-700 text-xs text-red-700 dark:text-red-300">
                                         ⚠️ <span className="font-semibold">거절 사유:</span> {app.aiVerifyDetail.reason}

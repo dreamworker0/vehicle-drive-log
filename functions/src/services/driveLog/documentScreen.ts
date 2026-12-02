@@ -119,6 +119,23 @@ export function needsManualReview(
     return !AUTO_APPROVE_80_KEYWORDS.some((kw) => name.includes(kw));
 }
 
+/**
+ * 비영리 증빙인데 자동 승인하지 않은 이유 — 시스템관리자 신청 카드에 그대로 보여준다.
+ * 비영리 증빙이 아니거나(접수 차단·거절 대상) 자동 승인되는 서류면 null.
+ */
+export function manualReviewReason(
+    result: Pick<ScreenResult, "documentType" | "uniqueNumber" | "extractedName">
+): string | null {
+    if (!isNonProfitDocument(result.documentType)) return null;
+    if (result.uniqueNumber == null) {
+        return "서류에서 고유번호(사업자번호)를 읽지 못해 자동 승인하지 않았습니다. 서류 원본에서 번호를 확인해 주세요.";
+    }
+    if (needsManualReview(result)) {
+        return "사업자번호 가운데 자리가 80인 사업자등록증입니다. 법인 아닌 단체와 다단계판매원·아파트관리사무소 등이 함께 쓰는 번호라 자동 승인하지 않았습니다. 단체명과 시설 성격을 확인해 주세요.";
+    }
+    return null;
+}
+
 /** 자동 승인 조건 — 자동 검증 트리거와 [AI 재분석]이 같이 쓴다 */
 export function isAutoApprovable(
     result: Pick<ScreenResult, "documentType" | "uniqueNumber" | "extractedName">

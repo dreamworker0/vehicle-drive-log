@@ -15,7 +15,7 @@ import {
     DUPLICATE_APPROVED_EMAIL, DUPLICATE_PENDING_EMAIL,
 } from "../../services/driveLog/verifyHelpers";
 import {
-    ScreenResult, isAutoApprovable, normalizeStoredScreen, parseScreenResponse, readDocumentText,
+    ScreenResult, isAutoApprovable, manualReviewReason, normalizeStoredScreen, parseScreenResponse, readDocumentText,
 } from "../../services/driveLog/documentScreen";
 import * as logger from "firebase-functions/logger";
 
@@ -201,6 +201,8 @@ export const autoVerifyDocument = onDocumentWritten(
             // "판독불가"·"기타"는 비영리로 인정하지 않는다 → 자동 승인 없이 수동 심사로 남는다.
             // 가운데 80 사업자등록증도 '지역아동센터'가 아니면 수동 심사로 남는다 (needsManualReview).
             const aiVerified = isAutoApprovable(result);
+            // 대기 목록 카드에 "왜 자동 승인이 안 됐는지"를 보여준다 (거절 시에는 쓰이지 않는다)
+            const reviewReason = manualReviewReason(result);
 
             // Firestore 업데이트
             const db = getFirestore();
@@ -213,6 +215,7 @@ export const autoVerifyDocument = onDocumentWritten(
                     nameMatch: result.nameMatch,
                     address: result.address,
                     bizScore,
+                    ...(reviewReason ? { reviewReason } : {}),
                 } as Record<string, unknown>,
                 uniqueNumber: result.uniqueNumber || "",
                 address: result.address || "",
