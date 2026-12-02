@@ -11,6 +11,7 @@ import { defineString } from "firebase-functions/params";
 import { getFirestore } from "firebase-admin/firestore";
 import { createHash } from "node:crypto";
 import { log } from "../../utils/helpers";
+import { recordTmapCallSafe, type TmapApi } from "./usageCounter";
 
 const TMAP_API_KEY = defineString("TMAP_API_KEY");
 const TMAP_BASE = "https://apis.openapi.sk.com";
@@ -164,7 +165,12 @@ function logEstimate(trace: EstimateTrace): void {
 /** TMAP GET 요청 → JSON (실패 시 null) */
 async function tmapGetJson(pathWithQuery: string, apiKey: string, trace: EstimateTrace): Promise<Record<string, unknown> | null> {
     trace.tmapCalls += 1;
-    const res = await fetch(`${TMAP_BASE}${pathWithQuery}`, { headers: { appKey: apiKey } });
+    // 하루 호출 수(한도 알림·헬스 체크) — 서버가 직접 부른 몫
+    const api: TmapApi = pathWithQuery.startsWith("/tmap/pois") ? "poi" : "geocode";
+    const [res] = await Promise.all([
+        fetch(`${TMAP_BASE}${pathWithQuery}`, { headers: { appKey: apiKey } }),
+        recordTmapCallSafe(api, "server"),
+    ]);
     if (!res.ok) return null;
     const text = await res.text();
     if (!text) return null;
@@ -271,6 +277,8 @@ async function routeDurationMin(start: Coord, end: Coord, apiKey: string, trace:
 
 async function routeDurationMinUncached(start: Coord, end: Coord, apiKey: string, trace: EstimateTrace): Promise<number | null> {
     trace.tmapCalls += 1;
+    // 하루 호출 수 — TMAP 호출과 함께 돌리고 응답 처리 전에 끝을 기다린다(함수가 끝나며 끊기지 않게)
+    const counting = recordTmapCallSafe("route", "server");
     const res = await fetch(`${TMAP_BASE}/tmap/routes?version=1&format=json`, {
         method: "POST",
         headers: { "Content-Type": "application/json", appKey: apiKey },
@@ -285,6 +293,7 @@ async function routeDurationMinUncached(start: Coord, end: Coord, apiKey: string
             carType: "0",
         }),
     });
+    await counting;
     if (!res.ok) return null;
     const text = await res.text();
     if (!text) return null;

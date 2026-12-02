@@ -182,6 +182,21 @@ describe('geocode — 캐시', () => {
         expect(fetchMock.mock.calls.length).toBe(callCount);
     });
 
+    it('429(요청 과다)로 못 물은 주소는 "찾을 수 없음"으로 기록하지 않는다 — 쿨다운이 풀리면 다시 묻는다', async () => {
+        fetchMock.mockResolvedValueOnce({ ok: false, status: 429, text: async () => '' });
+
+        await expect(settle(geo.geocode('서울시청'))).resolves.toBeNull();
+        expect(core.geoCache.has('서울시청')).toBe(false);
+    });
+
+    it('일시적 오류(5xx)로 끝난 주소도 기록하지 않는다', async () => {
+        respondWith(poiResponse());
+        fetchMock.mockResolvedValueOnce({ ok: false, status: 503, text: async () => '' });
+
+        await expect(settle(geo.geocode('서울시청'))).resolves.toBeNull();
+        expect(core.geoCache.has('서울시청')).toBe(false);
+    });
+
     it('캐시 히트는 쿨다운 중에도 동작한다', async () => {
         core.geoCache.set('서울시청', { lat: 37.5, lon: 127.0, name: '서울시청' });
         core.recordFail(true);

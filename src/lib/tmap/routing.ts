@@ -32,7 +32,12 @@ export const getRoute = async (startLon: number, startLat: number, endLon: numbe
         );
 
         const props = data?.features?.[0]?.properties;
-        if (!props) { routeCache.set(cacheKey, null); return null; }
+        if (!props) {
+            // 429(요청 과다)·쿨다운 중이면 fetchTmap이 null을 준다 — 이건 '경로 없음'이 아니라 '지금 못 물음'이라
+            // 기록하지 않는다. 예전에는 이 기기에 '경로 없음'으로 영구 저장돼 같은 구간을 다시 못 물었다(2026-12-02).
+            if (!isTmapCoolingDown()) routeCache.set(cacheKey, null);
+            return null;
+        }
 
         const result = {
             distance: Math.floor(props.totalDistance / 1000), 
@@ -91,11 +96,13 @@ export const getMultiRoute = async (origin: string, destinationText: string, { c
     }
     if (coords.some(c => !c)) return null;
 
-    // 순차 라우팅 (글로벌 큐가 700ms 간격 보장)
+    // 순차 라우팅 (글로벌 큐가 700ms 간격 보장) — 편도 구간만 묻는다.
+    // 예전에는 마지막 목적지→출발지 복귀 구간까지 TMAP에 물었지만 합계에서 빼고 화면도 쓰지 않아
+    // 목적지가 여럿일 때마다 경로안내 1건(무료 한도 하루 1천 건의 병목)을 버렸다(2026-12-02).
     const routeResults = [];
-    for (let i = 0; i < coords.length; i++) {
+    for (let i = 0; i < coords.length - 1; i++) {
         const from = coords[i]!;
-        const to = coords[(i + 1) % coords.length]!;
+        const to = coords[i + 1]!;
         const result = await getRoute(from.lon, from.lat, to.lon, to.lat, { carType, searchOption });
         routeResults.push(result);
     }
@@ -103,17 +110,16 @@ export const getMultiRoute = async (origin: string, destinationText: string, { c
 
     const segments = routeResults.map((seg, i) => ({
         from: allAddresses[i],
-        to: allAddresses[(i + 1) % allAddresses.length],
+        to: allAddresses[i + 1],
         distance: seg!.distance,
         duration: seg!.duration,
         tollFee: seg!.tollFee || 0,
     }));
 
     // 편도 합산
-    const oneWaySegments = segments.slice(0, -1);
-    const totalDistance = oneWaySegments.reduce((sum, s) => sum + s.distance, 0);
-    const totalTollFee = oneWaySegments.reduce((sum, s) => sum + s.tollFee, 0);
-    const oneWayDuration = oneWaySegments.reduce((sum, s) => sum + s.duration, 0);
+    const totalDistance = segments.reduce((sum, s) => sum + s.distance, 0);
+    const totalTollFee = segments.reduce((sum, s) => sum + s.tollFee, 0);
+    const oneWayDuration = segments.reduce((sum, s) => sum + s.duration, 0);
 
     return {
         distance: totalDistance,

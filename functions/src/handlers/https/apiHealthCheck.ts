@@ -15,6 +15,7 @@ import { log, requireSuperAdmin } from "../../utils/helpers";
 import { toKSTDate } from "../../utils/kstDate";
 import { MAX_FAIL_COUNT } from "../../services/calendar/calendarFailTracking";
 import { API_KEYS_COLLECTION } from "../../services/externalApi/apiKeys";
+import { evaluateTmapUsage, getTmapUsage } from "../../services/tmap/usageCounter";
 
 const TMAP_API_KEY = defineString("TMAP_API_KEY");
 const HOLIDAY_API_KEY = defineString("HOLIDAY_API_KEY");
@@ -423,6 +424,36 @@ async function countExternalApiKeys(): Promise<number | null> {
     }
 }
 
+/**
+ * TMAP 오늘 사용량 — 하루 한도를 넘으면 TMAP이 자동 차단한다(services/tmap/usageCounter).
+ * 핑이 아니라 우리가 센 호출 수를 읽는다(문서 1건). 경로안내 70% 이상 노랑, 90% 이상 빨강.
+ */
+async function checkTmapUsage(): Promise<ApiHealthResult> {
+    const start = Date.now();
+    try {
+        const usage = await getTmapUsage();
+        const { status, detail } = evaluateTmapUsage(usage);
+        return {
+            name: "tmapUsage",
+            displayName: "TMAP 오늘 사용량",
+            status,
+            latencyMs: Date.now() - start,
+            // 정상일 때도 건수를 보여 준다 — 한도까지 얼마나 남았는지가 이 카드의 목적이다
+            error: detail,
+            checkedAt: new Date().toISOString(),
+        };
+    } catch (err) {
+        return {
+            name: "tmapUsage",
+            displayName: "TMAP 오늘 사용량",
+            status: "degraded",
+            latencyMs: Date.now() - start,
+            error: `사용량을 읽지 못함: ${(err as Error).message?.substring(0, 150)}`,
+            checkedAt: new Date().toISOString(),
+        };
+    }
+}
+
 async function checkVehicleApi(): Promise<ApiHealthResult> {
     const start = Date.now();
     const [probe, keyCount] = await Promise.all([probeVehicleApi(), countExternalApiKeys()]);
@@ -607,11 +638,12 @@ export const apiHealthCheck = onCall(
 
         // 내부 서비스 핑 (병렬)
         // 외부 연동 API는 우리가 내주는 서비스라 '외부 API'(우리가 부르는 쪽)가 아니라 여기에 둔다
-        const [firestoreResult, authResult, storageResult, vehicleApiResult] = await Promise.all([
+        const [firestoreResult, authResult, storageResult, vehicleApiResult, tmapUsageResult] = await Promise.all([
             pingApi("firestore", "Firestore DB", pingFirestore),
             pingApi("auth", "Firebase Auth", pingAuth),
             pingApi("storage", "Cloud Storage", pingStorage),
             checkVehicleApi(),
+            checkTmapUsage(),
         ]);
 
         // Calendar Sync 상태 (핑이 아니라 DB 조회)
@@ -662,7 +694,7 @@ export const apiHealthCheck = onCall(
             // 스케줄러 체크 실패 시 무시
         }
 
-        const internalResults = [firestoreResult, authResult, storageResult, vehicleApiResult, calendarSyncResult, ...schedulerResults];
+        const internalResults = [firestoreResult, authResult, storageResult, vehicleApiResult, tmapUsageResult, calendarSyncResult, ...schedulerResults];
         const allResults = [...externalResults, ...internalResults];
 
         const errorCount = allResults.filter(r => r.status === "error").length;

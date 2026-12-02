@@ -420,6 +420,15 @@ npx tsx scripts/clear-invalid-calendar-ids.ts --apply --only=url
 | GitHub Actions | CI/CD 파이프라인 상태 | GitHub → Actions 탭 |
 | Cloud Storage | 백업 데이터 | Firebase Console → Storage |
 
+### 6.0 TMAP 하루 한도 감시 (2026-12-02)
+
+TMAP은 하루 한도를 넘으면 **그날 자동 차단**된다. 한도는 [TMAP 요금 페이지](https://openapi.sk.com/products/calc?svcSeq=4&menuSeq=5)(자바스크립트 화면 — 브라우저로 연다)의 무료 요금제 값으로, POI 검색·지오코딩 하루 2만 건, **자동차 경로안내 하루 1천 건**이다. 2026-11 최대일은 POI 740 · 경로 350 · 지오코딩 18건으로, 병목은 경로안내다.
+
+- **어디서 보나**: 시스템관리자 › 헬스 체크 › 내부 서비스의 'TMAP 오늘 사용량' 카드. 경로 70% 이상 노랑, 90% 이상 빨강.
+- **알림**: 경로안내가 오늘 700건·900건에 닿는 순간 Discord로 한 번씩 알린다.
+- **세는 곳**: 앱의 모든 TMAP 요청이 지나는 `tmapProxy`와 서버가 직접 부르는 `routeEstimate`(메신저·종료 시각 계산). Firestore `tmapUsage/{KST 날짜}`에 API별·출처별(`poi_autocomplete`·`poi_lookup`·`route_app`·`route_server` 등)로 남고 90일 뒤 지워진다. TMAP에 보낸 **시도** 건수라 TMAP 콘솔의 '완료건수'보다 조금 많을 수 있다. 기관 가입 심사의 주소 검색(`verifyHelpers`)·좌표 일괄 채우기(`backfillOrgCoords`)는 세지 않는다 — POI·지오코딩이라 한도에 영향이 없다.
+- **한도에 가까우면**: 출처별 건수로 무엇이 늘었는지 본다. 요금제를 바꾸면 `functions/src/services/tmap/usageCounter.ts`의 `TMAP_DAILY_LIMITS`도 함께 고친다.
+
 ### 6.1 TMAP 캐시 적중률 확인
 
 메신저 봇이 예약 종료 시간을 자동 계산할 때 쓰는 TMAP 호출은 2단 캐시(인스턴스 메모리 → Firestore `tmapCache`)를 탄다. **캐시가 실제로 값을 하는지는 추정 1회마다 남는 로그로 집계한다.** 인스턴스 메모리 카운터는 인스턴스가 재활용되면 사라지고, 그 재활용 빈도가 애초에 알고 싶은 값이라 쓸 수 없다.

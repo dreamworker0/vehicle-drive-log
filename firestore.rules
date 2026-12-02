@@ -785,6 +785,9 @@ service cloud.firestore {
     match /tmapCache/{docId} {
       allow read, write: if false; // TMAP 지오코딩·경로 결과 캐시 (TTL 자동 정리)
     }
+    match /tmapUsage/{docId} {
+      allow read, write: if false; // TMAP 하루 호출 수(한도 알림·헬스 체크) — 서버 전용 (TTL 90일 자동 정리)
+    }
 
     // === 캘린더 ID ↔ 기관 바인딩 — 서버 전용 ===
     //
