@@ -28,9 +28,30 @@ export interface AiAttachment {
 
 const CLAUDE_IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/gif", "image/webp"]);
 
+/**
+ * 사진의 실제 형식을 앞부분 바이트로 가린다 — 모르는 형식이면 null.
+ * 앱이 'image/webp'라고 보내도 WebP를 만들지 못하는 브라우저(사파리 등)는 PNG를 보낸다.
+ * Gemini는 넘어가지만 Claude는 적힌 형식과 다르면 400으로 거절한다(2026-12-02 계기판 판독 17건).
+ */
+export function sniffImageType(base64: string): string | null {
+    const b = Buffer.from(base64.slice(0, 24), "base64");
+    if (b.length >= 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return "image/jpeg";
+    if (b.length >= 4 && b[0] === 0x89 && b.toString("latin1", 1, 4) === "PNG") return "image/png";
+    if (b.length >= 4 && b.toString("latin1", 0, 4) === "GIF8") return "image/gif";
+    if (b.length >= 12 && b.toString("latin1", 0, 4) === "RIFF" && b.toString("latin1", 8, 12) === "WEBP") return "image/webp";
+    return null;
+}
+
+/** Claude에 보낼 형식 — 사진은 실제 바이트 기준, 가릴 수 없으면 적힌 형식 그대로 */
+function claudeMediaType(att: AiAttachment): string {
+    if (att.mimeType === "application/pdf") return att.mimeType;
+    return sniffImageType(att.data) ?? att.mimeType;
+}
+
 /** Claude가 이 첨부를 받는지 — 못 받으면 Claude를 부르지 않고 Gemini로 간다 */
 export function claudeAccepts(att: AiAttachment): boolean {
-    return CLAUDE_IMAGE_TYPES.has(att.mimeType) || att.mimeType === "application/pdf";
+    const type = claudeMediaType(att);
+    return CLAUDE_IMAGE_TYPES.has(type) || type === "application/pdf";
 }
 
 function toBlock(att: AiAttachment): Anthropic.ContentBlockParam {
@@ -39,7 +60,7 @@ function toBlock(att: AiAttachment): Anthropic.ContentBlockParam {
     }
     return {
         type: "image",
-        source: { type: "base64", media_type: att.mimeType as Anthropic.Base64ImageSource["media_type"], data: att.data },
+        source: { type: "base64", media_type: claudeMediaType(att) as Anthropic.Base64ImageSource["media_type"], data: att.data },
     };
 }
 
