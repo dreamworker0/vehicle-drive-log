@@ -11,7 +11,7 @@
  *  - LLM은 주어진 데이터에만 근거해 답하며, 없는 사실을 지어내지 않는다(환각 방지).
  */
 import { getFirestore } from "firebase-admin/firestore";
-import { generateAiContent } from "../../core/gemini";
+import { generateForFeature } from "../../core/aiRoute";
 import { sanitizePromptValue } from "../../utils/helpers";
 import { getSeoulNow, type AssistantVehicle } from "./parseIntent";
 import * as logger from "firebase-functions/logger";
@@ -114,9 +114,10 @@ ${reservationLines.join("\n") || "(이 기간 예약 없음)"}
 [사용자 질문]
 "${sanitizePromptValue(text, 200)}"`;
 
-    const raw = await generateAiContent(prompt, undefined, "gemini-3.1-flash-lite", {
-        temperature: 0,
-        maxOutputTokens: 500,
+    // 공급자는 AI 설정 '메신저 도우미'(기본 Gemini) — Claude로 바꾸면 위 예약 목록(예약자 이름·목적지)이 Anthropic으로 간다
+    const { text: raw } = await generateForFeature("assistant", {
+        prompt,
+        gemini: { config: { temperature: 0, maxOutputTokens: 500 } },
     });
 
     if (!raw) {

@@ -93,6 +93,7 @@ export const ASK_AI_GEMINI = {
  * Claude 호출 설정 — 2026-12-01 평가(scripts/eval-ask-ai.ts, 가상 질문 16개 × 3번)로 정했다.
  * 자동 채점 Gemini 38/48 · Haiku 43/48 · Sonnet 48/48. 사실은 셋 다 정확했고, Gemini는 FAQ 링크를
  * 네 질문에서 매번 빠뜨렸다. Sonnet은 한 번에 약 $0.07로 Haiku(약 $0.0036)의 20배라 Haiku를 쓴다.
+ * 실제 호출은 core/aiRoute의 CLAUDE_CALLS.askAI가 이 값을 쓴다(평가 스크립트는 Firebase 없이 이 파일만 읽는다).
  * 생각도 maxTokens 안에서 쓰므로 답 길이(2~4문장)보다 넉넉히 둔다.
  * 시간 제한은 함수 제한(30초) 안에서 실패 시 Gemini로 한 번 더 부를 여유를 남긴다.
  */

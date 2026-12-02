@@ -6,7 +6,8 @@
  */
 import { onCall } from "firebase-functions/v2/https";
 import { defineString } from "firebase-functions/params";
-import { GEMINI_API_KEY } from "../../core/params";
+import { ANTHROPIC_API_KEY, GEMINI_API_KEY } from "../../core/params";
+import { pingClaude } from "../../core/claude";
 import { getFirestore } from "firebase-admin/firestore";
 import { getAuth } from "firebase-admin/auth";
 import { getStorage } from "firebase-admin/storage";
@@ -610,7 +611,7 @@ async function checkSchedulerHealth(): Promise<SchedulerHealthResult[]> {
 export const apiHealthCheck = onCall(
     {
         region: "asia-northeast3",
-        secrets: [GEMINI_API_KEY],
+        secrets: [GEMINI_API_KEY, ANTHROPIC_API_KEY],
         timeoutSeconds: 60,
         memory: "256MiB",
         enforceAppCheck: true,
@@ -622,10 +623,13 @@ export const apiHealthCheck = onCall(
 
         log("INFO", "apiHealthCheck", "헬스 체크 시작", { uid: request.auth.uid });
 
-        // 5개 외부 API 병렬 핑
+        // 외부 API 병렬 핑
         const externalResults = await Promise.all([
             pingApi("tmap", "T맵", pingTmap),
             pingApi("gemini", "Gemini AI", pingGemini),
+            // Claude — AI 설정에서 Claude를 고른 기능이 있을 때 쓰인다(실패하면 Gemini로 넘어가 사용자에겐 안 보인다).
+            // 모델 목록 1건 조회라 토큰 비용이 없다. 키 오류·크레딧과 무관한 연결·인증만 본다(2026-12-02)
+            pingApi("claude", "Claude AI", () => pingClaude(PING_TIMEOUT_MS)),
             // 타임아웃은 degraded로 낮춘다 — 사용자 화면은 이 API를 실시간으로 부르지 않는다(pingHoliday 주석)
             pingApi("holiday", "공공데이터포털", pingHoliday, { degradeOnTimeout: true }),
             pingApi("alimtalk", "알림톡 (Cafe24)", pingAlimtalk),

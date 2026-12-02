@@ -1,10 +1,11 @@
 /**
- * parseIntent — 메신저 자연어 메시지를 Gemini로 구조화 파싱
+ * parseIntent — 메신저 자연어 메시지를 AI로 구조화 파싱
+ * (공급자는 시스템관리자 AI 설정 '메신저 도우미' — 기본 Gemini, Claude는 실패 시 Gemini)
  *
  * 플랫폼 독립 코어(Slack/Google Chat 공용). LLM 출력은 신뢰하지 않고
  * 서버에서 형식·날짜·차량 존재 여부를 재검증한다.
  */
-import { generateAiContent } from "../../core/gemini";
+import { generateForFeature } from "../../core/aiRoute";
 import { sanitizePromptValue } from "../../utils/helpers";
 import * as logger from "firebase-functions/logger";
 
@@ -135,10 +136,9 @@ ${pendingSection}
 JSON 형식 (다른 텍스트 없이 JSON만):
 {"intent":"query|create|qa|cancel|modify|unknown","date":"YYYY-MM-DD 또는 null","startTime":"HH:MM 또는 null","endTime":"HH:MM 또는 null","vehicleId":"차량 id 또는 null","purpose":"","destination":"","needsClarification":false,"clarificationQuestion":"","newDate":"YYYY-MM-DD 또는 null","newStartTime":"HH:MM 또는 null","newEndTime":"HH:MM 또는 null","newVehicleId":"차량 id 또는 null"}`;
 
-    const raw = await generateAiContent(prompt, undefined, "gemini-3.1-flash-lite", {
-        responseMimeType: "application/json",
-        maxOutputTokens: 300,
-        temperature: 0,
+    const { text: raw } = await generateForFeature("assistant", {
+        prompt,
+        gemini: { config: { responseMimeType: "application/json", maxOutputTokens: 300, temperature: 0 } },
     });
 
     const parsed = extractJson(raw);

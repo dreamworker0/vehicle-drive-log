@@ -80,10 +80,10 @@ export default function AiSettingsCard() {
             <h2 id="ai-settings-title" className="text-lg font-bold text-surface-900 dark:text-surface-100">AI 사용 설정</h2>
             <p className="mt-1 text-sm text-surface-600 dark:text-surface-400">
                 기능마다 쓸 AI를 고릅니다(기본은 Gemini). Claude를 고른 기능은 Claude가 먼저 답하고, 실패하면(크레딧 소진·장애·시간 초과)
-                그 자리에서 Gemini로 다시 시도합니다. 바꾼 설정은 1분 안에 반영됩니다. 계기판·서류 판독과 메신저 도우미는 언제나 Gemini를 씁니다.
+                그 자리에서 Gemini로 다시 시도합니다. 바꾼 설정은 1분 안에 반영됩니다. 사진 판독은 OCR 시험 화면에서 같은 사진으로 두 AI를 먼저 비교해 보세요.
             </p>
             <p className="mt-2 text-sm text-amber-700 dark:text-amber-300">
-                ⚠️ Claude로 바꾸면 사용자가 쓴 질문이 Anthropic(미국)으로 전달됩니다. 바꾸기 전에 개인정보 처리방침에 Anthropic을 추가하고 기관에 알려 주세요.
+                ⚠️ Claude로 바꾼 기능은 아래 'Anthropic으로 가는 것'이 Anthropic(미국)으로 전달됩니다. 바꾸기 전에 개인정보 처리방침에 Anthropic을 추가하고 기관에 알려 주세요.
             </p>
 
             {loadError ? (
@@ -97,6 +97,14 @@ export default function AiSettingsCard() {
                             <li key={f.key} className="py-3">
                                 <fieldset>
                                     <legend className="text-sm font-semibold text-surface-800 dark:text-surface-200">{f.label}</legend>
+                                    <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5 text-xs text-surface-500 dark:text-surface-400">
+                                        <dt>쓰는 곳</dt>
+                                        <dd>{f.where}</dd>
+                                        <dt>Anthropic으로 가는 것</dt>
+                                        <dd>{f.dataSent}</dd>
+                                        <dt>Claude 평가</dt>
+                                        <dd>{f.evaluation}</dd>
+                                    </dl>
                                     <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:gap-6">
                                         {PROVIDERS.map((p) => (
                                             <label key={p} className="flex min-h-[44px] cursor-pointer items-center gap-2 text-sm text-surface-700 dark:text-surface-300">

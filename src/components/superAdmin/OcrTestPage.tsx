@@ -1,6 +1,16 @@
 import { useState, useRef, useId } from 'react';
 import { ocrDashboard } from '../../lib/ocr';
 import Toggle from '../common/Toggle';
+import { PROVIDER_LABEL, type AiProvider } from '../../../shared/aiProviders';
+
+/** 판독 AI 선택 — 'settings'는 시스템관리자 AI 설정을 따른다, 'both'는 같은 사진을 두 AI로 차례로 */
+type ProviderChoice = 'settings' | AiProvider | 'both';
+const PROVIDER_CHOICES: { value: ProviderChoice; label: string }[] = [
+    { value: 'settings', label: 'AI 설정대로' },
+    { value: 'gemini', label: 'Gemini' },
+    { value: 'claude', label: 'Claude' },
+    { value: 'both', label: '둘 다 비교' },
+];
 
 interface OcrHistoryItem {
     id: number;
@@ -12,6 +22,10 @@ interface OcrHistoryItem {
     isElectric: boolean;
     timestamp: string;
     success: boolean;
+    /** 실제로 답한 AI — Claude를 골랐어도 실패해 Gemini가 답했으면 gemini */
+    provider: AiProvider | null;
+    /** 고른 AI (설정대로면 null) */
+    requested: AiProvider | null;
 }
 
 export default function OcrTestPage() {
@@ -19,6 +33,7 @@ export default function OcrTestPage() {
     const [imageBase64, setImageBase64] = useState<string | null>(null);
     const [mimeType, setMimeType] = useState('image/jpeg');
     const [isElectric, setIsElectric] = useState(false);
+    const [choice, setChoice] = useState<ProviderChoice>('settings');
     const electricToggleId = useId();
     const [loading, setLoading] = useState(false);
     const [history, setHistory] = useState<OcrHistoryItem[]>([]);
@@ -57,37 +72,46 @@ export default function OcrTestPage() {
         handleFile(e.dataTransfer.files?.[0]);
     };
 
-    const handleAnalyze = async () => {
-        if (!imageBase64 || loading) return;
-        setLoading(true);
+    /** 사진 한 장을 한 AI로 판독해 기록 맨 위에 쌓는다 */
+    const analyzeOnce = async (requested: AiProvider | null) => {
+        if (!imageBase64) return;
         const startTime = Date.now();
+        const base = { id: Date.now() + Math.random(), thumbnail: imagePreview, isElectric, requested, timestamp: new Date().toLocaleTimeString('ko-KR') };
         try {
-            const result = await ocrDashboard(imageBase64, mimeType, isElectric) as Record<string, unknown>;
-            const elapsed = ((Date.now() - startTime) / 1000).toFixed(1);
+            const result = await ocrDashboard(imageBase64, mimeType, isElectric, requested ?? undefined) as Record<string, unknown>;
             setHistory(prev => [{
-                id: Date.now(),
-                thumbnail: imagePreview,
+                ...base,
                 km: result.km as number | null,
                 battery: result.battery as number | null,
                 raw: result.raw as string | null,
-                elapsed,
-                isElectric,
-                timestamp: new Date().toLocaleTimeString('ko-KR'),
+                elapsed: ((Date.now() - startTime) / 1000).toFixed(1),
                 success: true,
+                provider: (result.provider as AiProvider | undefined) ?? null,
             }, ...prev]);
         } catch (err) {
-            const elapsed = ((Date.now() - startTime) / 1000).toFixed(1);
             setHistory(prev => [{
-                id: Date.now(),
-                thumbnail: imagePreview,
+                ...base,
                 km: null,
                 battery: null,
                 raw: (err as Error).message,
-                elapsed,
-                isElectric,
-                timestamp: new Date().toLocaleTimeString('ko-KR'),
+                elapsed: ((Date.now() - startTime) / 1000).toFixed(1),
                 success: false,
+                provider: null,
             }, ...prev]);
+        }
+    };
+
+    const handleAnalyze = async () => {
+        if (!imageBase64 || loading) return;
+        setLoading(true);
+        try {
+            if (choice === 'both') {
+                // 차례로 — 동시에 부르면 분 단위 OCR 상한(5회)을 금방 쓴다
+                await analyzeOnce('gemini');
+                await analyzeOnce('claude');
+            } else {
+                await analyzeOnce(choice === 'settings' ? null : choice);
+            }
         } finally {
             setLoading(false);
         }
@@ -104,15 +128,35 @@ export default function OcrTestPage() {
             <div className="mb-6">
                 <h1 className="text-2xl font-bold text-surface-900 dark:text-surface-100">계기판 OCR 테스트</h1>
                 <p className="text-surface-500 dark:text-surface-400 text-sm mt-1">
-                    계기판 사진을 업로드하고 Gemini AI가 누적 km를 정확히 인식하는지 테스트합니다.
+                    계기판 사진을 올려 AI가 누적 km를 정확히 읽는지 시험합니다. '둘 다 비교'를 고르면 같은 사진을 Gemini와 Claude로 차례로 읽습니다.
                 </p>
                 <p className="text-xs text-surface-500 dark:text-surface-400 mt-1">
-                    모델: <code className="px-1.5 py-0.5 bg-surface-100 dark:bg-surface-800 rounded text-[11px]">gemini-2.5-flash</code>
+                    모델: Gemini 3.1 Flash Lite · Claude Sonnet 5.5 (헬스 체크 › AI 사용 설정과 같음). 여기서 고른 AI는 이 시험에만 쓰이고 설정은 바뀌지 않습니다.
+                    Claude로 읽으면 이 사진이 Anthropic(미국)으로 전달되니 본인이 찍은 사진으로 시험하세요.
                 </p>
             </div>
 
             {/* 이미지 업로드 영역 */}
             <div className="glass-card p-5 mb-6">
+                <fieldset className="mb-4">
+                    <legend className="text-sm font-semibold text-surface-700 dark:text-surface-300 mb-2">판독 AI</legend>
+                    <div className="flex flex-wrap gap-x-5 gap-y-2">
+                        {PROVIDER_CHOICES.map((c) => (
+                            <label key={c.value} className="flex min-h-[44px] cursor-pointer items-center gap-2 text-sm text-surface-700 dark:text-surface-300">
+                                <input
+                                    type="radio"
+                                    name="ocr-provider"
+                                    value={c.value}
+                                    checked={choice === c.value}
+                                    disabled={loading}
+                                    onChange={() => setChoice(c.value)}
+                                    className="accent-primary-600"
+                                />
+                                {c.label}
+                            </label>
+                        ))}
+                    </div>
+                </fieldset>
                 <div className="flex items-center justify-between mb-4">
                     <h2 className="text-sm font-semibold text-surface-700 dark:text-surface-300">이미지 업로드</h2>
                     <label htmlFor={electricToggleId} className="flex items-center gap-2 cursor-pointer select-none">
@@ -241,6 +285,12 @@ export default function OcrTestPage() {
                                             )}
                                             {item.isElectric && (
                                                 <span className="text-xs text-emerald-500 dark:text-emerald-400">⚡ 전기차</span>
+                                            )}
+                                            {item.provider && (
+                                                <span className="text-xs font-medium text-surface-600 dark:text-surface-300">
+                                                    {PROVIDER_LABEL[item.provider]}
+                                                    {item.requested && item.requested !== item.provider && ' (Claude 실패 → Gemini가 대신 판독)'}
+                                                </span>
                                             )}
                                         </div>
                                         <span className="text-[11px] text-surface-500 dark:text-surface-400 whitespace-nowrap">

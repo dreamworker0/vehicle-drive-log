@@ -18,7 +18,7 @@ jest.mock('../core/params', () => ({ GEMINI_API_KEY: {}, ANTHROPIC_API_KEY: {} }
 const mockGetAiProvider = jest.fn().mockResolvedValue('gemini');
 jest.mock('../core/aiSettings', () => ({ getAiProvider: (...args: unknown[]) => mockGetAiProvider(...args) }));
 const mockTryClaude = jest.fn();
-jest.mock('../core/claude', () => ({ tryClaude: (...args: unknown[]) => mockTryClaude(...args) }));
+jest.mock('../core/claude', () => ({ tryClaude: (...args: unknown[]) => mockTryClaude(...args), claudeAccepts: () => true }));
 jest.mock('../utils/rateLimit', () => ({
     checkRateLimitByUid: (...args: unknown[]) => mockCheckRateLimitByUid(...args),
     checkDailyOcrQuota: (...args: unknown[]) => mockCheckDailyOcrQuota(...args),
@@ -151,9 +151,28 @@ describe('askAI — Claude 설정', () => {
     });
 
     it('분 단위 상한에 걸리면 Claude도 부르지 않는다', async () => {
-        mockGetAiProvider.mockResolvedValueOnce('claude');
+        // Once로 두면 쓰이지 않은 값이 다음 테스트로 넘어간다 — beforeEach가 gemini로 되돌린다
+        mockGetAiProvider.mockResolvedValue('claude');
         mockCheckRateLimitByUid.mockRejectedValueOnce(exhausted());
         await expect(ask({ auth: employee, data: { question: '설치?' } })).rejects.toMatchObject({ code: 'resource-exhausted' });
+        expect(mockTryClaude).not.toHaveBeenCalled();
+    });
+});
+
+describe('ocrDashboard — 판독 AI 직접 지정(OCR 시험)', () => {
+    it('시스템관리자는 provider로 Claude를 정할 수 있고, 실제로 답한 AI를 돌려준다', async () => {
+        mockTryClaude.mockResolvedValueOnce('{"km": 777}');
+        const res = await ocr({ auth: { uid: 'sa', token: { role: 'superAdmin' } }, data: { imageBase64: 'aGk=', mimeType: 'image/png', provider: 'claude' } });
+        expect(res).toMatchObject({ km: 777, provider: 'claude' });
+        expect(mockTryClaude.mock.calls[0][0]).toBe('ocrDashboard');
+        expect(mockTryClaude.mock.calls[0][3]).toEqual([{ mimeType: 'image/png', data: 'aGk=' }]);
+        expect(mockGenerateAiContent).not.toHaveBeenCalled();
+    });
+
+    it('다른 역할이 보낸 provider는 무시하고 AI 설정(Gemini)을 따른다', async () => {
+        mockGenerateAiContent.mockResolvedValueOnce('{"km": 1}');
+        const res = await ocr({ auth: employee, data: { imageBase64: 'aGk=', provider: 'claude' } });
+        expect(res).toMatchObject({ provider: 'gemini' });
         expect(mockTryClaude).not.toHaveBeenCalled();
     });
 });
@@ -229,7 +248,7 @@ describe('ocrDashboard', () => {
             ['JSON이 아예 없음', '숫자를 읽을 수 없습니다', null, null],
         ])('%s', async (_label, text, km, battery) => {
             mockGenerateAiContent.mockResolvedValueOnce(text);
-            await expect(ocr({ auth: employee, data: { ...image, isElectric: true } })).resolves.toEqual({ km, battery, raw: text });
+            await expect(ocr({ auth: employee, data: { ...image, isElectric: true } })).resolves.toEqual({ km, battery, raw: text, provider: 'gemini' });
         });
 
         it('깨진 JSON이면 숫자만 뽑는다(전기차는 두 번째 숫자를 배터리로)', async () => {

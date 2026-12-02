@@ -28,6 +28,8 @@ jest.mock('firebase-admin/firestore', () => ({
     getFirestore: () => ({ doc: mockDocPath, collection: () => ({ where: mockWhere }) }),
 }));
 jest.mock('../core/gemini', () => ({ generateAiContent: (...a: unknown[]) => mockGenerateAiContent(...a) }));
+// AI 설정은 기본(Gemini) — 공급자 전환은 aiRoute.test가 본다
+jest.mock('../core/aiSettings', () => ({ getAiProvider: jest.fn().mockResolvedValue('gemini') }));
 jest.mock('../core/params', () => ({ GEMINI_API_KEY: {}, GMAIL_APP_PASSWORD: {}, EMAILJS_PRIVATE_KEY: {}, ALIMTALK_PROXY_TOKEN: {} }));
 jest.mock('../services/alimtalk/sendAlimtalk', () => ({ sendApprovalAlimtalk: (...a: unknown[]) => mockApprovalAlimtalk(...a) }));
 jest.mock('../services/driveLog/verifyHelpers', () => ({

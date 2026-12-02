@@ -55,13 +55,13 @@ describe('generateClaudeText', () => {
 describe('tryClaude', () => {
     it('성공하면 답을 돌려준다', async () => {
         const fake = jest.fn().mockResolvedValue('답');
-        await expect(tryClaude('askAI', 'q', CALL, fake)).resolves.toBe('답');
+        await expect(tryClaude('askAI', 'q', CALL, [], fake)).resolves.toBe('답');
         expect(mockLog).not.toHaveBeenCalled();
     });
 
     it('실패하면 null — 질문 내용 없이 모델·오류만 기록한다', async () => {
         const fake = jest.fn().mockRejectedValue(new Error('credit balance is too low'));
-        await expect(tryClaude('askAI', '민감한 질문', CALL, fake)).resolves.toBeNull();
+        await expect(tryClaude('askAI', '민감한 질문', CALL, [], fake)).resolves.toBeNull();
         expect(mockLog).toHaveBeenCalledWith('WARNING', 'askAI', expect.any(String), {
             model: 'claude-haiku-5-5',
             error: 'credit balance is too low',

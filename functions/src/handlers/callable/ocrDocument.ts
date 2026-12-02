@@ -1,5 +1,5 @@
 /**
- * ocrDocument — 비영리 증빙 서류 OCR (Gemini API)
+ * ocrDocument — 비영리 증빙 서류 OCR (공급자는 AI 설정 '기관 증빙서류 판별' — 기본 Gemini)
  *
  * 시스템 관리자 신청 관리의 [AI 재분석]이 부른다. 판별은 접수 프리스크린·자동 검증 트리거와
  * **같은 프롬프트·같은 판정**(services/driveLog/documentScreen)을 쓴다.
@@ -10,14 +10,13 @@
  * 늘 "분석에 실패했습니다"로 끝났다. 별도 사업자번호 판정(80~89를 모두 비영리로 본다 — 81·85·86
  * 영리법인 포함)도 트리거 쪽과 갈라져 있었다.
  */
-import { GEMINI_API_KEY } from "../../core/params";
+import { ANTHROPIC_API_KEY, GEMINI_API_KEY } from "../../core/params";
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { getStorage } from "firebase-admin/storage";
-import { generateAiContent } from "../../core/gemini";
 import { wrapCallableHandler, sanitizePromptValue } from "../../utils/helpers";
 import { MAX_BASE64_SIZE, getRateLimits } from "../../utils/constants";
 import { checkDailyOcrQuota } from "../../utils/rateLimit";
-import { buildOcrPrompt, parseScreenResponse, isNonProfitDocument, type ScreenResult } from "../../services/driveLog/documentScreen";
+import { readDocumentText, parseScreenResponse, isNonProfitDocument, type ScreenResult } from "../../services/driveLog/documentScreen";
 import * as logger from "firebase-functions/logger";
 
 /** 화면(OrgApplicationList [AI 재분석])이 기관 문서의 aiVerifyDetail로 저장하는 모양 */
@@ -55,7 +54,7 @@ async function downloadFileAsBase64(filePath: string): Promise<{ base64: string;
 export const ocrDocument = onCall(
     {
         region: "asia-northeast3",
-        secrets: [GEMINI_API_KEY],
+        secrets: [GEMINI_API_KEY, ANTHROPIC_API_KEY],
         timeoutSeconds: 120,
         memory: "512MiB",
         enforceAppCheck: true,
@@ -111,13 +110,7 @@ export const ocrDocument = onCall(
 
 
         // 신청 기관명은 이름 일치 판단에만 쓰이고 프롬프트에 보간되므로 위생 처리한다(트리거와 같다)
-        const text = await generateAiContent(
-            buildOcrPrompt(sanitizePromptValue(orgName, 60)),
-            {
-                mimeType: fileMimeType,
-                data: base64Data,
-            }
-        );
+        const text = await readDocumentText(sanitizePromptValue(orgName, 60), { mimeType: fileMimeType, base64: base64Data });
 
         const screen = parseScreenResponse(text);
         const result: OcrResult = {

@@ -2,7 +2,7 @@
 
 > **자동 생성 문서** — `scripts/generate-functions-doc.ts`로 생성됨
 >
-> 마지막 업데이트: 2026. 12. 2. 오전 9:36:04
+> 마지막 업데이트: 2026. 12. 2. 오전 10:22:56
 >
 > 총 함수 수: **84개**
 
@@ -30,17 +30,17 @@
 | 항목 | 내용 |
 |------|------|
 | **파일** | `functions/src/handlers/callable/ocrDashboard.ts` |
-| **설명** | 계기판 사진을 Gemini Vision API로 분석하여 현재 주행거리(km)와 배터리%(EV) 추출 |
+| **설명** | 계기판 사진을 AI로 분석하여 현재 주행거리(km)와 배터리%(EV) 추출. 공급자는 AI 설정(기본 Gemini, Claude는 실패 시 Gemini). provider는 시스템관리자 OCR 시험에서만 받는다 |
 | **인증** | 기관 멤버 (인증 필수) |
-| **요청 파라미터** | `{ imageBase64: string, mimeType: string }` |
-| **반환값** | `{ km: number | null, batteryPercent: number | null }` |
+| **요청 파라미터** | `{ imageBase64: string, mimeType: string, isElectric?: boolean, provider?: "gemini" | "claude" }` |
+| **반환값** | `{ km: number | null, battery: number | null, raw: string, provider: "gemini" | "claude" }` |
 
 ### `ocrDocument`
 
 | 항목 | 내용 |
 |------|------|
 | **파일** | `functions/src/handlers/callable/ocrDocument.ts` |
-| **설명** | 사업자등록증/고유번호증 이미지를 OCR하여 기관명, 사업자번호, 주소 추출 |
+| **설명** | 사업자등록증/고유번호증 이미지를 OCR하여 기관명, 사업자번호, 주소 추출. 공급자는 AI 설정 "기관 증빙서류 판별"(기본 Gemini) |
 | **인증** | 인증 필수 |
 | **요청 파라미터** | `{ imageBase64: string, mimeType: string }` |
 | **반환값** | `{ orgName: string, bizNumber: string, address: string }` |
@@ -317,7 +317,7 @@
 | **파일** | `functions/src/handlers/callable/setAiSettings.ts` |
 | **설명** | 기능마다 AI 공급자(Gemini/Claude)를 고른다 — system/aiSettings에 저장, 최근 20건 변경 기록 |
 | **인증** | superAdmin |
-| **요청 파라미터** | `{ providers: { askAI: "gemini" | "claude" } }` |
+| **요청 파라미터** | `{ providers: Record<"askAI" | "ocrDashboard" | "documentScreen" | "assistant", "gemini" | "claude"> }` |
 | **반환값** | `{ providers }` |
 
 ### `refreshDashboardStats`
@@ -350,7 +350,7 @@
 | 항목 | 내용 |
 |------|------|
 | **파일** | `functions/src/handlers/https/apiHealthCheck.ts` |
-| **설명** | 외부 API(Tmap, Gemini, 이메일, Discord) 및 Firestore·스케줄러 하트비트 종합 점검. 기관 외부 연동 API(`/api/v1/vehicles`)는 키 없이 불러 401이 오면 정상으로 보고(DB 읽기 없음), 키 보유 기관이 0곳이면 고장이어도 노랑으로 낮춘다. TMAP 오늘 사용량(tmapUsage 문서, 경로안내 70% 노랑·90% 빨강)도 보여 준다 |
+| **설명** | 외부 API(Tmap, Gemini, Claude, 이메일, Discord) 및 Firestore·스케줄러 하트비트 종합 점검. 기관 외부 연동 API(`/api/v1/vehicles`)는 키 없이 불러 401이 오면 정상으로 보고(DB 읽기 없음), 키 보유 기관이 0곳이면 고장이어도 노랑으로 낮춘다. TMAP 오늘 사용량(tmapUsage 문서, 경로안내 70% 노랑·90% 빨강)도 보여 준다 |
 | **인증** | superAdmin |
 | **반환값** | `{ status: "ok" | "degraded", services: Record<string, boolean> }` |
 

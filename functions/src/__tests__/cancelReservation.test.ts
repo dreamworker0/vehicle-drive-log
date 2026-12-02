@@ -5,6 +5,8 @@
 jest.mock('../core/gemini', () => ({
     generateAiContent: jest.fn(),
 }));
+// AI 설정은 기본(Gemini) — 공급자 전환은 aiRoute.test가 본다
+jest.mock('../core/aiSettings', () => ({ getAiProvider: jest.fn().mockResolvedValue('gemini') }));
 
 let reservationDocs: Array<{ id: string; data: () => Record<string, unknown> }> = [];
 const mockGet = jest.fn(async () => ({ docs: reservationDocs }));

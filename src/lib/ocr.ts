@@ -8,11 +8,12 @@ const functions = getFunctions(app, 'asia-northeast3');
  * @param {string} imageBase64 - base64 인코딩된 이미지
  * @param {string} mimeType - 이미지 MIME 타입 (image/jpeg 등)
  * @param {boolean} isElectric - 전기차 여부
- * @returns {Promise<{km: number|null, battery: number|null, raw: string}>}
+ * @param provider - 판독 AI를 직접 정한다(시스템관리자 OCR 시험 전용 — 서버가 다른 역할의 값은 무시한다)
+ * @returns {Promise<{km: number|null, battery: number|null, raw: string, provider: 'gemini'|'claude'}>}
  */
-export const ocrDashboard = async (imageBase64: string, mimeType: string, isElectric = false) => {
+export const ocrDashboard = async (imageBase64: string, mimeType: string, isElectric = false, provider?: 'gemini' | 'claude') => {
     const callable = httpsCallable(functions, 'ocrDashboard', { timeout: 60000 });
-    const result = await callable({ imageBase64, mimeType, isElectric });
+    const result = await callable({ imageBase64, mimeType, isElectric, ...(provider ? { provider } : {}) });
     return result.data;
 };
 
