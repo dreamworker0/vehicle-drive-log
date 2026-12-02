@@ -178,6 +178,17 @@ describe('initSentry — 종료 레이스 노이즈 필터', () => {
         expect(isIgnored(patterns, 'Failed to fetch (firebase.googleapis.com)')).toBe(true);
     });
 
+    // 배포 직후 구버전 탭의 청크 실패 — 브라우저마다 문구가 다르다. Firefox만 빠져 6V가 떴다.
+    it('세 브라우저의 구버전 청크 실패를 모두 걸러낸다 (6V, 실측 문자열)', async () => {
+        const options = await loadSentry();
+        const patterns = options.ignoreErrors as Array<RegExp | string>;
+
+        expect(isIgnored(patterns, 'TypeError: error loading dynamically imported module: https://vehicle-drive-log.web.app/assets/AdminLayout-CSpcKdzI.js')).toBe(true);
+        expect(isIgnored(patterns, 'TypeError: Failed to fetch dynamically imported module: https://vehicle-drive-log.web.app/assets/LogManager-C_yf1lx3.js')).toBe(true);
+        expect(isIgnored(patterns, 'TypeError: Importing a module script failed.')).toBe(true);
+        expect(isIgnored(patterns, 'ChunkLoadError: Loading chunk 12 failed.')).toBe(true);
+    });
+
     it('같은 모양이라도 Firestore·Auth 접속 실패와 우리 큐의 연결 끊김은 걸러내지 않는다', async () => {
         const options = await loadSentry();
         const patterns = options.ignoreErrors as Array<RegExp | string>;
