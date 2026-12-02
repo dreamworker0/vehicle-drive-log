@@ -222,37 +222,35 @@ describe('getMultiRoute', () => {
         expect(result).toMatchObject({ isMulti: false, distance: 10 });
     });
 
-    it('목적지가 여럿이면 복귀 구간을 뺀 편도 합계를 낸다', async () => {
+    it('목적지가 여럿이면 편도 구간 합계를 낸다', async () => {
         seedCoords({ '기관': [37.5, 127.0], '시청': [37.6, 127.1], '병원': [37.7, 127.2] });
         respondWith(
             routeResponse({ totalDistance: 10_000, totalTime: 600, totalFare: 1_000 }),   // 기관→시청
             routeResponse({ totalDistance: 20_000, totalTime: 1_200, totalFare: 2_000 }), // 시청→병원
-            routeResponse({ totalDistance: 25_000, totalTime: 1_500, totalFare: 3_000 }), // 병원→기관 (복귀, 합계 제외)
         );
 
         const result = await settle(routing.getMultiRoute('기관', '시청, 병원'));
 
         expect(result).toMatchObject({
             isMulti: true,
-            distance: 30,   // 10 + 20 (복귀 25 제외)
+            distance: 30,   // 10 + 20
             duration: 30,   // 10 + 20분
-            tollFee: 3_000, // 1,000 + 2,000 (복귀 3,000 제외)
+            tollFee: 3_000, // 1,000 + 2,000
         });
     });
 
-    it('구간 목록에는 복귀 구간까지 포함해 노선을 보여준다', async () => {
+    it('복귀 구간(마지막 목적지→출발지)은 TMAP에 묻지 않는다 — 경로안내 한도(하루 1천 건)를 아낀다', async () => {
         seedCoords({ '기관': [37.5, 127.0], '시청': [37.6, 127.1], '병원': [37.7, 127.2] });
         respondWith(
             routeResponse({ totalDistance: 10_000, totalTime: 600 }),
             routeResponse({ totalDistance: 20_000, totalTime: 1_200 }),
-            routeResponse({ totalDistance: 25_000, totalTime: 1_500 }),
         );
 
         const result = await settle(routing.getMultiRoute('기관', '시청, 병원'));
 
-        expect(result?.segments).toHaveLength(3);
+        expect(fetchMock).toHaveBeenCalledTimes(2);
         expect(result?.segments?.map(s => [s.from, s.to])).toEqual([
-            ['기관', '시청'], ['시청', '병원'], ['병원', '기관'],
+            ['기관', '시청'], ['시청', '병원'],
         ]);
     });
 
@@ -269,10 +267,25 @@ describe('getMultiRoute', () => {
         respondWith(
             routeResponse({ totalDistance: 10_000, totalTime: 600 }),
             { features: [] },
-            routeResponse({ totalDistance: 25_000, totalTime: 1_500 }),
         );
 
         await expect(settle(routing.getMultiRoute('기관', '시청, 병원'))).resolves.toBeNull();
+    });
+});
+
+describe('getRoute — 429', () => {
+    it('429(요청 과다)로 못 물은 구간은 "경로 없음"으로 기록하지 않는다', async () => {
+        fetchMock.mockResolvedValueOnce({ ok: false, status: 429, text: async () => '' });
+
+        await expect(settle(routing.getRoute(127.0, 37.5, 127.1, 37.6))).resolves.toBeNull();
+        expect(core.routeCache.size).toBe(0);
+    });
+
+    it('경로가 정말 없으면(빈 결과) 기록해 다시 묻지 않는다', async () => {
+        respondWith({ features: [] });
+
+        await expect(settle(routing.getRoute(127.0, 37.5, 127.1, 37.6))).resolves.toBeNull();
+        expect(core.routeCache.size).toBe(1);
     });
 });
 

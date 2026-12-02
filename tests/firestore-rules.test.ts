@@ -1026,6 +1026,7 @@ describe('Firestore Security Rules for Multi-Tenant Isolation', () => {
       await db.collection('slackTasks').doc('Ev1').set({ kind: 'message', teamId: 'T123' });
       await db.collection('slackConfirmations').doc('conf1').set({ slackUserId: 'U1', status: 'pending' });
       await db.collection('tmapCache').doc('hash1').set({ value: { lat: 37.5, lon: 127 }, expiresAt: new Date() });
+      await db.collection('tmapUsage').doc('2026-12-02').set({ route: 1, bySource: { route_app: 1 }, expiresAt: new Date() });
       // 같은 "전면 차단" 형제 4종 — 규칙 파일에는 있었지만 테스트에 없어 하나가 열려도 알 수 없었다
       await db.collection('assistantConversations').doc('conv1').set({ organizationId: 'org-A', turns: [] });
       await db.collection('assistantVehicleCache').doc('org-A').set({ vehicles: [] });
@@ -1048,6 +1049,9 @@ describe('Firestore Security Rules for Multi-Tenant Isolation', () => {
     // TMAP 캐시 — 기관 주소·목적지 좌표가 담기므로 클라이언트가 훑어볼 수 있으면 안 된다
     await assertFails(memberDb.collection('tmapCache').doc('hash1').get());
     await assertFails(memberDb.collection('tmapCache').doc('hash2').set({ value: null, expiresAt: new Date() }));
+    // TMAP 하루 호출 수 — 서버만 세고 헬스 체크(서버)만 읽는다. 클라이언트가 고치면 한도 알림을 속일 수 있다
+    await assertFails(memberDb.collection('tmapUsage').doc('2026-12-02').get());
+    await assertFails(memberDb.collection('tmapUsage').doc('2026-12-02').set({ route: 0 }));
 
     // 특히 예약 확인 문서를 임의 생성해 예약을 밀어넣는 우회 시도 → 차단
     await assertFails(memberDb.collection('slackConfirmations').doc('conf_evil').set({

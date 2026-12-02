@@ -5,6 +5,7 @@ import { defineString } from "firebase-functions/params";
 import { createAuthenticatedProxy } from "../../utils/createAuthenticatedProxy";
 import { log } from "../../utils/helpers";
 import { describeFetchFailure } from "../../utils/fetchFailure";
+import { recordTmapCallSafe } from "../../services/tmap/usageCounter";
 
 const TMAP_API_KEY = defineString("TMAP_API_KEY");
 
@@ -109,7 +110,9 @@ export const tmapProxy = createAuthenticatedProxy("tmapProxy", async (req, res) 
             return;
         }
         const url = `https://apis.openapi.sk.com/tmap/geo/fullAddrGeo?version=1&format=json&coordType=WGS84GEO&fullAddr=${encodeURIComponent(address as string)}`;
-        sendResult(res, await fetchTmapJson(url, { headers: { appKey: apiKey } }, "geocode"));
+        // 하루 호출 수는 TMAP 호출과 함께 센다(services/tmap/usageCounter — 한도 알림·헬스 체크)
+        const [result] = await Promise.all([fetchTmapJson(url, { headers: { appKey: apiKey } }, "geocode"), recordTmapCallSafe("geocode", "app")]);
+        sendResult(res, result);
         return;
     }
 
@@ -122,7 +125,12 @@ export const tmapProxy = createAuthenticatedProxy("tmapProxy", async (req, res) 
         const countRaw = parseInt((req.query.count as string) || "1", 10);
         const count = Math.min(Math.max(isNaN(countRaw) ? 1 : countRaw, 1), 10);
         const url = `https://apis.openapi.sk.com/tmap/pois?version=1&format=json&searchKeyword=${encodeURIComponent(keyword as string)}&resCoordType=WGS84GEO&reqCoordType=WGS84GEO&count=${count}`;
-        sendResult(res, await fetchTmapJson(url, { headers: { appKey: apiKey } }, "poi"));
+        // 자동완성은 10건, 경로 계산 전 좌표 확인은 1건을 요청한다 — 줄일 곳을 가리기 위해 나눠 센다
+        const [result] = await Promise.all([
+            fetchTmapJson(url, { headers: { appKey: apiKey } }, "poi"),
+            recordTmapCallSafe("poi", count > 1 ? "autocomplete" : "lookup"),
+        ]);
+        sendResult(res, result);
         return;
     }
 
@@ -133,15 +141,18 @@ export const tmapProxy = createAuthenticatedProxy("tmapProxy", async (req, res) 
             return;
         }
         const url = `https://apis.openapi.sk.com/tmap/routes?version=1&format=json`;
-        const result = await fetchTmapJson(
-            url,
-            {
-                method: "POST",
-                headers: { "Content-Type": "application/json", appKey: apiKey },
-                body: JSON.stringify(body),
-            },
-            "route",
-        );
+        const [result] = await Promise.all([
+            fetchTmapJson(
+                url,
+                {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json", appKey: apiKey },
+                    body: JSON.stringify(body),
+                },
+                "route",
+            ),
+            recordTmapCallSafe("route", "app"),
+        ]);
         // 클라이언트는 features[0].properties(총 거리/시간/요금)만 사용하므로
         // 전체 경로 좌표(features 배열)를 제거하여 페이로드를 대폭 경량화한다.
         if (result.ok) {
@@ -162,7 +173,8 @@ export const tmapProxy = createAuthenticatedProxy("tmapProxy", async (req, res) 
             return;
         }
         const url = `https://apis.openapi.sk.com/tmap/geo/fullAddrGeo?version=1&format=json&coordType=WGS84GEO&fullAddr=${encodeURIComponent(fullAddr as string)}`;
-        sendResult(res, await fetchTmapJson(url, { headers: { appKey: apiKey } }, "geocode-legacy"));
+        const [result] = await Promise.all([fetchTmapJson(url, { headers: { appKey: apiKey } }, "geocode-legacy"), recordTmapCallSafe("geocode", "app")]);
+        sendResult(res, result);
         return;
     }
 
@@ -181,7 +193,12 @@ export const tmapProxy = createAuthenticatedProxy("tmapProxy", async (req, res) 
             count: (req.query.count as string) || "1",
         });
         const url = `https://apis.openapi.sk.com/tmap/pois?${params.toString()}`;
-        sendResult(res, await fetchTmapJson(url, { headers: { appKey: apiKey } }, "poi-legacy"));
+        const legacyCount = parseInt(params.get("count") || "1", 10);
+        const [result] = await Promise.all([
+            fetchTmapJson(url, { headers: { appKey: apiKey } }, "poi-legacy"),
+            recordTmapCallSafe("poi", legacyCount > 1 ? "autocomplete" : "lookup"),
+        ]);
+        sendResult(res, result);
         return;
     }
 
@@ -192,15 +209,18 @@ export const tmapProxy = createAuthenticatedProxy("tmapProxy", async (req, res) 
             return;
         }
         const url = `https://apis.openapi.sk.com/tmap/routes?version=1&format=json`;
-        const result = await fetchTmapJson(
-            url,
-            {
-                method: "POST",
-                headers: { "Content-Type": "application/json", appKey: apiKey },
-                body: JSON.stringify(body),
-            },
-            "route-legacy",
-        );
+        const [result] = await Promise.all([
+            fetchTmapJson(
+                url,
+                {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json", appKey: apiKey },
+                    body: JSON.stringify(body),
+                },
+                "route-legacy",
+            ),
+            recordTmapCallSafe("route", "app"),
+        ]);
         if (result.ok) {
             const data = result.data as { features?: { properties?: unknown }[] };
             const props = data?.features?.[0]?.properties;
