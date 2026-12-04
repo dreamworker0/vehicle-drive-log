@@ -41,7 +41,7 @@ export type { KmChainResult, NextLogAlignment } from "../../services/driveLog/km
 const db = getFirestore();
 
 /**
- * 운행일지 생성 시 부수효과 처리 (currentKm 갱신 및 startKm 연쇄 동기화)
+ * 운행일지 생성 시 부수효과 처리 (currentKm 갱신 및 다음 기록 출발 km 맞춤)
  */
 export const onDriveLogCreated = onDocumentCreated(
     { document: "driveLogs/{logId}", region: "asia-northeast3", memory: "256MiB" },
@@ -86,8 +86,19 @@ export const onDriveLogCreated = onDocumentCreated(
             // 직전 비고를 차량에 옮겨 다음 사람이 차를 가지러 가기 전에 읽게 한다 (소급이면 건너뛴다)
             await applyVehicleLastDriveNoteSafely('onDriveLogCreated', orgId, vehId, data.notes, data.driverName, ts, isEffectivelyRetroactive);
 
-            // 다음 기록의 startKm 자동 연동 (소급이든 아니든 항상 시도)
-            const chain = await syncNextLogStartKm(orgId, vehId, ts, endKm);
+            // 다음 기록의 출발 km만 이 기록의 도착 km에 맞춘다 (소급이든 아니든 항상 시도).
+            //
+            // 누락 운행을 끼워 넣어도 뒤 기록의 **도착 km는 그 운전자가 계기판을 보고 적은 값**이라
+            // 그대로 둔다. 다음 기록의 거리만 줄고(누락 운행이 그 사이 구간을 가져간다) 그 뒤 기록과
+            // 차량 km는 그대로다. 예전에는 연쇄 재정합으로 뒤 기록 전부의 출발·도착을 같은 폭으로 밀어,
+            // 계기판대로 적힌 숫자가 모두 어긋나 어디가 틀렸는지 찾을 수 없었다(2026-12-04 궁동
+            // 종합사회복지관 의견). 수정 경로(onDriveLogUpdated)와 같은 규칙이다 — 2026-11-11 운영자 결정.
+            // 출발만 고치면 다음 기록의 거리가 음수가 될 때(계기판 숫자끼리 모순)만 예전처럼 민다.
+            let chain: KmChainResult | null = null;
+            const alignment = await alignNextLogStartKm(orgId, vehId, ts, endKm);
+            if (alignment === 'push') {
+                chain = await syncNextLogStartKm(orgId, vehId, ts, endKm);
+            }
             // 차량 누적 km를 최근 기록의 도착 km로 맞춘다 (소급 삽입이 최근 기록까지 밀었을 때 포함)
             if (latestLogMayHaveChanged(hasLater, chain)) {
                 await syncVehicleCurrentKmToLatestLog('onDriveLogCreated', orgId, vehId);

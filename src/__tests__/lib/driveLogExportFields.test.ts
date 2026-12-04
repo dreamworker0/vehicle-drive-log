@@ -3,7 +3,7 @@
  */
 import { describe, it, expect } from 'vitest';
 import {
-    resolveStartKm, resolveEndKm, resolveDistance, resolveDateStr, resolveStartTime, resolveStartTimeRaw, formatStartDatePrefix, resolveEndTime,
+    resolveStartKm, resolveEndKm, resolveDistance, resolveDistanceCell, resolveDateStr, resolveStartTime, resolveStartTimeRaw, formatStartDatePrefix, resolveEndTime,
     attachFuelSummary,
 } from '../../lib/driveLogExportFields';
 import { toLocalDateStr } from '../../lib/dateUtils';
@@ -44,6 +44,24 @@ describe('resolveDistance', () => {
 
     it('필드가 비면 0', () => {
         expect(resolveDistance({})).toBe(0);
+    });
+});
+
+describe('resolveDistanceCell', () => {
+    it('도착-출발을 반환하고 0km 운행은 0을 반환한다', () => {
+        expect(resolveDistanceCell({ startKm: 1000, endKm: 1080 })).toBe(80);
+        expect(resolveDistanceCell({ departureKm: 500, arrivalKm: 500 })).toBe(0);
+        expect(resolveDistanceCell({ startKm: 100, endKm: 100 })).toBe(0);
+    });
+
+    it('도착 km가 없으면 null (칸을 비운다)', () => {
+        expect(resolveDistanceCell({ startKm: 100 })).toBeNull();
+        expect(resolveDistanceCell({ startKm: 100, endKm: 0 })).toBeNull();
+        expect(resolveDistanceCell({})).toBeNull();
+    });
+
+    it('도착이 출발보다 작으면 null (음수를 적지 않는다)', () => {
+        expect(resolveDistanceCell({ startKm: 1050, endKm: 1000 })).toBeNull();
     });
 });
 

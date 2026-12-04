@@ -267,10 +267,22 @@ describe('downloadDriveLogsPdf — 주행거리 계산', () => {
         expect(lastPageTotals).toEqual(['7', '197']); // 페이지 소계 7, 전체 합계 190+7
     });
 
-    it('주행거리가 0이면 소계·합계를 공란으로 둔다', () => {
+    // 가까운 곳을 다녀와 계기판이 그대로인 운행 — 빈칸이면 안 적은 기록과 구별되지 않는다
+    it('0km 운행은 주행거리·소계·합계를 0으로 적는다', () => {
         const stub = stubPrintWindow();
         downloadDriveLogsPdf([log({ startKm: 100, endKm: 100 })]);
 
+        expect(cellsOf(dataRows(stub.doc())[0])[10]).toBe('0');
+        const totals = Array.from(stub.doc().querySelectorAll('tr.total-row .total-value'))
+            .map(e => e.textContent?.trim());
+        expect(totals).toEqual(['0', '0']);
+    });
+
+    it('도착 km를 적지 않은 기록은 주행거리·소계·합계를 비운다', () => {
+        const stub = stubPrintWindow();
+        downloadDriveLogsPdf([log({ startKm: 100, endKm: undefined })]);
+
+        expect(cellsOf(dataRows(stub.doc())[0])[10]).toBe('');
         const totals = Array.from(stub.doc().querySelectorAll('tr.total-row .total-value'))
             .map(e => e.textContent?.trim());
         expect(totals).toEqual(['', '']);

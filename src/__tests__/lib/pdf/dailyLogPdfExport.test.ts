@@ -165,6 +165,20 @@ describe('downloadDailyLogPdf — 운행 행 표기', () => {
         expect(cellsOf(dataRows(stub.doc())[0])[5]).toBe('');
     });
 
+    it('0km 운행은 운행거리를 0으로 적는다', () => {
+        const stub = stubPrintWindow();
+        downloadDailyLogPdf([drive({ startKm: 1000, endKm: 1000 })], []);
+
+        expect(cellsOf(dataRows(stub.doc())[0])[5]).toBe('0');
+    });
+
+    it('도착 km가 없으면 운행거리를 공란으로 둔다', () => {
+        const stub = stubPrintWindow();
+        downloadDailyLogPdf([drive({ startKm: 1000, endKm: undefined })], []);
+
+        expect(cellsOf(dataRows(stub.doc())[0])[5]).toBe('');
+    });
+
     it('탑승 인원이 0이면 공란으로 둔다', () => {
         const stub = stubPrintWindow();
         downloadDailyLogPdf([drive({ passengers: 0 })], []);

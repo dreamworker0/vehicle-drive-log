@@ -4,7 +4,7 @@
  * xlsx 라이브러리는 동적 import로 필요 시에만 로드합니다 (276KB 절약).
  */
 import {
-    resolveStartKm, resolveEndKm, resolveDistance, resolveDateStr, resolveStartTime, resolveEndTime,
+    resolveStartKm, resolveEndKm, resolveDistanceCell, resolveDateStr, resolveStartTime, resolveEndTime,
 } from './driveLogExportFields';
 import { formatTimestampTime, formatTimestampFull } from './dateUtils';
 import { recordExport } from './audit/recordExport';
@@ -62,7 +62,7 @@ export async function downloadDriveLogsExcel(logs: ExcelDriveLog[], filename = '
 
     // 데이터 변환
     const rows = logs.map((log: ExcelDriveLog) => {
-        const distance = resolveDistance(log);
+        const distance = resolveDistanceCell(log);
 
         const row: Record<string, string | number> = {
             '날짜': resolveDateStr(log, '-'),
@@ -75,7 +75,7 @@ export async function downloadDriveLogsExcel(logs: ExcelDriveLog[], filename = '
             '사용목적': log.purpose || '',
             '출발Km': resolveStartKm(log) ?? '',
             '도착Km': resolveEndKm(log) ?? '',
-            '주행거리(km)': distance > 0 ? distance : '',
+            '주행거리(km)': distance ?? '',
             '탑승인원': log.passengerCount ?? '',
         };
 
