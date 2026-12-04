@@ -694,25 +694,51 @@ describe('onDriveLogCreated — 차량 누적 km 분기', () => {
         expect(db.__updates().filter((u: { col: string }) => u.col === 'vehicles')).toHaveLength(0);
     });
 
-    it('소급 삽입이 최신 기록까지 밀면 차량 currentKm을 밀린 최근 기록의 도착 km로 맞춘다', async () => {
-        // B(150→200)만 있는 차량에 빈틈 없이 R(120→180)을 끼우면 B가 +30 밀린다
-        // → 최신 기록의 endKm이 200 → 230이므로 currentKm도 230이어야 한다.
+    // 2026-12-04 궁동종합사회복지관 의견: 누락 운행을 넣으면 뒤 기록 km가 전부 밀려 어디가 틀렸는지
+    // 찾을 수 없었다. 뒤 기록의 도착 km는 계기판을 보고 적은 값이라 그대로 두고, 다음 기록 출발만 맞춘다.
+    it('누락 운행을 끼워 넣으면 다음 기록의 출발만 맞추고 그 뒤 기록과 차량 km는 그대로 둔다', async () => {
         seedLogs(
             [
-                { id: 'R', timestamp: d(10), startKm: 120, endKm: 180 },
+                { id: 'A', timestamp: d(5), startKm: 900, endKm: 1000 },
+                { id: 'R', timestamp: d(10), startKm: 1000, endKm: 1020 },
+                { id: 'B', timestamp: d(15), startKm: 1000, endKm: 1050 },
+                { id: 'C', timestamp: d(20), startKm: 1050, endKm: 1100 },
+            ],
+            [{ id: VEH, col: 'vehicles', data: { organizationId: ORG, currentKm: 1100 } }],
+        );
+        await (onDriveLogCreated as unknown as Function)(makeEvent({
+            organizationId: ORG, vehicleId: VEH, timestamp: d(10),
+            startKm: 1000, endKm: 1020, distance: 20, isRetroactive: true,
+        }));
+
+        expect(db.__get('driveLogs', 'B')).toMatchObject({ startKm: 1020, endKm: 1050 });
+        expect(db.__get('driveLogs', 'C')).toMatchObject({ startKm: 1050, endKm: 1100 });
+        expect(db.__updates().filter((u: { col: string }) => u.col === 'vehicles')).toHaveLength(0);
+        expect(db.__get('vehicles', VEH)).toMatchObject({ currentKm: 1100 });
+        // 연쇄 표시를 올리지 않는다 — B의 트리거가 평소 수정처럼 돌아 저장 거리·통계가 따라온다
+        const bPatch = db.__updates().find((u: { id: string }) => u.id === 'B');
+        expect(bPatch.patch).not.toHaveProperty(KM_SYNC_REV_FIELD);
+    });
+
+    it('누락 운행의 도착 km가 다음 기록의 도착 km보다 크면 예전처럼 뒤 기록을 함께 밀고 차량 km도 따라간다', async () => {
+        // B(150→200) 앞에 R(120→230)을 끼우면 출발만 230으로 바꿀 때 B 거리가 -30이 된다
+        // → 계기판 숫자끼리 모순이라 B를 +80 밀고(230→280), 최근 기록이 바뀌었으니 차량 km도 280.
+        seedLogs(
+            [
+                { id: 'R', timestamp: d(10), startKm: 120, endKm: 230 },
                 { id: 'B', timestamp: d(15), startKm: 150, endKm: 200 },
             ],
             [{ id: VEH, col: 'vehicles', data: { organizationId: ORG, currentKm: 200 } }],
         );
         await (onDriveLogCreated as unknown as Function)(makeEvent({
             organizationId: ORG, vehicleId: VEH, timestamp: d(10),
-            startKm: 120, endKm: 180, distance: 60, isRetroactive: true,
+            startKm: 120, endKm: 230, distance: 110, isRetroactive: true,
         }));
 
-        expect(db.__get('driveLogs', 'B')).toMatchObject({ startKm: 180, endKm: 230 });
+        expect(db.__get('driveLogs', 'B')).toMatchObject({ startKm: 230, endKm: 280 });
         const vehUpdates = db.__updates().filter((u: { col: string }) => u.col === 'vehicles');
         expect(vehUpdates).toHaveLength(1);
-        expect(vehUpdates[0].patch).toEqual({ currentKm: 230 });
+        expect(vehUpdates[0].patch).toEqual({ currentKm: 280 });
     });
 
     it('소급 삽입이 사진으로 확인한 마지막 기록에 닿으면 차량 누적 km는 그대로 둔다', async () => {
@@ -728,7 +754,10 @@ describe('onDriveLogCreated — 차량 누적 km 분기', () => {
             startKm: 120, endKm: 180, distance: 60, isRetroactive: true,
         }));
 
-        expect(db.__get('driveLogs', 'B')).toMatchObject({ startKm: 180, endKm: 200, distance: 20 });
+        expect(db.__get('driveLogs', 'B')).toMatchObject({ startKm: 180, endKm: 200 });
+        // 저장 거리(50 → 20)는 B의 수정 트리거(syncStoredDistance)가 맞춘다 — 그러려면 연쇄 표시를 올리지 않아야 한다
+        const bPatch = db.__updates().find((u: { id: string }) => u.id === 'B');
+        expect(bPatch.patch).not.toHaveProperty(KM_SYNC_REV_FIELD);
         expect(db.__updates().filter((u: { col: string }) => u.col === 'vehicles')).toHaveLength(0);
         expect(db.__get('vehicles', VEH)).toMatchObject({ currentKm: 200 });
     });

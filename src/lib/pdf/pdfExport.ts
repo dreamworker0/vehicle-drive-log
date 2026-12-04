@@ -6,7 +6,7 @@ import { getPdfStyles, formatDate, formatNumber, escapeHtml } from './pdfStyles'
 import { measurePageMetrics, paginateByHeight } from './pageFit';
 import { recordExport } from '../audit/recordExport';
 import {
-    resolveStartKm, resolveEndKm, resolveDistance, resolveDateStr, resolveStartTime, resolveStartTimeRaw, resolveEndTime,
+    resolveStartKm, resolveEndKm, resolveDistance, resolveDistanceCell, resolveDateStr, resolveStartTime, resolveStartTimeRaw, resolveEndTime,
 } from '../driveLogExportFields';
 import type { FirestoreTimestamp } from '../../types/common';
 
@@ -126,7 +126,7 @@ export function downloadDriveLogsPdf(logs: PdfLogEntry[], options: { onError?: (
  */
 function buildLogRow(log: PdfLogEntry, rowNo: number, includeHipass = false, includePassengers = false, includeFuel = false, includeStartLocation = false) {
     const date = resolveDateStr(log, '-');
-    const distance = resolveDistance(log);
+    const distance = resolveDistanceCell(log);
 
     // 하이패스 정보를 비고에 합침
     let noteText = log.notes || '';
@@ -153,7 +153,7 @@ function buildLogRow(log: PdfLogEntry, rowNo: number, includeHipass = false, inc
             <td>${escapeHtml(log.purpose || '')}</td>
             <td class="right">${formatNumber(resolveStartKm(log))}</td>
             <td class="right">${formatNumber(resolveEndKm(log))}</td>
-            <td class="right">${distance > 0 ? distance.toLocaleString() : ''}</td>
+            <td class="right">${distance !== null ? distance.toLocaleString() : ''}</td>
             <td class="center">${escapeHtml(log.passengerCount || '')}</td>
             ${includeFuel ? `<td class="right" style="font-size: 8px;">${escapeHtml(log.fuelSummary || '')}</td>` : ''}
             ${includePassengers ? `<td class="center" style="font-size: 8px;">${escapeHtml(log.passengerNames?.join(', ') || '')}</td>` : ''}
@@ -228,9 +228,11 @@ function buildColGroup(includeStartLocation = false, includeFuel = false, includ
 /**
  * 단일 페이지 HTML 생성
  */
-function buildPageHtml(page: PageContent, pageIdx: number, totalPages: number, { orgName, period, approvalLine, includeHipass = false, includePassengers = false, includeFuel = false, includeStartLocation = false, totalAllDistance = 0 }: { orgName: string; period: string; approvalLine: ApprovalEntry[]; includeHipass?: boolean; includePassengers?: boolean; includeFuel?: boolean; includeStartLocation?: boolean; totalAllDistance?: number }) {
+function buildPageHtml(page: PageContent, pageIdx: number, totalPages: number, { orgName, period, approvalLine, includeHipass = false, includePassengers = false, includeFuel = false, includeStartLocation = false, totalAllDistance = null }: { orgName: string; period: string; approvalLine: ApprovalEntry[]; includeHipass?: boolean; includePassengers?: boolean; includeFuel?: boolean; includeStartLocation?: boolean; totalAllDistance?: number | null }) {
     const pageNum = pageIdx + 1;
     const pageTotalDistance = page.rows.reduce((sum, log) => sum + resolveDistance(log), 0);
+    // 거리를 적은 행이 하나라도 있으면 합이 0이어도 0으로 적는다 (모두 0km 운행인 페이지)
+    const pageHasDistance = page.rows.some(log => resolveDistanceCell(log) !== null);
 
     const rowsHtml = page.rows.map((log: PdfLogEntry, idx: number) => buildLogRow(log, page.start + idx + 1, includeHipass, includePassengers, includeFuel, includeStartLocation)).join('');
     const emptyRowsHtml = buildEmptyRows(page.emptyCount, includePassengers, includeFuel, includeStartLocation);
@@ -286,7 +288,7 @@ function buildPageHtml(page: PageContent, pageIdx: number, totalPages: number, {
                     ${emptyRowsHtml}
                     <tr class="total-row">
                         <td colspan="${totalLabelSpan}" class="center total-label">소 계</td>
-                        <td class="right total-value">${pageTotalDistance > 0 ? pageTotalDistance.toLocaleString() : ''}</td>
+                        <td class="right total-value">${pageHasDistance ? pageTotalDistance.toLocaleString() : ''}</td>
                         <td></td>
                         ${includeFuel ? '<td></td>' : ''}
                         ${includePassengers ? '<td></td>' : ''}
@@ -295,7 +297,7 @@ function buildPageHtml(page: PageContent, pageIdx: number, totalPages: number, {
                     ${pageIdx === totalPages - 1 ? `
                     <tr class="total-row" style="font-weight:bold; background:#e8f0fe;">
                         <td colspan="${totalLabelSpan}" class="center total-label">합 계</td>
-                        <td class="right total-value">${totalAllDistance > 0 ? totalAllDistance.toLocaleString() : ''}</td>
+                        <td class="right total-value">${totalAllDistance !== null ? totalAllDistance.toLocaleString() : ''}</td>
                         <td></td>
                         ${includeFuel ? '<td></td>' : ''}
                         ${includePassengers ? '<td></td>' : ''}
@@ -342,7 +344,11 @@ function splitPages(sorted: PdfLogEntry[], layout: { orgName: string; period: st
 function buildPdfHtml(pages: PageContent[], options: { orgName: string; period: string; approvalLine: ApprovalEntry[]; includeHipass?: boolean; includePassengers?: boolean; includeFuel?: boolean; includeStartLocation?: boolean }) {
     const totalPages = pages.length;
     // 전체 페이지에 걸친 총 주행거리 합계
-    const totalAllDistance = pages.flatMap(p => p.rows).reduce((sum, log) => sum + resolveDistance(log), 0);
+    // 거리를 적은 행이 하나도 없으면 null — 합계 칸을 비운다
+    const allRows = pages.flatMap(p => p.rows);
+    const totalAllDistance = allRows.some(log => resolveDistanceCell(log) !== null)
+        ? allRows.reduce((sum, log) => sum + resolveDistance(log), 0)
+        : null;
     const pagesHtml = pages.map((page, pageIdx) =>
         buildPageHtml(page, pageIdx, totalPages, { ...options, totalAllDistance })
     ).join('');

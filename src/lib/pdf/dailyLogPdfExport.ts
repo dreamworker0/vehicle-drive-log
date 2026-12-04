@@ -7,6 +7,7 @@ import { formatNumber, escapeHtml } from './pdfStyles';
 import { measurePageMetrics, paginateByHeight, A4_PORTRAIT_DAILY_BOX } from './pageFit';
 import { recordExport } from '../audit/recordExport';
 import { formatFuelAmount } from '../fuelFormat';
+import { resolveDistanceCell } from '../driveLogExportFields';
 
 interface DailyDriveEntry {
     driverName?: string;
@@ -160,7 +161,8 @@ function buildSummaryHtml(
 
 
 function buildDriveRow(log: DailyDriveEntry) {
-    const distance = ((log.endKm || 0) - (log.startKm || 0));
+    // 0km 운행도 0으로 적는다 — 도착 km가 없을 때만 비운다 (resolveDistanceCell)
+    const distance = resolveDistanceCell(log);
     const timeStr = (log.startTime && log.endTime)
         ? `${log.startTime}-${log.endTime}`
         : (log.startTime || log.endTime || '');
@@ -172,7 +174,7 @@ function buildDriveRow(log: DailyDriveEntry) {
             <td>${escapeHtml(log.purpose || '')}</td>
             <td>${escapeHtml(log.destination || '')}</td>
             <td class="center nowrap">${escapeHtml(timeStr)}</td>
-            <td class="right">${distance > 0 ? formatNumber(distance) : ''}</td>
+            <td class="right">${formatNumber(distance)}</td>
             <td class="right">${log.endKm ? formatNumber(log.endKm) : ''}</td>
         </tr>
     `;

@@ -41,6 +41,22 @@ export function resolveDistance(log: ExportableDriveLog): number {
     return dist > 0 ? dist : 0;
 }
 
+/**
+ * 표의 주행거리 칸에 적을 값. 도착 km가 적혀 있고 도착이 출발 이상이면 그 거리(**0 포함**),
+ * 아니면 `null`(칸을 비운다).
+ *
+ * 가까운 곳을 다녀오면 계기판이 그대로라 거리가 0인 운행이 실제로 있다. 예전에는 0을
+ * 빈칸으로 찍어 "안 적은 기록"과 구별되지 않았다(2026-12-04 궁동종합사회복지관 의견).
+ * 도착 km가 없는 기록(운행 중·미입력)과 도착이 출발보다 작은 오입력은 지금처럼 비운다.
+ * 거리 계산은 `resolveDistance`와 같은 식이라 값이 있으면 두 함수가 같은 숫자를 낸다.
+ */
+export function resolveDistanceCell(log: ExportableDriveLog): number | null {
+    const end = log.arrivalKm || log.endKm || 0;
+    if (end <= 0) return null;
+    const dist = end - (log.departureKm || log.startKm || 0);
+    return dist >= 0 ? dist : null;
+}
+
 /** 날짜 문자열 (date 우선, 없으면 timestamp를 로컬 날짜로 변환). 둘 다 없으면 fallback. */
 export function resolveDateStr(log: ExportableDriveLog, fallback = ''): string {
     const ts = toDateOrNull(log.timestamp);

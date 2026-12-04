@@ -95,6 +95,17 @@ describe('downloadDriveLogsExcel', () => {
         expect(rows[1]['출발지']).toBe('');
     });
 
+    it('0km 운행은 주행거리를 0으로, 도착 km가 없는 기록은 빈칸으로 적는다', async () => {
+        await downloadDriveLogsExcel([
+            { date: '2026-03-05', startKm: 1000, endKm: 1000 },
+            { date: '2026-03-06', startKm: 1000, endKm: 1012 },
+            { date: '2026-03-07', startKm: 1012 },
+        ]);
+
+        const rows = lastSheetRows();
+        expect(rows.map(r => r['주행거리(km)'])).toEqual([0, 12, '']);
+    });
+
     it('분관을 쓰지 않는 기관의 파일에는 출발지 열이 없다', async () => {
         await downloadDriveLogsExcel([
             { date: '2026-03-05', vehicleName: '소나타', destination: '시청' },
