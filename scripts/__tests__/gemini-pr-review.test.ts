@@ -10,6 +10,7 @@ import {
     touchesCiConfig,
     buildDiffSection,
     buildPrompt,
+    findOwnComment,
     type PrFile,
 } from '../gemini-pr-review';
 
@@ -194,6 +195,25 @@ describe('buildPrompt', () => {
     it('.github/ 변경이 없으면 CI 초점을 붙이지 않는다', () => {
         const p = buildPrompt({ ...base, depsOnly: false, ciConfig: false });
         expect(p).not.toContain('pull_request_target');
+    });
+});
+
+describe('findOwnComment', () => {
+    const bot = (body: string) => ({ body, user: { type: 'Bot' } });
+
+    it('본문이 자기 마커로 시작하는 봇 코멘트를 고른다', () => {
+        const mine = bot('<!-- gemini-pr-review -->\n## 리뷰');
+        expect(findOwnComment([bot('다른 봇'), mine], '<!-- gemini-pr-review -->')).toBe(mine);
+    });
+
+    it('본문 중간에 마커를 인용한 다른 리뷰어 코멘트는 고르지 않는다 — 서로 덮어쓰기 방지(#670)', () => {
+        const claude = bot("<!-- claude-pr-review -->\n`expect(MARKER).not.toBe('<!-- gemini-pr-review -->')`");
+        expect(findOwnComment([claude], '<!-- gemini-pr-review -->')).toBeUndefined();
+    });
+
+    it('사람이 마커를 심은 코멘트는 고르지 않는다', () => {
+        const human = { body: '<!-- gemini-pr-review -->', user: { type: 'User' } };
+        expect(findOwnComment([human], '<!-- gemini-pr-review -->')).toBeUndefined();
     });
 });
 

@@ -38,6 +38,9 @@ description: 차량운행일지 GitHub Actions 기반 CI/CD 파이프라인 규�
   자기 코멘트에 심을 수 있다. 작성자 확인 없이 마커만 보고 고르면, 공개 저장소에서 PR을 연
   사람이 마커 코멘트를 미리 남겨 리뷰 대상을 자기 코멘트로 돌릴 수 있다(`pull-requests: write`
   토큰은 남의 코멘트도 수정한다). 봇 작성자로 걸러 찾고, 없으면 새로 만든다.
+  **마커는 본문 맨 앞에 있을 때만 인정한다**(`findOwnComment`). Gemini와 Claude 리뷰가 같은
+  `github-actions[bot]`으로 쓰고 리뷰 본문은 diff를 인용하므로, 리뷰어 코드를 고치는 PR에서는 상대
+  마커가 본문 중간에 실린다 — `includes`로 고르면 서로의 리뷰를 덮어쓴다(#670에서 실제로 인용됨).
 - **프롬프트가 CI 중복 지적을 금지한다.** 포맷·미사용 변수·타입 오류·테스트 실패·번들 크기는
   이미 게이트가 막으므로 리뷰에 적으면 노이즈다.
 - **`GEMINI_API_KEY`가 저장소 시크릿과 Dependabot 시크릿 두 곳에 필요하다.** `pull_request`
@@ -67,6 +70,30 @@ Policies에서 허용 정책을 만들어야 하는데, GitHub 권고("꼭 필�
 스크립트는 **의존성이 없다** — Node 24의 TS 타입 스트리핑과 내장 `fetch`만 쓰므로 워크플로에
 `npm ci`가 없다(리뷰 1회당 20초 이상 절약). 그래서 타입 스트리핑이 지원하지 않는 문법
 (enum·namespace·파라미터 프로퍼티)은 이 파일에 쓸 수 없다.
+
+### 1.1.1 `claude-review.yml` (위험한 변경 심층 리뷰) — 역시 게이트가 아니다
+
+모든 PR은 위 Gemini 리뷰가 본다. **워크플로·보안 규칙·`firebase.json`·런타임 버전(`.node-version`·
+`functions/package.json`)·함수 등록과 트리거·`src/lib/firestore/`·리뷰어 자신**을 건드린 PR에만
+`scripts/claude-review/claude-pr-review.ts`가 Claude Opus 5.5로 한 번 더 리뷰한다. 계기는 #664다 —
+Functions를 nodejs24로 올렸는데 Gen1 함수가 nodejs24를 지원하지 않아 배포가 깨졌다. diff만 보면 문제가
+없어 보이는 **diff 밖의 제약**을 보게 하는 것이 이 리뷰의 몫이다.
+
+- **위험 경로의 단일 원본은 워크플로의 `paths:`다.** 스크립트는 경로를 다시 판정하지 않는다. 경로를
+  더하거나 뺄 때 이 목록만 고친다(지난 한 달 기준 PR의 약 45%가 해당).
+  그래서 나중 푸시에서 위험 경로 변경을 되돌리면 워크플로가 다시 돌지 않아 **이전 Claude 코멘트가 그대로
+  남는다** — 낡은 코멘트일 수 있으니 커밋 시점을 보고 읽는다.
+- 프롬프트·규칙 선택·diff 상한·코멘트 갈아쓰기는 Gemini 리뷰어의 함수를 그대로 쓴다. 마커가 달라
+  서로의 코멘트를 건드리지 않는다. 실패는 Gemini와 같이 `::warning`으로 남기고 잡은 초록이다.
+- **이 워크플로는 SDK를 설치한다** — Anthropic 공식 SDK만 든 `scripts/claude-review/` 폴더 하나를
+  lockfile 그대로 `npm ci --ignore-scripts`로. 루트 의존성 설치·빌드·테스트는 넣지 않는다(테스트가 막는다).
+  SDK 버전은 package.json에 정확히 고정하고, 갱신은 그 폴더 전용 Dependabot PR로만 들어온다.
+- **시크릿 `ANTHROPIC_API_KEY`는 저장소 시크릿에만 둔다.** Dependabot PR·포크 PR·초안 PR은 잡을
+  건너뛴다. Functions가 쓰는 Claude 키와 별개 키·별개 워크스페이스이고, Console에서 월 사용 한도를 건다.
+- **코멘트 끝에 회당 토큰 수와 어림 비용을 적는다.** 한도를 조정하거나 모델(Sonnet)·effort를 바꿀 때
+  이 숫자를 근거로 삼는다. 지금은 effort `medium`(Opus 5.5 기본값)이다.
+- 스크립트는 SDK를 `callClaude` 안에서만, 모듈 이름을 변수로 두고 불러온다. 글자 그대로 import하면
+  이 폴더를 설치하지 않는 CI 단위 테스트에서 vitest가 경로를 미리 확인하다 실패한다.
 
 ---
 

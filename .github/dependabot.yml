@@ -74,6 +74,17 @@ updates:
       - dependency-name: typescript
         update-types: ["version-update:semver-major"]
 
+  # Claude 심층 리뷰(claude-review.yml) 전용 SDK. 시크릿을 쥔 잡에 설치되므로 package.json에 정확한
+  # 버전으로 고정해 두고, 갱신은 이 PR로만 들어오게 한다(버전이 diff에 드러난다). Dependabot PR에는
+  # Claude 키를 주지 않으므로 이 PR 자체는 Gemini가 리뷰한다.
+  - package-ecosystem: npm
+    directory: /scripts/claude-review
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 1
+    labels:
+      - dependencies
+
   # GitHub Actions 버전 갱신. 액션이 오래되면 러너의 Node 지원 종료(예: Node 20 → 24
   # 강제 실행 경고)로 언젠가 CI 전체가 깨진다. minor/patch는 묶어 노이즈를 줄이고,
   # 실제로 중요한 메이저 상향(v4 → v5 등)은 개별 PR로 올라온다.
