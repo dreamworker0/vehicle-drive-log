@@ -144,8 +144,8 @@ Actions 화면이 비어 있는 것이 정상이고, 배포를 기다리면 오�
 ## 2. 배포 및 의존성 환경
 
 ### 2.1 Node.js 버전 고정
-- **모든 환경(로컬, CI, Cloud Functions)에서 Node.js 24를 고정 사용한다.** 기준은 `.node-version`, `package.json`·`functions/package.json`의 `engines`, 워크플로의 `node-version`이고, 하네스 Doctor 1번 검사가 어긋남을 잡는다.
-- 2026-12-05에 22에서 24로 올렸다. Node 22는 2027-04-30에 지원이 끝나고 Cloud Functions `nodejs22`는 2027-10-31에 폐기된다. 예전에 보고된 Node 24의 Rollup 빌드 실패는 Node 24.22에서 재현되지 않았다.
+- **로컬·CI는 Node.js 24, Cloud Functions 런타임은 Node.js 22로 고정한다.** 기준은 `.node-version`·`package.json` `engines`·워크플로 `node-version`(24)과 `functions/package.json` `engines`(22)이고, 하네스 Doctor 1번 검사가 어긋남을 잡는다.
+- 2026-12-05에 22에서 24로 올렸다(#664). Node 22는 2027-04-30에 지원이 끝나고 Cloud Functions `nodejs22`는 2027-10-31에 폐기된다. **Functions 런타임은 같은 날 배포가 실패해 22로 되돌렸다** — Gen1 함수 `onUserDelete`(auth.user().onDelete — Gen2 대체 트리거 없음)가 nodejs24를 지원하지 않는다. 2027-10-31 전에 Gen1을 없애고 Functions도 24로 올려야 한다. 예전에 보고된 Node 24의 Rollup 빌드 실패는 Node 24.22에서 재현되지 않았다.
 - 다음 메이저(26)는 배포에 쓰는 firebase-tools가 `nodejs26` 런타임을 지원한 뒤에 같은 방식으로 올린다.
 - 로컬 셸 Node가 24가 아니면 `fnm use 24`를 동반한다.
 

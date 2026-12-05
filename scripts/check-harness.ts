@@ -193,8 +193,13 @@ export function runChecks(root: string = ROOT): { findings: Finding[]; checked: 
     const functionsPkg = JSON.parse(read(join('functions', 'package.json'))) as {
         engines?: { node?: string };
     };
-    if (functionsPkg.engines?.node !== '24') {
-        err('functions/package.json', `engines.node가 24가 아님: ${functionsPkg.engines?.node} — Cloud Functions 런타임을 정한다`);
+    // Functions 런타임은 개발 Node(24)와 따로 22에 묶는다 — Gen1 함수 onUserDelete가 nodejs24를
+    // 지원하지 않아 2026-12-05 배포가 실패했다(#664). Gen1을 없애기 전에는 올리지 않는다.
+    if (functionsPkg.engines?.node !== '22') {
+        err(
+            'functions/package.json',
+            `engines.node가 22가 아님: ${functionsPkg.engines?.node} — Cloud Functions 런타임. Gen1 onUserDelete가 nodejs24 미지원`,
+        );
     }
     for (const wf of readdirSync(join(root, '.github', 'workflows')).filter((f) => f.endsWith('.yml'))) {
         const content = read(join('.github', 'workflows', wf));
