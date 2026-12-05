@@ -163,7 +163,15 @@ export default defineConfig({
     // 로컬·CI 빌드에서 켜면 빌드 시간과 디스크만 늘어나므로 기본은 끈다.
     sourcemap: process.env.SENTRY_SOURCEMAPS === '1' ? 'hidden' : false,
     reportCompressedSize: true,
-    chunkSizeWarningLimit: 500,
+    // Vite 기본 경고(500KB)는 청크 하나의 크기만 보고 그 청크가 언제 내려가는지는 모른다.
+    // 이 경고에 걸리던 firebase-db(~592KB)·recharts(~504KB)는 아래 manualChunks로 일부러
+    // 떼어 둔 라이브러리 청크이고, 둘 다 첫 로드에 들어가지 않는다(로그인 뒤·통계 화면에서 지연 로드).
+    // 더 쪼개도 같은 화면에서 함께 내려받으므로 요청 수만 늘 뿐 사용자가 받는 양은 그대로다.
+    // 청크 크기의 실제 게이트는 scripts/check-bundle-size.ts의 largestJs(600KB, 넘으면 빌드 실패)다.
+    // 경고 기준을 그 값에 맞춰, 매 빌드 뜨는 경고가 무시되는 습관이 되지 않게 한다 —
+    // 이 경고가 다시 보이면 게이트도 함께 실패하는 상황이다.
+    // 단위 주의: Vite는 1kB = 1000바이트, 게이트는 1KB = 1024바이트로 센다. 600KiB = 614.4kB.
+    chunkSizeWarningLimit: 600 * 1.024,
     rollupOptions: {
       output: {
         manualChunks: {
