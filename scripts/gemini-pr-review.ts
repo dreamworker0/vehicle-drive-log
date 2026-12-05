@@ -69,13 +69,13 @@ export interface PrFile {
     patch?: string;
 }
 
-function env(name: string): string {
+export function env(name: string): string {
     const v = process.env[name];
     if (!v) throw new Error(`환경변수 ${name}가 없습니다.`);
     return v;
 }
 
-async function gh(path: string, init?: RequestInit): Promise<Response> {
+export async function gh(path: string, init?: RequestInit): Promise<Response> {
     const res = await fetch(`https://api.github.com${path}`, {
         ...init,
         headers: {
@@ -91,7 +91,7 @@ async function gh(path: string, init?: RequestInit): Promise<Response> {
 }
 
 /** PR의 변경 파일 목록을 모두 가져온다(페이지네이션). */
-async function fetchPrFiles(repo: string, pr: string): Promise<PrFile[]> {
+export async function fetchPrFiles(repo: string, pr: string): Promise<PrFile[]> {
     const out: PrFile[] = [];
     for (let page = 1; page <= 10; page++) {
         const res = await gh(`/repos/${repo}/pulls/${pr}/files?per_page=100&page=${page}`);
@@ -102,7 +102,7 @@ async function fetchPrFiles(repo: string, pr: string): Promise<PrFile[]> {
     return out;
 }
 
-function readIfExists(path: string): string | null {
+export function readIfExists(path: string): string | null {
     return existsSync(path) ? readFileSync(path, 'utf-8') : null;
 }
 
@@ -190,6 +190,8 @@ export function buildPrompt(opts: {
         '- `pull_request_target` 트리거가 새로 생기거나, 그런 워크플로에 PR head 체크아웃',
         '  (`ref: ...head.sha`·`head.ref`)이 추가되지 않았는가(신뢰되지 않은 코드가 시크릿과 함께 실행된다)',
         '- 시크릿을 쓰는 PR 워크플로(예: gemini-review.yml)에 의존성 설치·빌드·테스트가 추가되지 않았는가',
+        '  (claude-review.yml의 `scripts/claude-review` 폴더 `npm ci --ignore-scripts` 한 번은 의도된 예외다.',
+        '  그 범위를 넘는 설치 — 루트 설치·`--ignore-scripts` 제거·다른 폴더 — 는 지적하라)',
         '- PR이 제어하는 텍스트(제목·본문·브랜치명)를 `${{ }}`로 `run:`에 끼워 넣지 않는가',
         '- `permissions:`가 필요 이상으로 넓어지지 않았는가',
         '- 새로 참조하는 `secrets.*`가 그 잡에 정말 필요한가',
@@ -291,8 +293,11 @@ async function callGemini(prompt: string): Promise<string> {
  * 남겨 두는 것만으로 리뷰 대상을 자기 코멘트로 돌릴 수 있다(`pull-requests: write` 토큰은
  * 남의 코멘트도 수정할 수 있고, find는 가장 먼저 매칭된 것을 고른다). 그렇게 되면 진짜 리뷰가
  * 공격자가 다시 편집할 수 있는 코멘트에 실린다. 봇이 쓴 코멘트만 갈아쓰고, 없으면 새로 만든다.
+ *
+ * `marker`는 리뷰어마다 다르다 — Claude 심층 리뷰(`scripts/claude-review/`)가 같은 함수로
+ * 자기 코멘트만 갈아쓴다.
  */
-async function upsertComment(repo: string, pr: string, body: string): Promise<void> {
+export async function upsertComment(repo: string, pr: string, body: string, marker: string = MARKER): Promise<void> {
     const comments: { id: number; body?: string; user?: { type?: string } }[] = [];
     for (let page = 1; page <= 5; page++) {
         const res = await gh(`/repos/${repo}/issues/${pr}/comments?per_page=100&page=${page}`);
@@ -300,7 +305,7 @@ async function upsertComment(repo: string, pr: string, body: string): Promise<vo
         comments.push(...batch);
         if (batch.length < 100) break;
     }
-    const mine = comments.find((c) => c.user?.type === 'Bot' && c.body?.includes(MARKER));
+    const mine = comments.find((c) => c.user?.type === 'Bot' && c.body?.includes(marker));
     if (mine) {
         await gh(`/repos/${repo}/issues/comments/${mine.id}`, {
             method: 'PATCH',

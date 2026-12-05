@@ -1,0 +1,77 @@
+name: Claude 리뷰 — 위험한 변경 심층 리뷰
+
+# 모든 PR은 Gemini 리뷰(gemini-review.yml)가 싸게 본다. 이 워크플로는 **아래 `paths:`를 건드린 PR에만**
+# Claude Opus로 한 번 더 리뷰한다(scripts/claude-review/claude-pr-review.ts). 틀리면 배포가 깨지거나
+# 다른 기관 데이터가 새는 경로들이다. **위험 경로의 단일 원본은 이 `paths:` 목록**이다.
+#
+# 이벤트·포크 처리·SHA 고정은 gemini-review.yml과 같은 이유다(`pull_request_target`은 2026-12-02부터
+# GitHub 기본 정책이 막는다 — .agent/rules/ci-cd.md §1.1).
+#
+# gemini-review.yml과 다른 점 — **SDK를 설치한다**: Anthropic 공식 SDK만 든 `scripts/claude-review/`
+# 폴더 하나를 lockfile 그대로(`npm ci`), 설치 스크립트를 끄고(`--ignore-scripts`) 설치한다. 루트 의존성은
+# 설치하지 않는다. 시크릿을 받는 건 쓰기 권한자의 브랜치뿐이다 — Dependabot PR은 아래 `if:`로 건너뛴다
+# (Dependabot 시크릿에 Claude 키를 두지 않는다. 의존성 PR 리뷰는 Gemini 몫이다).
+on:
+  pull_request:
+    branches: [master]
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      # CI·배포 자체 — 시크릿을 쥔 최고 권한 파일
+      - '.github/workflows/**'
+      # 보안 규칙·호스팅 설정(CSP·헤더·함수 배포 설정)
+      - 'firestore.rules'
+      - 'storage.rules'
+      - 'firebase.json'
+      # 런타임 버전 — #664(Gen1 함수가 nodejs24 미지원으로 배포 실패)의 재발 지점
+      - '.node-version'
+      - 'functions/package.json'
+      # 함수 등록·트리거 — 빠지면 배포되지 않고, 틀리면 문서 쓰기마다 오작동한다
+      - 'functions/src/index.ts'
+      - 'functions/src/handlers/triggers/**'
+      # 멀티테넌트 쿼리 — organizationId 필터가 빠지면 다른 기관 데이터가 샌다
+      - 'src/lib/firestore/**'
+      # 리뷰어 자신
+      - 'scripts/gemini-pr-review.ts'
+      - 'scripts/claude-review/**'
+
+# 최소 권한 — diff를 읽고 코멘트를 남기는 것 외에 아무 것도 하지 않는다.
+permissions:
+  contents: read
+  pull-requests: write
+
+# 연속 푸시가 겹치면 낡은 리뷰를 취소한다(호출 비용 절약). 코멘트는 갈아쓰기라 마지막 것만 남는다.
+concurrency:
+  group: claude-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    # 포크 PR(시크릿 없음)·Dependabot PR(Claude 키를 주지 않음)·초안 PR(아직 다듬는 중 — 준비되면
+    # ready_for_review로 돈다)은 건너뛴다.
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.login != 'dependabot[bot]' &&
+      !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # 시크릿을 쥔 잡이고 액션 정의를 PR head에서 읽으므로 SHA로 고정한다(gemini-review.yml과 같은 이유).
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Setup Node 24
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+
+      # 이 폴더만, lockfile 그대로, 설치 스크립트 없이. 루트 `npm ci`를 여기에 넣지 않는다.
+      - name: Claude SDK 설치 (scripts/claude-review 폴더만)
+        working-directory: scripts/claude-review
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: Claude 리뷰 실행
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: node scripts/claude-review/claude-pr-review.ts

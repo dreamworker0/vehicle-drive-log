@@ -68,6 +68,28 @@ Policies에서 허용 정책을 만들어야 하는데, GitHub 권고("꼭 필�
 `npm ci`가 없다(리뷰 1회당 20초 이상 절약). 그래서 타입 스트리핑이 지원하지 않는 문법
 (enum·namespace·파라미터 프로퍼티)은 이 파일에 쓸 수 없다.
 
+### 1.1.1 `claude-review.yml` (위험한 변경 심층 리뷰) — 역시 게이트가 아니다
+
+모든 PR은 위 Gemini 리뷰가 본다. **워크플로·보안 규칙·`firebase.json`·런타임 버전(`.node-version`·
+`functions/package.json`)·함수 등록과 트리거·`src/lib/firestore/`·리뷰어 자신**을 건드린 PR에만
+`scripts/claude-review/claude-pr-review.ts`가 Claude Opus 5.5로 한 번 더 리뷰한다. 계기는 #664다 —
+Functions를 nodejs24로 올렸는데 Gen1 함수가 nodejs24를 지원하지 않아 배포가 깨졌다. diff만 보면 문제가
+없어 보이는 **diff 밖의 제약**을 보게 하는 것이 이 리뷰의 몫이다.
+
+- **위험 경로의 단일 원본은 워크플로의 `paths:`다.** 스크립트는 경로를 다시 판정하지 않는다. 경로를
+  더하거나 뺄 때 이 목록만 고친다(지난 한 달 기준 PR의 약 45%가 해당).
+- 프롬프트·규칙 선택·diff 상한·코멘트 갈아쓰기는 Gemini 리뷰어의 함수를 그대로 쓴다. 마커가 달라
+  서로의 코멘트를 건드리지 않는다. 실패는 Gemini와 같이 `::warning`으로 남기고 잡은 초록이다.
+- **이 워크플로는 SDK를 설치한다** — Anthropic 공식 SDK만 든 `scripts/claude-review/` 폴더 하나를
+  lockfile 그대로 `npm ci --ignore-scripts`로. 루트 의존성 설치·빌드·테스트는 넣지 않는다(테스트가 막는다).
+  SDK 버전은 package.json에 정확히 고정하고, 갱신은 그 폴더 전용 Dependabot PR로만 들어온다.
+- **시크릿 `ANTHROPIC_API_KEY`는 저장소 시크릿에만 둔다.** Dependabot PR·포크 PR·초안 PR은 잡을
+  건너뛴다. Functions가 쓰는 Claude 키와 별개 키·별개 워크스페이스이고, Console에서 월 사용 한도를 건다.
+- **코멘트 끝에 회당 토큰 수와 어림 비용을 적는다.** 한도를 조정하거나 모델(Sonnet)·effort를 바꿀 때
+  이 숫자를 근거로 삼는다. 지금은 effort `medium`(Opus 5.5 기본값)이다.
+- 스크립트는 SDK를 `callClaude` 안에서만, 모듈 이름을 변수로 두고 불러온다. 글자 그대로 import하면
+  이 폴더를 설치하지 않는 CI 단위 테스트에서 vitest가 경로를 미리 확인하다 실패한다.
+
 ---
 
 ### 1.2 문서 전용 푸시는 CI도 배포도 돌지 않는다
