@@ -297,6 +297,19 @@ async function callGemini(prompt: string): Promise<string> {
  * `marker`는 리뷰어마다 다르다 — Claude 심층 리뷰(`scripts/claude-review/`)가 같은 함수로
  * 자기 코멘트만 갈아쓴다.
  */
+/**
+ * 갈아쓸 자기 코멘트를 고른다 — 봇이 썼고 **본문이 마커로 시작하는** 것만.
+ * `includes`로 고르면 안 된다: 두 리뷰어가 같은 `github-actions[bot]`으로 쓰고, 리뷰 본문은 diff를
+ * 인용하므로 리뷰어 코드를 고치는 PR에서는 상대 리뷰어의 마커가 본문 중간에 글자 그대로 실린다
+ * (#670에서 Claude 코멘트가 Gemini 마커를 인용). 그러면 다음 실행이 남의 리뷰를 덮어쓴다.
+ */
+export function findOwnComment<T extends { body?: string; user?: { type?: string } }>(
+    comments: T[],
+    marker: string,
+): T | undefined {
+    return comments.find((c) => c.user?.type === 'Bot' && (c.body ?? '').trimStart().startsWith(marker));
+}
+
 export async function upsertComment(repo: string, pr: string, body: string, marker: string = MARKER): Promise<void> {
     const comments: { id: number; body?: string; user?: { type?: string } }[] = [];
     for (let page = 1; page <= 5; page++) {
@@ -305,7 +318,7 @@ export async function upsertComment(repo: string, pr: string, body: string, mark
         comments.push(...batch);
         if (batch.length < 100) break;
     }
-    const mine = comments.find((c) => c.user?.type === 'Bot' && c.body?.includes(marker));
+    const mine = findOwnComment(comments, marker);
     if (mine) {
         await gh(`/repos/${repo}/issues/comments/${mine.id}`, {
             method: 'PATCH',

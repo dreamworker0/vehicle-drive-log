@@ -77,9 +77,7 @@ export function extractReview(msg: Pick<Anthropic.Message, 'content' | 'stop_rea
     if (!text) {
         throw new Error(msg.stop_reason === 'max_tokens' ? 'Claude가 답을 쓰기 전에 길이 한도에 걸림' : 'Claude 응답이 비었습니다.');
     }
-    return msg.stop_reason === 'max_tokens' ? `${text}
-
-_(길이 한도에 걸려 이후 내용이 잘렸습니다)_` : text;
+    return msg.stop_reason === 'max_tokens' ? `${text}\n\n_(길이 한도에 걸려 이후 내용이 잘렸습니다)_` : text;
 }
 
 /**
