@@ -267,3 +267,23 @@
 | **비용 실측** | 1회 약 $0.25~0.28(입력 41~44천·출력 3.8~5.6천 토큰). 코멘트 끝에 회당 토큰과 어림 비용을 적는다. 지난 한 달 PR 82개 중 37개(약 45%)가 위험 경로라, 처음에 "위험 PR 20~30개·몇 달러"로 어림한 것보다 많은 **월 $10~20**을 예상한다. 경로를 좁혀 봐도 37개에서 거의 줄지 않았다(위험한 변경이 실제로 그만큼 많다) |
 | **검증** | `scripts/__tests__` 238(SDK 폴더를 치운 상태에서도 통과), `verify:fast`, Doctor 오류 0, SDK 타입으로 `tsc --strict`, 가짜 키로 SDK 호출 경로가 `AuthenticationError 401`까지 가는 것. 배포: #669·#670 모두 성공(함수 변경 없음 → 전부 Skipped, Hosting `release complete`) |
 | **남는 것** | ① 첫 Dependabot PR에서 Gemini 코멘트가 실제로 써지는지 ② 몇 주 뒤 Console 사용량으로 Sonnet 전환·effort 조정 판단 ③ 위험 경로 변경을 나중 푸시에서 되돌리면 이전 Claude 코멘트가 남는다(문서화만) ④ engines만 바꾼 PR은 의존성 모드 프롬프트로 간다(실사례를 보고 판단) |
+
+### Phase 263: 의존성 여섯 건은 한 PR로, genai 3는 따로 — 단위 테스트가 볼 수 없는 API 버전 변경 📦🔀
+
+> 2026-12-05. 운영자가 "Dependabot PR 정리해줘"라고 했다. 열려 있던 것은 일곱 건이었다. 루트 #667·#666, functions #671·#665·#651, actions #612, 그리고 functions의 `@google/genai` 2 → 3인 #596.
+
+| 항목 | 내용 |
+|------|------|
+| **Dependabot PR의 Gemini 코멘트** (#671) | Phase 262에서 남긴 확인 항목이다. #671에 Gemini 리뷰 코멘트가 실제로 달렸다. Dependabot 시크릿과 `pull_request` 이벤트로 Dependabot PR도 리뷰된다 |
+| **여섯 건을 하나로** (#673) | 따로 머지하면 lockfile이 서로 충돌하고 배포가 여섯 번 돈다. 그래서 작업 브랜치 하나에서 `npm install`로 lockfile을 다시 만들었다. Dependabot 브랜치에는 푸시하지 않았다(Phase 142~180과 같은 방식). 원래 PR 여섯 개는 대체됨으로 닫았다 |
+| **#667이 깨져 있던 이유** | firebase 13.4.0의 `@firebase/auth`가 새 export(`_setTrustedScriptSrc`)를 쓴다. 그런데 루트의 `@firebase/app`은 0.16.5로 남아 있었고, 0.16.7은 firebase 안쪽에만 들어갔다. peer 범위가 `0.x`라 npm이 기존 버전을 유지했기 때문이다. lockfile을 다시 만든 뒤 `npm update @firebase/app`으로 0.16.7 하나로 맞췄다 |
+| **번들 예산** | 전체 합계 예산을 3700/1160KB에서 3800/1200KB로 올렸다(gzip 0.7KB 초과). recharts 3.11에 들어 있는 victory-vendor가 37에서 38로 올라, 통계 화면의 지연 로드 청크가 원시 크기로 73KB 늘었다. 새 라이브러리가 들어온 것이 아니고, 첫 로드 게이트는 그대로 통과한다. 그래서 규칙(두 층 예산)대로 합계 예산만 올리고 사유를 `check-bundle-size.ts`에 적었다 |
+| **자동 머지가 멈춤** | #673은 CLEAN이고 검사가 모두 통과했는데도 자동 머지가 진행되지 않았다. `gh pr merge --squash`로 직접 머지했다 |
+| **genai 3를 뺀 이유** | `@google/genai` 3.0은 Gemini Developer API의 기본 버전을 `v1beta`에서 `v1`로 바꿨다. 다른 단위 테스트는 SDK를 모두 가짜로 대신하므로, 이 변경이 실제 호출을 바꿔도 초록으로 남는다. 일부 모델과 기능은 `v1beta`에만 있다. 3.x는 Node 22 이상이 필요한데, Functions 런타임이 22라 이 조건은 맞는다 |
+| **genai 3.7 + v1beta 고정** (#674) | `core/gemini.ts`에 `GEMINI_API_VERSION = "v1beta"`를 두고 싱글톤 클라이언트에 `apiVersion`으로 넘긴다. 2.x와 같은 엔드포인트를 쓰므로 SDK 메이저를 올려도 실제 호출은 바뀌지 않는다. 평가 스크립트(`scripts/eval-ask-ai.ts`)도 같은 버전으로 고정했다. 이 스크립트는 Firebase 없이 돌아야 해서 상수를 불러오지 않고 글자로 적었다 |
+| **실제 SDK로 검사하는 테스트** | `functions/src/__tests__/gemini.test.ts`. SDK는 진짜를 쓰고 `fetch`만 가짜로 바꿔 요청을 잡는다. 확인하는 것: 경로가 `/v1beta/models/gemini-3.1-flash-lite:generateContent`인지, 키가 주소가 아니라 `x-goog-api-key` 헤더로 가는지, 사진 두 장과 지시문이 그 순서로 실리는지, 응답 글을 trim해 돌려주는지. 고정을 빼면 `/v1/`로 나가 실패하는 것도 확인했다 |
+| **SDK 3의 다른 변경** | 자동 함수 호출(AFC)을 `generateContent`에서 쓸 수 없게 됐고, `GenerationConfigThinkingConfig`가 없어졌다. 우리는 둘 다 쓰지 않는다. 쓰는 설정은 `responseMimeType`·`maxOutputTokens`·`temperature`뿐이다 |
+| **리뷰** | #674는 `functions/package.json`을 건드려 위험 경로에 해당한다. 그래서 Claude 심층 리뷰(약 $0.12)와 `/code-review high`를 함께 돌렸다. 둘 다 머지를 막을 지적은 없었다. Gemini 리뷰도 지적이 없었다 |
+| **배포** | #673: 함수 84개를 갱신했다. 4개가 분당 갱신 한도(429)에 걸렸지만 재시도로 모두 성공했다. Hosting `release complete`. #674: 84개를 갱신했다. 3개가 같은 이유로 재시도됐고 모두 성공했다. Hosting `release complete`. 배포 직후 Functions 오류 로그는 0건이었다 |
+| **검증** | #673: CI 전체 초록, 로컬 빌드, 번들 게이트. #674: functions build, jest 1,902건(새 `gemini.test.ts` 2건 포함), eslint, Doctor 오류 0, CI 전체 초록 |
+| **남는 것** | ① 배포가 토요일이라 그 뒤로 실제 AI 호출이 없었다. 평일 사용 뒤 `askai`·`ocrdashboard`·`autoverifydocument`·`documentscreen`·`assistant`에서 Gemini 오류가 늘지 않았는지 로그로 확인한다 ② `v1`로 옮기려면 쓰는 모델과 구조화 출력이 `v1`에 있는지 먼저 확인하고, `gemini.test.ts`도 함께 고친다 |
