@@ -13,8 +13,8 @@
 
 - React 19 + Vite 7 + TypeScript / TailwindCSS v4 / Zustand
 - Firebase (Auth + Firestore + Functions + Hosting + FCM) / Sentry / Gemini OCR
-- **Node 24 LTS 필수** — CI·Cloud Functions 런타임과 같은 버전(2026-12-05에 22에서 올림). 셸 Node가 다르면 `fnm use 24` 후 작업. fnm이 없는 PC에서는 그대로 돌리고 PR CI로 한 번 더 확인한다 → [agents.md §2.1](.agent/agents.md)
-- Cloud Functions는 Node 24. 소스는 `import`/`export`로 쓰지만 컴파일 결과는 CommonJS다 (`module: "commonjs"`) — ESM 전용 구문 금지. → [cloud-functions.md](.agent/rules/cloud-functions.md) §1
+- **Node 24 LTS 필수** — CI와 같은 버전(2026-12-05에 22에서 올림). 셸 Node가 다르면 `fnm use 24` 후 작업. fnm이 없는 PC에서는 그대로 돌리고 PR CI로 한 번 더 확인한다 → [agents.md §2.1](.agent/agents.md)
+- Cloud Functions **런타임은 Node 22** — Gen1 `onUserDelete`가 nodejs24를 지원하지 않는다(`functions/package.json` engines). 소스는 `import`/`export`로 쓰지만 컴파일 결과는 CommonJS다 (`module: "commonjs"`) — ESM 전용 구문 금지. → [cloud-functions.md](.agent/rules/cloud-functions.md) §1
 
 ## 명령어
 

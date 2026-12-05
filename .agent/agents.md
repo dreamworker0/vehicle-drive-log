@@ -63,7 +63,7 @@ Don'ts 항목 간 충돌, 또는 금지 항목과 기능 요구가 충돌할 때
 
 ### 2.1 검증 순서
 
-> ⚠️ **검증은 Node 24로 한다** — CI·Cloud Functions 런타임과 같은 메이저다(`.node-version`).
+> ⚠️ **검증은 Node 24로 한다** — CI와 같은 메이저다(`.node-version`). Cloud Functions 런타임만 22다(cloud-functions.md §1).
 > 셸 기본 Node가 24가 아니면 PowerShell에서 `fnm exec --using=24 npm.cmd run <script>`로 실행한다.
 > **fnm이 없고 셸 Node가 24가 아닌 PC라면** 설치를 임의로 하지 말고 그대로 돌린 뒤 PR CI(Node 24) 결과로
 > 한 번 더 확인하고, 그 사실을 PR 본문과 완료 보고에 밝힌다. 예전의 "Node 24는 Rollup 빌드 실패"는

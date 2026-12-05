@@ -13,7 +13,7 @@ description: 프로젝트 초기 설정(의존성 설치, 환경변수 템플릿
 
 ## 1. Node 버전 확인 (Node 24 LTS 필수)
 
-CI·Cloud Functions와 같은 버전이다. `.node-version`에 24가 고정되어 있어 fnm/nvm은 자동 인식한다.
+CI와 같은 버전이다(Cloud Functions 런타임만 22). `.node-version`에 24가 고정되어 있어 fnm/nvm은 자동 인식한다.
 
 ```bash
 // turbo

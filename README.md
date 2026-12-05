@@ -81,7 +81,7 @@ MIT 라이선스로 공개된 프로젝트입니다. 아래처럼 자유롭게 �
 | 언어 | TypeScript (프론트엔드 + Cloud Functions + 테스트 + 스크립트) |
 | 인증 | Firebase Auth (Google 로그인 전용) |
 | 데이터베이스 | Cloud Firestore (실시간 구독 + 하이브리드 캐시) |
-| 서버리스 | Cloud Functions for Firebase (TypeScript → CommonJS, Node.js 24) |
+| 서버리스 | Cloud Functions for Firebase (TypeScript → CommonJS, Node.js 22 런타임) |
 | AI/OCR | Gemini 3.1 Flash Lite (Cloud Functions 경유) |
 | 호스팅 | Firebase Hosting |
 | 보안 | Firebase App Check (reCAPTCHA v3) + Firestore/Storage Rules 멀티테넌트 격리 |
@@ -107,7 +107,7 @@ MIT 라이선스로 공개된 프로젝트입니다. 아래처럼 자유롭게 �
 
 ### 사전 요구사항
 
-- **Node.js 24 LTS** (필수, CI·Cloud Functions와 같은 버전)
+- **Node.js 24 LTS** (필수, CI와 같은 버전. Functions 런타임은 22)
 - Firebase CLI (`npm i -g firebase-tools`)
 - `fnm use 24`로 Node 버전 전환 권장
 

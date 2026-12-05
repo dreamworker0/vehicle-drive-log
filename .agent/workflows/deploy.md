@@ -47,7 +47,7 @@ Working directory: `.`
 
 ### --- [STEP 1: 사전 검증 (Node 24 + 정적 검사 + 빌드)] ---
 
-> ⚠️ **반드시 Node 24 LTS.** CI와 Cloud Functions가 Node 24로 돌므로, 로컬에서 동일 조건으로 미리 통과시켜 CI 실패를 예방한다.
+> ⚠️ **반드시 Node 24 LTS.** CI가 Node 24로 빌드하므로, 로컬에서 동일 조건으로 미리 통과시켜 CI 실패를 예방한다.
 
 2. Node 24 LTS 버전 강제 검증:
 ```powershell

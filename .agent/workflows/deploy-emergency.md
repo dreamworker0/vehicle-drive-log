@@ -7,7 +7,7 @@ description: (긴급용) Hosting·Functions·Rules 중 필요한 것만 로컬�
 > CLAUDE.md 예외 조항("긴급 시에만 CI 미실행을 확인하고 Node 24로 실행")에 따른 **수동 배포 전용**이다.
 > 아래 3가지를 모두 충족할 때만 진행한다:
 > 1. 진행 중인 CI Deploy 워크플로가 없는가? → `gh run list --workflow=deploy.yml --limit 3`
-> 2. Node 24인가? (`functions/package.json` engines가 24를 요구)
+> 2. Node 24인가? (빌드는 24. Functions 런타임은 `functions/package.json` engines의 22를 firebase가 읽는다)
 > 3. 사용자가 긴급 수동 배포를 **명시적으로 승인**했는가?
 
 // turbo-all
