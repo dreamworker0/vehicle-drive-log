@@ -236,3 +236,34 @@
 | **안내** | FAQ `missing-drive-log`의 "뒤 기록들의 주행거리도 자동으로 정렬됩니다"를 "다음 기록의 출발 km만 맞추고 그 뒤는 그대로, 도착이 더 크면만 함께 밀림"으로. 업데이트 소식 12-04(누락 운행 fixed + 0km 출력 improved). 이미 밀린 기록은 저절로 돌아오지 않는다는 한계와 건의 경로를 공지에 적었다 |
 | **검증** | 프론트 Vitest 2,957, lint·type-check·check:faq, functions `tsc --noEmit`·jest(에뮬레이터 7개 스위트는 master와 동일 실패라 제외). 배포: 1차에 함수 19개가 429로 실패 → 90초 뒤 재배포에서 19개 모두 갱신, `onDriveLogCreated` Successful, Hosting release complete |
 | **남는 것** | ① 운영에서 0km 엑셀·PDF와 누락 운행 삽입을 직접 확인하지 않음(단위 테스트·배포 로그만) ② 기관 답변 메일(운영자 발송)과 의견 처리 완료 표시 ③ 구현이력 색인(`docs/구현이력.md`) 표·구간 메타가 Phase 238·249개에서 멈춰 있음 — 별도 정리 |
+
+### Phase 261: 개발은 Node 24로, Functions는 22에 남긴다 — Gen1 함수 하나가 막은 런타임 이관 🟢⛔
+
+> 2026-12-05. 운영자가 개발 PC를 옮기려다 물었다: *"장기적으로 24로 올리는 것이 좋은가요?"* 이 PC에는 Node 24만 있고(fnm 없음), Node 22는 2027-04-30에 지원이 끝난다.
+
+| 항목 | 내용 |
+|------|------|
+| **올릴 근거** | 이 PC의 Node v24.22.1로 `npm run build`가 성공했다(36초, 번들 예산 통과). 문서 곳곳의 "Node 24에서 Rollup 빌드 실패"는 옛 관찰이었다. Node 22 EOL 2027-04-30, Cloud Functions `nodejs22`도 같은 날 지원 중단 → 운영자 승인으로 전환 |
+| **전환** (#664) | `package.json`·`functions/package.json` engines, `.node-version`, 워크플로 7개의 `node-version`, `check-node-version.ts`의 `REQUIRED_MAJOR`, 하네스 Doctor 1번 검사, CLAUDE.md·AGENTS.md·규칙·스킬·워크플로 문서를 모두 24로. 자동 머지 |
+| **배포 실패** | `Runtime "nodejs24" is not supported on GCF Gen1 for function onUserDelete`. 함수 83개는 갱신됐고 Firestore 인덱스·Hosting은 건너뛰었다. 사용자 영향은 없었다. `onUserDelete`는 `firebase-functions/v1`의 `auth.user().onDelete`이고, Gen2에는 Auth 삭제 트리거가 없어 그대로 옮길 수 없다. 런타임 표에서 `nodejs24`가 Gen2 전용이라는 표시를 놓쳤다. **위험한 변경을 리뷰 없이 자동 머지한 판단이 틀렸다** |
+| **되돌림** (#668) | `functions/package.json` engines(와 lockfile 루트)만 `"22"`로 되돌렸다. 개발·CI·`.node-version`은 24 그대로. Doctor 1번 검사가 functions engines를 **22로 강제**하고, 그 이유(Gen1 `onUserDelete`)를 오류 문구에 적는다. 문서도 "개발 Node 24 / Functions 런타임 22"로 나눴다 |
+| **배포 확인** | #668: 함수 84개 Successful(`onUserDelete` 1st Gen Node 22, 나머지 2nd Gen Node 22). 8개가 갱신 한도 429로 재시도됐지만 모두 성공했다. 인덱스와 Hosting `release complete`. 로그의 `not supported` 한 줄은 npm의 glob 오래된 버전 경고였다 |
+| **작업 방식 교정** | 이후 위험한 변경(런타임·워크플로·규칙·트리거·멀티테넌트 쿼리·시크릿 워크플로)은 자동 머지를 걸기 전에 `/code-review high`를 돌린다. 리뷰도 외부 지원표 같은 제약은 놓칠 수 있으니 배포 대상(Gen1/Gen2)은 직접 확인한다 → Phase 262의 Claude 심층 리뷰가 이 빈틈을 겨냥한다 |
+| **검증** | #664: Node 24 로컬 빌드, functions `npm test` 1,900(에뮬레이터 스위트 제외), CI 전체 초록. #668: Doctor 오류 0, CI 초록, 위 배포 로그 |
+| **남는 것** | ① Gen1 `onUserDelete`의 대체 방식을 정해(Gen2에는 같은 트리거가 없다) 옮긴 뒤 Functions도 24로 올린다. `nodejs22` 폐기일은 구글 문서 2027-10-31, firebase-tools 15.35 런타임 표 2028-10-31로 다르다. 앞쪽 날짜를 기준으로 삼는다 ② Node 26은 firebase-tools가 지원한 뒤 |
+
+### Phase 262: 사흘간 아무도 몰랐던 리뷰 0건 — Gemini 리뷰 복구와 위험한 PR의 Claude 심층 리뷰 🤖🔎
+
+> 2026-12-05. `/ship`과 Gemini 리뷰를 비교하다 보니 `gemini-review.yml`이 **12-02부터 모든 실행이 `startup_failure`**였다. GitHub가 공개 저장소의 `pull_request_target`을 기본 정책으로 막기 시작했다. 이 워크플로는 실패해도 초록으로 설계돼 있어 아무도 알아채지 못했다.
+
+| 항목 | 내용 |
+|------|------|
+| **이벤트 전환** (#669, 운영자 선택) | `pull_request_target` → `pull_request`. Actions 허용 정책을 새로 만드는 대신 GitHub 권고대로 권한이 센 이벤트를 쓰지 않는다. 포크 PR은 시크릿이 없으니 잡을 건너뛴다(`head.repo.full_name == github.repository`). Dependabot PR은 **Dependabot 시크릿** `GEMINI_API_KEY`를 받는다(운영자가 등록, 12-05 08:03). 부수 효과로 리뷰 스크립트를 고치는 PR이 **고친 버전으로** 리뷰된다 |
+| **시크릿 잡의 경계** | PR 머지 커밋의 스크립트가 시크릿과 함께 돈다. 그래서 의존성 설치·빌드·테스트를 넣지 않고, 액션은 SHA로 고정한다(Dependabot의 액션 갱신 PR에서 검증 안 된 새 릴리스가 먼저 돌지 않게). 이 조건들을 워크플로를 직접 읽는 단위 테스트로 묶었다: 이벤트, 포크 조건, 설치 명령 없음, 워크플로 이름, SHA 고정 |
+| **`/code-review high`가 잡은 것** (#669) | 머리 주석을 바꾸다 지운 `name:` 줄, 액션 SHA 미고정, 설치 금지 정규식의 빈틈(`npm i`·`npx`·`node --run`·`bun`). Dependabot PR에서 코멘트 권한이 되는지는 문서로 확인되지 않아 첫 Dependabot PR에서 본다 |
+| **Claude 심층 리뷰** (#670) | 운영자가 리뷰용 Claude API 키를 따로 만들었다(별도 워크스페이스·사용 한도). `claude-review.yml`은 **위험 경로**를 건드린 PR에만 Claude Opus 5.5로 한 번 더 리뷰한다. 위험 경로: 워크플로·rules·`firebase.json`·`.node-version`·`functions/package.json`·함수 index·triggers·`src/lib/firestore/`·리뷰어 자신. 경로 목록의 단일 원본은 `paths:`다. 프롬프트 앞에 "diff 밖의 제약(런타임·플랫폼 지원 범위·정책)을 보라"는 지시를 붙였다(Phase 261 재발 방지). 프롬프트·규칙 선택·코멘트 갈아쓰기는 Gemini 리뷰어 함수를 export해 함께 쓴다. Dependabot·포크·초안 PR은 건너뛴다 |
+| **SDK를 시크릿 잡에 들이는 방식** | 공식 SDK `@anthropic-ai/sdk` 1.17.0(정확히 고정)만 든 `scripts/claude-review/` 폴더를 lockfile 그대로 `npm ci --ignore-scripts`로 설치한다. 루트는 설치하지 않는다. 테스트가 "설치는 이 한 번뿐"을 고정한다. 갱신은 그 폴더 전용 Dependabot(월 1회)으로만 들어온다. SDK는 호출 함수 안에서 모듈 이름을 변수로 두고 불러온다. 글자 그대로 `import('@anthropic-ai/sdk')`라고 쓰면 vitest가 미리 경로를 확인하다, 그 폴더를 설치하지 않는 CI 단위 테스트에서 파일 전체가 실패했다 |
+| **자기 PR에서 세 번 돌린 결과** | 1회차: SDK 재시도 합계(8분 × 3)가 잡 제한 10분을 넘어 잡이 빨갛게 끊길 수 있다는 지적. `/code-review high`도 같은 문제를 찾았다 → 5분 × 2, 잡 15분, `max_tokens` 32,000, 잘린 답도 표시를 붙여 게시. 2회차: **두 리뷰어가 같은 `github-actions[bot]`으로 쓰는데, 리뷰 본문이 상대 마커를 인용하면 `includes`로 고르다 서로의 코멘트를 덮어쓴다.** `/code-review`는 놓쳤다 → 마커는 본문 맨 앞일 때만 인정(`findOwnComment`) + 회귀 테스트. 3회차: 지적 없음 |
+| **비용 실측** | 1회 약 $0.25~0.28(입력 41~44천·출력 3.8~5.6천 토큰). 코멘트 끝에 회당 토큰과 어림 비용을 적는다. 지난 한 달 PR 82개 중 37개(약 45%)가 위험 경로라, 처음에 "위험 PR 20~30개·몇 달러"로 어림한 것보다 많은 **월 $10~20**을 예상한다. 경로를 좁혀 봐도 37개에서 거의 줄지 않았다(위험한 변경이 실제로 그만큼 많다) |
+| **검증** | `scripts/__tests__` 238(SDK 폴더를 치운 상태에서도 통과), `verify:fast`, Doctor 오류 0, SDK 타입으로 `tsc --strict`, 가짜 키로 SDK 호출 경로가 `AuthenticationError 401`까지 가는 것. 배포: #669·#670 모두 성공(함수 변경 없음 → 전부 Skipped, Hosting `release complete`) |
+| **남는 것** | ① 첫 Dependabot PR에서 Gemini 코멘트가 실제로 써지는지 ② 몇 주 뒤 Console 사용량으로 Sonnet 전환·effort 조정 판단 ③ 위험 경로 변경을 나중 푸시에서 되돌리면 이전 Claude 코멘트가 남는다(문서화만) ④ engines만 바꾼 PR은 의존성 모드 프롬프트로 간다(실사례를 보고 판단) |
