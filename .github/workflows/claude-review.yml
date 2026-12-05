@@ -53,7 +53,8 @@ jobs:
       github.event.pull_request.user.login != 'dependabot[bot]' &&
       !github.event.pull_request.draft
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # 스크립트의 SDK 상한(5분 × 2회)보다 길게 — 시간 초과도 스크립트가 ::warning으로 처리하게 한다.
+    timeout-minutes: 15
     steps:
       # 시크릿을 쥔 잡이고 액션 정의를 PR head에서 읽으므로 SHA로 고정한다(gemini-review.yml과 같은 이유).
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7

@@ -61,19 +61,25 @@ export function formatUsage(usage: { input_tokens: number; output_tokens: number
     return `입력 ${fmt(usage.input_tokens)} · 출력 ${fmt(usage.output_tokens)} 토큰 · 약 $${estimateCostUsd(usage).toFixed(2)}`;
 }
 
-/** 응답에서 답 글만 모은다. 거절·길이 초과·빈 답은 실패로 본다. */
+/**
+ * 응답에서 답 글만 모은다. 거절·빈 답은 실패로 본다.
+ * 길이 한도에 걸려도 답 글이 있으면 잘렸다고 밝혀 게시한다 — 이미 과금된 리뷰를 버리지 않는다.
+ */
 export function extractReview(msg: Pick<Anthropic.Message, 'content' | 'stop_reason' | 'stop_details'>): string {
     if (msg.stop_reason === 'refusal') {
         throw new Error(`Claude가 답을 거절함(${msg.stop_details?.category ?? '분류 없음'})`);
     }
-    if (msg.stop_reason === 'max_tokens') throw new Error('Claude 답이 길이 한도에 걸려 잘림');
     const text = msg.content
         .filter((b): b is Anthropic.TextBlock => b.type === 'text')
         .map((b) => b.text)
         .join('')
         .trim();
-    if (!text) throw new Error('Claude 응답이 비었습니다.');
-    return text;
+    if (!text) {
+        throw new Error(msg.stop_reason === 'max_tokens' ? 'Claude가 답을 쓰기 전에 길이 한도에 걸림' : 'Claude 응답이 비었습니다.');
+    }
+    return msg.stop_reason === 'max_tokens' ? `${text}
+
+_(길이 한도에 걸려 이후 내용이 잘렸습니다)_` : text;
 }
 
 /**
@@ -84,14 +90,15 @@ const SDK_MODULE = '@anthropic-ai/sdk';
 
 async function callClaude(prompt: string): Promise<Anthropic.Message> {
     const { default: AnthropicClient } = (await import(/* @vite-ignore */ SDK_MODULE)) as typeof import('@anthropic-ai/sdk');
-    // 키는 환경변수 ANTHROPIC_API_KEY에서 SDK가 읽는다. 일시 오류(429·5xx)는 SDK가 두 번까지 재시도한다.
-    const client = new AnthropicClient({ maxRetries: 2, timeout: 8 * 60_000 });
+    // 키는 환경변수 ANTHROPIC_API_KEY에서 SDK가 읽는다. 일시 오류(429·5xx·시간 초과)는 한 번만 재시도한다.
+    // 최악(5분 × 2회)이 워크플로의 timeout-minutes(15) 안에 들어야 잡이 빨갛게 끊기지 않고 ::warning으로 끝난다.
+    const client = new AnthropicClient({ maxRetries: 1, timeout: 5 * 60_000 });
     // 입력이 길 수 있어 스트리밍으로 받는다(긴 요청의 타임아웃 방지). 이벤트는 쓰지 않고 최종 메시지만 쓴다.
     // Opus 5.5는 생각이 항상 켜져 있고 깊이는 effort로만 정한다(temperature는 보내지 않는다).
     // max_tokens는 생각과 답을 합친 상한이다.
     const stream = client.messages.stream({
         model: MODEL,
-        max_tokens: 16_000,
+        max_tokens: 32_000,
         output_config: { effort: 'medium' },
         messages: [{ role: 'user', content: prompt }],
     });

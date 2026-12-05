@@ -41,13 +41,19 @@ describe('extractReview', () => {
         expect(extractReview(msg)).toBe('지적 없음');
     });
 
-    it('거절·길이 초과·빈 답은 실패로 본다 — 빈 코멘트를 남기지 않는다', () => {
+    it('길이 한도에 걸려도 답 글이 있으면 잘렸다고 밝혀 살린다 — 과금된 리뷰를 버리지 않는다', () => {
+        const out = extractReview({ content: [text('잘린 답')], stop_reason: 'max_tokens', stop_details: null } as never);
+        expect(out).toMatch(/^잘린 답/);
+        expect(out).toMatch(/잘렸습니다/);
+    });
+
+    it('거절·빈 답은 실패로 본다 — 빈 코멘트를 남기지 않는다', () => {
         expect(() =>
             extractReview({ content: [], stop_reason: 'refusal', stop_details: { category: 'cyber' } } as never),
         ).toThrow(/거절/);
-        expect(() =>
-            extractReview({ content: [text('잘린 답')], stop_reason: 'max_tokens', stop_details: null } as never),
-        ).toThrow(/길이 한도/);
+        expect(() => extractReview({ content: [], stop_reason: 'max_tokens', stop_details: null } as never)).toThrow(
+            /길이 한도/,
+        );
         expect(() =>
             extractReview({ content: [text('  ')], stop_reason: 'end_turn', stop_details: null } as never),
         ).toThrow(/비었/);
