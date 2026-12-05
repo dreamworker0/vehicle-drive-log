@@ -59,7 +59,10 @@ Policies에서 허용 정책을 만들어야 하는데, GitHub 권고("꼭 필�
   시크릿과 함께 실행된다.
 - 덕분에 `gemini-review.yml`·`scripts/gemini-pr-review.ts`를 고치는 PR이 **고친 버전으로** 리뷰된다
   (`pull_request_target` 시절에는 base 버전이 돌아 효과를 머지 뒤 다음 PR에서야 확인했다).
-- **"초록 = 리뷰가 됐다"가 아니다.** 코멘트가 실제로 달렸는지 가끔 확인한다.
+- **액션은 SHA로 고정한다.** 액션 정의도 PR head에서 읽으므로, Dependabot의 액션 갱신 PR에서 새 릴리스가
+  시크릿과 함께 먼저 돈다. SHA 고정이면 Dependabot이 SHA째 올려 diff에 드러난다.
+- **"초록 = 리뷰가 됐다"가 아니다.** 코멘트가 실제로 달렸는지 가끔 확인한다. Dependabot PR에서
+  `pull-requests: write`로 코멘트가 써지는지는 전환 뒤 첫 Dependabot PR에서 확인한다.
 
 스크립트는 **의존성이 없다** — Node 24의 TS 타입 스트리핑과 내장 `fetch`만 쓰므로 워크플로에
 `npm ci`가 없다(리뷰 1회당 20초 이상 절약). 그래서 타입 스트리핑이 지원하지 않는 문법

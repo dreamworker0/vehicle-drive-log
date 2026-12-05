@@ -220,6 +220,13 @@ describe('gemini-review.yml', () => {
     });
 
     it('시크릿을 쥔 잡에서 의존성을 설치·빌드하지 않는다', () => {
-        expect(config).not.toMatch(/npm (ci|install)|npm run build|yarn|pnpm/);
+        expect(config).not.toMatch(/\b(npm\s+(ci|i|install|run|exec)|npx|yarn|pnpm|bun)\b|node\s+--run/);
+    });
+
+    it('워크플로 이름과 SHA로 고정한 액션을 유지한다', () => {
+        expect(config).toMatch(/^name: Gemini 리뷰/m);
+        for (const m of config.matchAll(/uses:\s*(\S+)/g)) {
+            expect(m[1]).toMatch(/@[0-9a-f]{40}$/);
+        }
     });
 });

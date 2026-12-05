@@ -1,3 +1,5 @@
+name: Gemini 리뷰 — PR 자동 코드 리뷰
+
 # **`pull_request_target`이 아니라 `pull_request`인 이유**: GitHub가 2026-12-02부터 공개 저장소의
 # `pull_request_target`을 기본 정책으로 막는다(실행이 startup_failure로 끝나고, 이 워크플로는
 # 원래 실패해도 초록이라 사흘간 아무도 몰랐다). GitHub 권고대로 권한이 센 이벤트를 쓰지 않는다.
@@ -38,10 +40,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 6
     steps:
-      - uses: actions/checkout@v7
+      # 시크릿을 쥔 잡이고 액션 정의를 PR head에서 읽으므로 SHA로 고정한다 — Dependabot의 액션 갱신 PR에서
+      # 검증 안 된 새 릴리스가 시크릿과 함께 먼저 도는 것을 막는다(갱신은 Dependabot이 SHA째 올린다).
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Setup Node 24
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24
 
