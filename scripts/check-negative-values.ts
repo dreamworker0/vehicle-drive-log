@@ -9,7 +9,7 @@
  * `increment(-(사용전 - 사용후))`로 실제 통행료보다 딱 그 절댓값만큼 더 차감됐다.
  * 그래서 카드별 과차감 합계를 따로 계산해 준다 — 그 금액만큼 잔액을 올려주면 된다.
  *
- * 사용법 (프로젝트 루트에서, Node 22):
+ * 사용법 (프로젝트 루트에서, Node 24):
  *   npx tsx scripts/check-negative-values.ts
  *   npx tsx scripts/check-negative-values.ts --org=<organizationId>
  *   npx tsx scripts/check-negative-values.ts --csv=negatives.csv

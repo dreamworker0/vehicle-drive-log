@@ -5,10 +5,10 @@ description: 최신 코드를 배포 전 임시 URL로 올려 검증하는 파�
 
 Hosting의 변경사항을 본 서버가 아닌 임시적인 Preview 채널로 올려 **모바일(폰)이나 다른 기기에서** 테스트할 때 사용합니다.
 
-1. **Node 22 활성화 (fnm)**
+1. **Node 24 활성화 (fnm)**
    ```powershell
-   fnm use 22
-   node --version   # v22.x 확인
+   fnm use 24
+   node --version   # v24.x 확인
    ```
 
 2. **로컬 빌드 및 점검**

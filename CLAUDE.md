@@ -13,8 +13,8 @@
 
 - React 19 + Vite 7 + TypeScript / TailwindCSS v4 / Zustand
 - Firebase (Auth + Firestore + Functions + Hosting + FCM) / Sentry / Gemini OCR
-- **Node 22 LTS 필수**. Node 24는 Rollup 빌드 실패. `fnm use 22` 후 작업. fnm이 없는 PC에서는 빌드만 PR CI로 확인하고 lint·타입·테스트는 Node 24로 돌린다 → [agents.md §2.1](.agent/agents.md)
-- Cloud Functions는 Node 22. 소스는 `import`/`export`로 쓰지만 컴파일 결과는 CommonJS다 (`module: "commonjs"`) — ESM 전용 구문 금지. → [cloud-functions.md](.agent/rules/cloud-functions.md) §1
+- **Node 24 LTS 필수** — CI·Cloud Functions 런타임과 같은 버전(2026-12-05에 22에서 올림). 셸 Node가 다르면 `fnm use 24` 후 작업. fnm이 없는 PC에서는 그대로 돌리고 PR CI로 한 번 더 확인한다 → [agents.md §2.1](.agent/agents.md)
+- Cloud Functions는 Node 24. 소스는 `import`/`export`로 쓰지만 컴파일 결과는 CommonJS다 (`module: "commonjs"`) — ESM 전용 구문 금지. → [cloud-functions.md](.agent/rules/cloud-functions.md) §1
 
 ## 명령어
 
@@ -36,7 +36,7 @@
 | `npm run verify:harness` | 하네스 Doctor (지침·스킬·워크플로·훅 정합성, CI에서도 실행) |
 | `npm run verify:fast` | 빠른 검증 (Node 확인 + lint + 타입 검사) |
 | `npm run verify:full` | 전체 게이트 (fast + 커버리지 + Functions + 빌드 + Rules + E2E) |
-| `firebase deploy` | **로컬에서 직접 실행 금지** — 배포는 master 푸시 시 CI(Deploy 워크플로)가 수행한다. 로컬 배포를 병행하면 동일 함수 동시 업데이트 충돌이 발생. 긴급 시에만 CI 미실행을 확인하고 Node 22로 실행 |
+| `firebase deploy` | **로컬에서 직접 실행 금지** — 배포는 master 푸시 시 CI(Deploy 워크플로)가 수행한다. 로컬 배포를 병행하면 동일 함수 동시 업데이트 충돌이 발생. 긴급 시에만 CI 미실행을 확인하고 Node 24로 실행 |
 
 ## 디렉토리 컨벤션
 

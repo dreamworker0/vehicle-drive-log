@@ -2,12 +2,12 @@
 description: 프론트엔드 번들 분석 및 Firestore 읽기 비용 점검
 ---
 
-> ⚠️ **반드시 Node 22 LTS를 사용해야 합니다.**
+> ⚠️ **반드시 Node 24 LTS를 사용해야 합니다.**
 
-1. Activate Node 22:
+1. Activate Node 24:
 // turbo
 ```
-fnm env --use-on-cd --shell powershell | Out-String | Invoke-Expression; fnm use 22
+fnm env --use-on-cd --shell powershell | Out-String | Invoke-Expression; fnm use 24
 ```
 Working directory: `.`
 

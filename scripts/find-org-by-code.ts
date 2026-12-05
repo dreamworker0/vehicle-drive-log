@@ -1,7 +1,7 @@
 /**
  * find-org-by-code — 초대 코드로 기관을 조회 (읽기 전용, 일회성 운영 스크립트)
  *
- * 사용법: fnm exec --using=22 npx tsx scripts/find-org-by-code.ts <초대코드>
+ * 사용법: fnm exec --using=24 npx tsx scripts/find-org-by-code.ts <초대코드>
  */
 import { getFirestore } from 'firebase-admin/firestore';
 import { initAdminApp } from './lib/adminApp';

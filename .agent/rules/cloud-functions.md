@@ -12,7 +12,7 @@ description: Cloud Functions 코딩 컨벤션. functions/ 디렉터리의 코드
 
 ## 1. 기술 스택
 
-- **런타임**: Node.js 22 (`engines.node: "22"`)
+- **런타임**: Node.js 24 (`engines.node: "24"`)
 - **모듈 시스템**: 소스는 `import`/`export`로 쓰지만 **빌드 산출물과 런타임은 CommonJS**다 (`functions/tsconfig.json`의 `module: "commonjs"`). top-level await와 `import.meta`는 컴파일 단계에서 막힌다(TS1378·TS1343). `require()`는 쓸 수 있으나 `@typescript-eslint/no-require-imports`가 켜져 있어 사유를 적은 disable 주석이 필요하다 (`functions/src/core/sentry.ts`)
   - ⛔ `functions/package.json`에 `"type": "module"`을 **추가하지 않는다.** Node는 가장 가까운 package.json을 보므로 루트의 `"type": "module"`은 functions로 전파되지 않는다 — 루트에 맞춘답시고 추가하면 CJS 산출물이 통째로 깨진다
 - **Firebase**: `firebase-admin` 14, `firebase-functions` 7 (2nd gen)
@@ -198,11 +198,11 @@ ALIMTALK_PROXY_TOKEN=your-api-token
 
 ## 8. 배포 및 빌드 최적화
 
-배포는 로컬에서 직접 하지 않는다 — **master 푸시 시 CI(Deploy 워크플로)가 수행한다.** 로컬 `firebase deploy`를 병행하면 동일 함수 동시 업데이트 충돌이 발생한다. 긴급 시에만 CI 미실행을 확인하고 [/deploy-emergency 워크플로우](../workflows/deploy-emergency.md)를 따른다 (Node 22 필수).
+배포는 로컬에서 직접 하지 않는다 — **master 푸시 시 CI(Deploy 워크플로)가 수행한다.** 로컬 `firebase deploy`를 병행하면 동일 함수 동시 업데이트 충돌이 발생한다. 긴급 시에만 CI 미실행을 확인하고 [/deploy-emergency 워크플로우](../workflows/deploy-emergency.md)를 따른다 (Node 24 필수).
 
 ### 8.1 빌드 최적화 규칙
 Cloud Build에서의 이중 빌드로 인한 메모리 부족(OOM) 및 스택 오버플로우를 막기 위해 다음 규칙을 준수한다.
 1. **gcp-build 무효화**: `functions/package.json`의 `"scripts": { "gcp-build": "" }` 를 유지한다.
 2. **사전 빌드**: GitHub Actions나 로컬 배포 스크립트 실행 시, Firebase deploy를 호출하기 직전에 반드시 `cd functions && npm run build`(tsc 트랜스파일링)를 선행한다.
 3. **진입점**: `functions/package.json`의 `"main"` 속성은 컴파일된 결과물 경로인 `"lib/functions/src/index.js"`를 유지한다.
-4. **Node 버전**: 배포 전 반드시 Node 22를 확인한다 (`fnm use 22 && node --version`).
+4. **Node 버전**: 배포 전 반드시 Node 24를 확인한다 (`fnm use 24 && node --version`).

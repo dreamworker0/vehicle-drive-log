@@ -57,7 +57,7 @@ diff 텍스트로만 다룬다. 이 조건 중 하나라도 깨면 임의 코드
 `gemini-review.yml`이나 `scripts/gemini-pr-review.ts`를 고치는 PR은 사람이 검토해야 하고,
 변경 효과는 머지 이후 **다음** PR에서 처음 확인된다.
 
-스크립트는 **의존성이 없다** — Node 22의 TS 타입 스트리핑과 내장 `fetch`만 쓰므로 워크플로에
+스크립트는 **의존성이 없다** — Node 24의 TS 타입 스트리핑과 내장 `fetch`만 쓰므로 워크플로에
 `npm ci`가 없다(리뷰 1회당 20초 이상 절약). 그래서 타입 스트리핑이 지원하지 않는 문법
 (enum·namespace·파라미터 프로퍼티)은 이 파일에 쓸 수 없다.
 
@@ -144,9 +144,10 @@ Actions 화면이 비어 있는 것이 정상이고, 배포를 기다리면 오�
 ## 2. 배포 및 의존성 환경
 
 ### 2.1 Node.js 버전 고정
-- **모든 환경(로컬, CI)에서 Node.js 22를 고정 사용한다.**
-- Node 24 이상 버전에서는 Rollup 메모리 초과/스택 오버플로우 등의 빌드 에러가 보고되었으므로 절대 사용하지 않는다.
-- 로컬 스크립트 실행 시 `fnm use 22` 명령어를 항상 동반한다.
+- **모든 환경(로컬, CI, Cloud Functions)에서 Node.js 24를 고정 사용한다.** 기준은 `.node-version`, `package.json`·`functions/package.json`의 `engines`, 워크플로의 `node-version`이고, 하네스 Doctor 1번 검사가 어긋남을 잡는다.
+- 2026-12-05에 22에서 24로 올렸다. Node 22는 2027-04-30에 지원이 끝나고 Cloud Functions `nodejs22`는 2027-10-31에 폐기된다. 예전에 보고된 Node 24의 Rollup 빌드 실패는 Node 24.22에서 재현되지 않았다.
+- 다음 메이저(26)는 배포에 쓰는 firebase-tools가 `nodejs26` 런타임을 지원한 뒤에 같은 방식으로 올린다.
+- 로컬 셸 Node가 24가 아니면 `fnm use 24`를 동반한다.
 
 ### 2.2 Cloud Functions 빌드 최적화
 Cloud Build에서의 2차 불필요한 빌드를 방지하기 위해 다음 설정을 유지한다.

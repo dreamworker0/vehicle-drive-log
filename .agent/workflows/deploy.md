@@ -45,12 +45,11 @@ Working directory: `.`
 > - **업데이트 소식 누락** — 배포는 됐는데 공지가 그대로인 일이 반복된다(Phase 143~145에서 다섯 건). `npm run check:release-notes`가 기계로 잡아 주므로 반드시 돌린다.
 > - **FAQ 누락** — 공지는 나갔는데 FAQ에 없는 일이 반복된다. 출발지·분관 기능은 공지가 네 번 나가는 동안 FAQ 항목이 하나도 없었다(2026-09-06 발견). `npm run check:faq`가 새 기능 공지의 FAQ 연결이 비었는지 잡아 준다 — 필요 여부는 사람이 판단하되(`"faq": []`로 넘길 수 있다), 판단을 건너뛰는 것은 막는다.
 
-### --- [STEP 1: 사전 검증 (Node 22 + 정적 검사 + 빌드)] ---
+### --- [STEP 1: 사전 검증 (Node 24 + 정적 검사 + 빌드)] ---
 
-> ⚠️ **반드시 Node 22 LTS.** Node 24에서는 Rollup 스택 오버플로우가 발생한다.
-> CI도 Node 22로 빌드하므로, 로컬에서 동일 조건으로 미리 통과시켜 CI 실패를 예방한다.
+> ⚠️ **반드시 Node 24 LTS.** CI와 Cloud Functions가 Node 24로 돌므로, 로컬에서 동일 조건으로 미리 통과시켜 CI 실패를 예방한다.
 
-2. Node 22 LTS 버전 강제 검증:
+2. Node 24 LTS 버전 강제 검증:
 ```powershell
 npm run check:node -- --strict
 ```

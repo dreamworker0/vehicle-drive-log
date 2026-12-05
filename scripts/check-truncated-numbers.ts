@@ -12,7 +12,7 @@
  * 판정 규칙은 `scripts/lib/truncatedNumberRules.ts`에 있다 — 단위 테스트가 같은 규칙을 본다.
  * 음수·NaN은 이 스크립트가 보지 않는다. `check-negative-values.ts`의 몫이다.
  *
- * 사용법 (프로젝트 루트에서, Node 22):
+ * 사용법 (프로젝트 루트에서, Node 24):
  *   npx tsx scripts/check-truncated-numbers.ts
  *   npx tsx scripts/check-truncated-numbers.ts --org=<organizationId>
  *   npx tsx scripts/check-truncated-numbers.ts --csv=truncated.csv

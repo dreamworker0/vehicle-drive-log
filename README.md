@@ -81,7 +81,7 @@ MIT 라이선스로 공개된 프로젝트입니다. 아래처럼 자유롭게 �
 | 언어 | TypeScript (프론트엔드 + Cloud Functions + 테스트 + 스크립트) |
 | 인증 | Firebase Auth (Google 로그인 전용) |
 | 데이터베이스 | Cloud Firestore (실시간 구독 + 하이브리드 캐시) |
-| 서버리스 | Cloud Functions for Firebase (TypeScript → CommonJS, Node.js 22) |
+| 서버리스 | Cloud Functions for Firebase (TypeScript → CommonJS, Node.js 24) |
 | AI/OCR | Gemini 3.1 Flash Lite (Cloud Functions 경유) |
 | 호스팅 | Firebase Hosting |
 | 보안 | Firebase App Check (reCAPTCHA v3) + Firestore/Storage Rules 멀티테넌트 격리 |
@@ -107,9 +107,9 @@ MIT 라이선스로 공개된 프로젝트입니다. 아래처럼 자유롭게 �
 
 ### 사전 요구사항
 
-- **Node.js 22 LTS** (필수, Node 24에서 Rollup 빌드 실패)
+- **Node.js 24 LTS** (필수, CI·Cloud Functions와 같은 버전)
 - Firebase CLI (`npm i -g firebase-tools`)
-- `fnm use 22`로 Node 버전 전환 권장
+- `fnm use 24`로 Node 버전 전환 권장
 
 ### 설치
 
@@ -222,12 +222,12 @@ firebase functions:secrets:set SLACK_TOKEN_ENC_KEY     # openssl rand -base64 32
 
 ```bash
 # 배포 전 로컬 검증
-fnm use 22
+fnm use 24
 npm run verify:fast     # lint + 타입 검사
 npm run build           # 프로덕션 빌드 확인
 ```
 
-> ⚠️ Node 22 필수: `fnm use 22 && node --version` (Node 24는 Rollup 빌드 실패)
+> ⚠️ Node 24 필수: `fnm use 24 && node --version`
 
 **셀프호스터**는 자기 Firebase 프로젝트에 직접 배포하면 됩니다 — 명령과 순서는 [셀프호스팅 가이드 §5](docs/SELF_HOSTING.md#5-로컬-확인--배포) 참고.
 

@@ -11,16 +11,16 @@ description: 프로젝트 초기 설정(의존성 설치, 환경변수 템플릿
 > 아래 명령은 Windows·macOS·Linux에서 동일하게 동작하도록 `node -e`를 사용한다.
 > 셸 전용 문법(PowerShell `Copy-Item` 등)을 쓰면 다른 OS에서 실패한다.
 
-## 1. Node 버전 확인 (Node 22 LTS 필수)
+## 1. Node 버전 확인 (Node 24 LTS 필수)
 
-Node 24는 Rollup 빌드가 실패한다. `.node-version`에 22가 고정되어 있어 fnm/nvm은 자동 인식한다.
+CI·Cloud Functions와 같은 버전이다. `.node-version`에 24가 고정되어 있어 fnm/nvm은 자동 인식한다.
 
 ```bash
 // turbo
 npm run check:node
 ```
 
-실패하면 `fnm use 22` (또는 `nvm use 22`) 후 다시 실행한다.
+실패하면 `fnm use 24` (또는 `nvm use 24`) 후 다시 실행한다.
 
 ## 2. 패키지 의존성 설치
 

@@ -5,9 +5,9 @@
  * 한눈에 대조해 원인을 찾는다. 기본은 읽기 전용이며, --fix 플래그를 줄 때만 복구한다.
  *
  * 사용법 (프로젝트 루트에서, ADC/서비스계정 설정된 상태):
- *   fnm exec --using=22 npx tsx scripts/diagnose-user.ts <이메일>
- *   fnm exec --using=22 npx tsx scripts/diagnose-user.ts <이메일> --fix
- *   fnm exec --using=22 npx tsx scripts/diagnose-user.ts <이메일> --fix --org=<organizationId>
+ *   fnm exec --using=24 npx tsx scripts/diagnose-user.ts <이메일>
+ *   fnm exec --using=24 npx tsx scripts/diagnose-user.ts <이메일> --fix
+ *   fnm exec --using=24 npx tsx scripts/diagnose-user.ts <이메일> --fix --org=<organizationId>
  * (인수 순서 무관. organizationId 가 비워진 계정은 --org=<id> 로 되돌릴 기관 지정)
  *
  * --fix 는 다음을 수행한다(복구):

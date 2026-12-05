@@ -12,7 +12,7 @@
 //   - 그 외(파싱 실패·대상 외 파일·미존재)는 편집을 막지 않도록 exit 0
 //
 // 주의: tsc/build/test는 비용이 커 매 편집 훅에 넣지 않는다(§2.2 매트릭스대로 에이전트가
-//       변경 범위에 맞춰 실행). 빌드는 Node 22 필수라 훅이 아니라 §2에서 다룬다.
+//       변경 범위에 맞춰 실행). 빌드는 오래 걸려 훅이 아니라 §2에서 다룬다.
 
 import { readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
