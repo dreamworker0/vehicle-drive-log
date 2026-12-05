@@ -19,7 +19,7 @@ Firebase 프로젝트 생성 → 서비스 활성화 → 설정값을 .env로 �
 
 ## 1. 사전 요구사항
 
-- **Node.js 22 LTS** (Node 24는 Rollup 빌드 실패 — `fnm use 22` 권장)
+- **Node.js 24 LTS** (`fnm use 24` 권장)
 - **Firebase CLI** — `npm i -g firebase-tools`
 - **Google 계정** (Firebase 프로젝트 소유)
 - **Gemini API 키** — [Google AI Studio](https://aistudio.google.com/apikey)에서 무료 발급 (OCR 기능에 필요)
@@ -51,7 +51,7 @@ Firebase 프로젝트 생성 → 서비스 활성화 → 설정값을 .env로 �
 ```bash
 git clone https://github.com/dreamworker0/vehicle-drive-log.git
 cd vehicle-drive-log
-fnm use 22
+fnm use 24
 npm install
 cd functions && npm install && cd ..
 ```
@@ -139,8 +139,8 @@ firebase functions:secrets:set SLACK_TOKEN_ENC_KEY   # openssl rand -base64 32 (
 # 로컬 실행
 npm run dev            # http://localhost:5173
 
-# 배포 (Node 22 필수)
-fnm use 22
+# 배포 (Node 24 필수)
+fnm use 24
 npm run build
 firebase deploy        # 프론트 + Functions + Rules + 인덱스 전체
 ```

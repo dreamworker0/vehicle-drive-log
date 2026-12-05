@@ -24,10 +24,10 @@ description: Cloud Functions, 프론트엔드 빌드 및 배포 시 발생하는
 
 ### 2.2 Rollup Stack Overflow / Build Memory Issue
 **증상**: 프론트엔드 `npm run build` 중 스택 오버플로우나 메모리 부족으로 크래시 발생.
-**원인**: Node 24 등 최신 버전과 Vite/Rollup 플러그인 간 호환성 문제.
+**원인**: Node 메이저 버전과 Vite/Rollup 플러그인 간 호환성 문제. Node 24 초기에 보고됐으나 2026-12-05 Node 24.22에서는 재현되지 않는다.
 **해결책**:
-- **반드시 Node 22 LTS 환경**으로 전환 후 빌드한다.
-- 로컬 환경: `fnm use 22` 실행 후 빌드 재시도.
+- **프로젝트 고정 버전(Node 24, `.node-version`)** 으로 빌드하는지 먼저 확인한다: `npm run check:node`.
+- 로컬 환경: `fnm use 24` 실행 후 빌드 재시도.
 
 ### 2.3 Cloud Functions 배포 시 "Could not find source" 오류
 **증상**: Functions 배포 시 타겟 모듈을 찾을 수 없거나 구문 오류가 발생했다고 나옴.

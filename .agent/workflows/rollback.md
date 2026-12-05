@@ -28,14 +28,14 @@ Working directory: `.`
 3. Functions 재배포
    - **지시사항**: 이전 코드로 되돌려진 Functions를 다시 배포합니다.
 ```
-fnm env --use-on-cd --shell powershell | Out-String | Invoke-Expression; fnm use 22; cd functions; npm run build; cd ..; firebase deploy --only functions
+fnm env --use-on-cd --shell powershell | Out-String | Invoke-Expression; fnm use 24; cd functions; npm run build; cd ..; firebase deploy --only functions
 ```
 Working directory: `.`
 
 3-1. (선택) 특정 함수만 단독 롤백
    - **지시사항**: 원인이 일부 함수에 한정될 때는 전량 배포 대신 함수 단위로 타깃합니다. `enforceAppCheck` 같은 코드 플래그는 콘솔 킬스위치가 없어 재배포가 유일한 복구 경로이므로, 반경을 좁히면 복구 시간이 크게 줄어듭니다. 해당 파일만 되돌린 뒤 실행합니다(`functions/src/index.ts`가 함수를 개별 export하므로 가능).
 ```
-fnm env --use-on-cd --shell powershell | Out-String | Invoke-Expression; fnm use 22; cd functions; npm run build; cd ..; firebase deploy --only functions:ocrDashboard,functions:askAI
+fnm env --use-on-cd --shell powershell | Out-String | Invoke-Expression; fnm use 24; cd functions; npm run build; cd ..; firebase deploy --only functions:ocrDashboard,functions:askAI
 ```
 Working directory: `.`
 

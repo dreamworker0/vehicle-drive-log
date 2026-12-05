@@ -135,7 +135,7 @@ if (!ok) return;
 - **라우팅**: React Router v7 (`Routes`, `Route`, `NavLink`, `useNavigate`, `useLocation`).
 - **Firebase**: v9+ Modular SDK (`import { ... } from 'firebase/firestore'`).
 - **빌드**: Vite 7 (HMR, ESM).
-- **Node.js**: v22 고정 (루트·Functions 공통). Functions의 모듈 시스템·배포 규칙은 [cloud-functions.md](cloud-functions.md)가 단일 원본이다.
+- **Node.js**: v24 고정 (루트·Functions 공통). Functions의 모듈 시스템·배포 규칙은 [cloud-functions.md](cloud-functions.md)가 단일 원본이다.
 
 ---
 

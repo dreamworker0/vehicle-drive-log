@@ -23,7 +23,7 @@ description: Git 커밋 메시지 작성 규칙. commitlint로 자동 강제되�
 | `style` | 코드 포맷팅 (동작 변경 없음) | `style: ESLint 경고 수정 및 코드 정렬` |
 | `test` | 테스트 추가/수정 | `test: 예약 취소 훅 단위 테스트 추가` |
 | `perf` | 성능 개선 | `perf: Firestore 쿼리 최적화로 읽기 50% 감소` |
-| `ci` | CI/CD 설정 변경 | `ci: GitHub Actions에 Node 22 강제 설정` |
+| `ci` | CI/CD 설정 변경 | `ci: GitHub Actions에 Node 24 강제 설정` |
 | `docs` | 문서만 변경 | `docs: OPERATIONS.md 운영 체크리스트 갱신` |
 
 ## 규칙

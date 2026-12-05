@@ -42,7 +42,7 @@
  * 대상이 나오면 해당 문서의 `status`를 `cancelled`로 바꾸면 차량이 곧바로 풀린다. 다만
  * "그 예약을 정말 취소해도 되는가"는 이용자에게 확인할 일이라 자동으로 쓰지 않는다.
  *
- * 사용법 (프로젝트 루트에서, Node 22):
+ * 사용법 (프로젝트 루트에서, Node 24):
  *   npx tsx scripts/check-multiday-stuck-reservations.ts
  *   npx tsx scripts/check-multiday-stuck-reservations.ts --org=<organizationId>
  *   npx tsx scripts/check-multiday-stuck-reservations.ts --from=2026-09-01

@@ -187,21 +187,27 @@ export function runChecks(root: string = ROOT): { findings: Finding[]; checked: 
     const pkg = JSON.parse(read('package.json')) as {
         engines?: { node?: string };
     };
-    if (!pkg.engines?.node?.startsWith('22')) err('package.json', `engines.node가 22가 아님: ${pkg.engines?.node}`);
+    if (!pkg.engines?.node?.startsWith('24')) err('package.json', `engines.node가 24가 아님: ${pkg.engines?.node}`);
     const nodeVersionFile = read('.node-version').trim();
-    if (!nodeVersionFile.startsWith('22')) err('.node-version', `22가 아님: ${nodeVersionFile}`);
+    if (!nodeVersionFile.startsWith('24')) err('.node-version', `24가 아님: ${nodeVersionFile}`);
+    const functionsPkg = JSON.parse(read(join('functions', 'package.json'))) as {
+        engines?: { node?: string };
+    };
+    if (functionsPkg.engines?.node !== '24') {
+        err('functions/package.json', `engines.node가 24가 아님: ${functionsPkg.engines?.node} — Cloud Functions 런타임을 정한다`);
+    }
     for (const wf of readdirSync(join(root, '.github', 'workflows')).filter((f) => f.endsWith('.yml'))) {
         const content = read(join('.github', 'workflows', wf));
         for (const m of content.matchAll(/node-version:\s*['"]?(\d+)/g)) {
-            if (m[1] !== '22') err(`.github/workflows/${wf}`, `node-version ${m[1]} — 22여야 함`);
+            if (m[1] !== '24') err(`.github/workflows/${wf}`, `node-version ${m[1]} — 24여야 함`);
         }
     }
     const runtimeMajor = Number(process.versions.node.split('.')[0]);
-    if (runtimeMajor !== 22) {
+    if (runtimeMajor !== 24) {
         warn(
             '(런타임)',
-            `현재 Node v${process.versions.node} — 빌드는 Node 22로: fnm exec --using=22 npm.cmd run <script>. ` +
-                'fnm이 없으면 lint·타입·테스트는 이대로 돌리고 빌드만 PR CI로 확인한다 (.agent/agents.md §2.1)',
+            `현재 Node v${process.versions.node} — 검증은 Node 24로: fnm exec --using=24 npm.cmd run <script>. ` +
+                'fnm이 없으면 이대로 돌리고 결과는 PR CI(Node 24)로 한 번 더 확인한다 (.agent/agents.md §2.1)',
         );
     }
 

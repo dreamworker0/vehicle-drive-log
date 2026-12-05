@@ -7,9 +7,9 @@
 ## 개발 환경 세팅
 
 ```bash
-# 1. Node.js 22 LTS 사용 (필수, Node 24는 Rollup 빌드 실패)
-fnm use 22
-npm run check:node   # 현재 Node 메이저가 22인지 확인 (불일치 시 경고)
+# 1. Node.js 24 LTS 사용 (필수)
+fnm use 24
+npm run check:node   # 현재 Node 메이저가 24인지 확인 (불일치 시 경고)
 
 # 2. 의존성 설치
 npm install

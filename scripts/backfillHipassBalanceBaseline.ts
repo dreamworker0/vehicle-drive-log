@@ -22,7 +22,7 @@
  * 추적 가능하다"뿐이다. 오늘 이전의 오차는 실물 카드를 보고 [하이패스 관리]에서 맞추면
  * 그때 기준점도 함께 갱신된다.
  *
- * 사용법 (프로젝트 루트, Node 22):
+ * 사용법 (프로젝트 루트, Node 24):
  *   npx tsx scripts/backfillHipassBalanceBaseline.ts --dry-run   # 대상만 집계
  *   npx tsx scripts/backfillHipassBalanceBaseline.ts             # 실제 실행
  *

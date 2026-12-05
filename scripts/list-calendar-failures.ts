@@ -7,7 +7,7 @@
  * 공유 설정 안내 발송용 CSV를 생성한다.
  *
  * 인증은 GOOGLE_APPLICATION_CREDENTIALS(ADC)를 사용한다. 쓰기 없음.
- * 실행: fnm exec --using=22 npx tsx scripts/list-calendar-failures.ts
+ * 실행: fnm exec --using=24 npx tsx scripts/list-calendar-failures.ts
  */
 import { getFirestore } from 'firebase-admin/firestore';
 import { writeFileSync } from 'fs';

@@ -35,12 +35,12 @@ jobs:
       # ref 미지정 = base 브랜치. PR head를 받지 않는 것이 이 워크플로의 안전 조건이다.
       - uses: actions/checkout@v7
 
-      - name: Setup Node 22
+      - name: Setup Node 24
         uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 24
 
-      # 의존성 설치가 없다 — 스크립트는 Node 22의 TS 타입 스트리핑과 내장 fetch만 쓴다.
+      # 의존성 설치가 없다 — 스크립트는 Node 24의 TS 타입 스트리핑과 내장 fetch만 쓴다.
       # (`npm ci`를 넣으면 리뷰 한 번에 20초 이상이 더 붙는다. Actions 분량을 아끼는 쪽을 택했다.)
       - name: Gemini 리뷰 실행
         env:

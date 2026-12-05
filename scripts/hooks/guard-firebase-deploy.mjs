@@ -78,7 +78,7 @@ function main() {
         permissionDecision: 'ask',
         permissionDecisionReason:
           '로컬 배포(firebase deploy·gcloud functions/run deploy)는 금지 경로입니다(CLAUDE.md 절대 규칙 — 배포는 master 푸시 → CI Deploy 워크플로 단일 경로, 병행 시 동일 함수 동시 업데이트 충돌). ' +
-          '긴급 수동 배포라면 CI 미실행을 확인하고 Node 22 환경인지 점검한 뒤 직접 승인하세요.',
+          '긴급 수동 배포라면 CI 미실행을 확인하고 Node 24 환경인지 점검한 뒤 직접 승인하세요.',
       },
     }),
   );

@@ -482,7 +482,7 @@ jsonPayload.function="assistantVehicleCache"
 npm run dev
 
 # 전체 검증
-fnm exec --using=22 npm.cmd run verify:full
+fnm exec --using=24 npm.cmd run verify:full
 
 # 배포 상태 확인·긴급 재실행
 # GitHub Actions → Deploy 워크플로에서 실행 결과를 확인하거나 Run workflow를 사용

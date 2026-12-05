@@ -21,7 +21,7 @@
  *  - 잔액이 0에서 잘림(`Math.max(0, …)`) — 실물보다 적게 남은 상태
  *  - 트리거 실행 실패 (Sentry에 "하이패스 잔액 반영 실패")
  *
- * 사용법 (프로젝트 루트, Node 22):
+ * 사용법 (프로젝트 루트, Node 24):
  *   npx tsx scripts/check-hipass-balance-drift.ts
  *   npx tsx scripts/check-hipass-balance-drift.ts --org=<organizationId>
  *   npx tsx scripts/check-hipass-balance-drift.ts --csv=drift.csv
