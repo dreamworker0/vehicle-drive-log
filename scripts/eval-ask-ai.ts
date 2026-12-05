@@ -85,7 +85,8 @@ const MODELS = arg('models', 'gemini,haiku,sonnet').split(',') as ModelKey[];
 // 기본 저장 위치 scratch/는 git 제외 대상이다
 const OUT = arg('out', join(ROOT, 'scratch', 'eval-ask-ai.json'));
 
-const gemini = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY ?? '' });
+// 운영 함수(functions/src/core/gemini.ts)와 같은 API 버전 — SDK 3부터 기본값이 v1이라 고정한다.
+const gemini = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY ?? '', apiVersion: 'v1beta' });
 const claude = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY ?? '', maxRetries: 2 });
 
 interface Answer { text: string; ms: number; inTok: number; outTok: number; error?: string }

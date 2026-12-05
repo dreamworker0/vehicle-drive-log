@@ -14,7 +14,7 @@ description: Gemini 3.1 Flash Lite API를 사용한 계기판 OCR 및 증빙 서
 프로젝트의 모든 Gemini API 호출은 개별적으로 인스턴스를 생성하지 않고, 싱글톤 클라이언트와 공통 유틸 함수가 정의된 [gemini.ts](../../../functions/src/core/gemini.ts)를 사용해야 합니다.
 
 ### 핵심 API 인터페이스
-*   `getGeminiClient()`: `GoogleGenAI` 싱글톤 객체를 반환합니다.
+*   `getGeminiClient()`: `GoogleGenAI` 싱글톤 객체를 반환합니다. API 버전은 `GEMINI_API_VERSION`(`v1beta`)으로 고정합니다 — `@google/genai` 3부터 기본값이 `v1`이고 일부 모델·기능은 `v1beta`에만 있습니다. 바꾸려면 쓰는 모델·설정이 그 버전에 있는지 먼저 확인하고, `functions/src/__tests__/gemini.test.ts`(실제 SDK의 요청 주소 검사)도 함께 고칩니다.
 *   `generateAiContent(prompt, image?, model?, config?)`: 텍스트 프롬프트와 이미지 데이터(단일/배열)를 받아 Gemini 모델의 텍스트 결과를 반환합니다.
     *   **기본 모델**: `gemini-3.1-flash-lite`
 
