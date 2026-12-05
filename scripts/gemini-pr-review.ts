@@ -182,13 +182,14 @@ export function buildPrompt(opts: {
     depsOnly: boolean;
     ciConfig?: boolean;
 }): string {
-    // 워크플로·CI 설정 변경은 이 저장소에서 가장 권한이 높은 파일 종류다. 특히 리뷰 워크플로
-    // 자신이 `pull_request_target`을 쓰므로, head 체크아웃이 되살아나면 임의 코드 실행이 열린다.
+    // 워크플로·CI 설정 변경은 이 저장소에서 가장 권한이 높은 파일 종류다. 시크릿을 쥔 워크플로에
+    // `pull_request_target`·head 체크아웃·의존성 설치가 끼어들면 임의 코드 실행이 열린다.
     const ciFocus = [
         '',
         '이 PR은 `.github/` 설정을 건드린다. 다음을 반드시 확인하라.',
-        '- `pull_request_target` 워크플로에 PR head 체크아웃(`ref: ...head.sha`·`head.ref`)이',
-        '  추가되지 않았는가(추가되면 신뢰되지 않은 코드가 시크릿과 함께 실행된다)',
+        '- `pull_request_target` 트리거가 새로 생기거나, 그런 워크플로에 PR head 체크아웃',
+        '  (`ref: ...head.sha`·`head.ref`)이 추가되지 않았는가(신뢰되지 않은 코드가 시크릿과 함께 실행된다)',
+        '- 시크릿을 쓰는 PR 워크플로(예: gemini-review.yml)에 의존성 설치·빌드·테스트가 추가되지 않았는가',
         '- PR이 제어하는 텍스트(제목·본문·브랜치명)를 `${{ }}`로 `run:`에 끼워 넣지 않는가',
         '- `permissions:`가 필요 이상으로 넓어지지 않았는가',
         '- 새로 참조하는 `secrets.*`가 그 잡에 정말 필요한가',

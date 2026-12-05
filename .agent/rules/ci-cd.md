@@ -40,22 +40,29 @@ description: 차량운행일지 GitHub Actions 기반 CI/CD 파이프라인 규�
   토큰은 남의 코멘트도 수정한다). 봇 작성자로 걸러 찾고, 없으면 새로 만든다.
 - **프롬프트가 CI 중복 지적을 금지한다.** 포맷·미사용 변수·타입 오류·테스트 실패·번들 크기는
   이미 게이트가 막으므로 리뷰에 적으면 노이즈다.
-- **`GEMINI_API_KEY` 저장소 시크릿이 필요하다.** 없으면 조용히 건너뛴다(워크플로는 초록).
+- **`GEMINI_API_KEY`가 저장소 시크릿과 Dependabot 시크릿 두 곳에 필요하다.** `pull_request`
+  이벤트에서 Dependabot PR은 Dependabot 시크릿만 받는다. 없으면 조용히 건너뛴다(워크플로는 초록).
   Functions가 쓰는 Secret Manager 키와는 별개 키를 쓴다 — 사고 범위를 분리한다.
 
-**⚠️ `pull_request_target`을 `pull_request`로 바꾸지 말 것.** GitHub는 Dependabot·포크 PR에
-시크릿을 주지 않으므로 `pull_request`로 두면 정작 의존성 PR에서 리뷰가 조용히 아무것도 하지
-않는다(실패도 아니라 알아채기 어렵다). 대신 `pull_request_target`은 base 컨텍스트에서 돌기
-때문에 **PR head 코드를 절대 실행해서는 안 된다** — 그래서 이 워크플로는 체크아웃에 `ref`를
-주지 않고(base만 받는다), 의존성 설치·빌드·테스트를 일절 돌리지 않으며, PR 내용은 API로 받은
-diff 텍스트로만 다룬다. 이 조건 중 하나라도 깨면 임의 코드 실행 경로가 열린다.
+**이벤트는 `pull_request`다 — `pull_request_target`으로 되돌리지 말 것.** 원래는 Dependabot
+PR에도 시크릿을 주려고 `pull_request_target`을 썼지만, GitHub가 **2026-12-02부터 공개 저장소의
+`pull_request_target`을 기본 정책으로 막아** 모든 실행이 `startup_failure`로 끝났다. 이 워크플로는
+실패해도 초록이라 사흘간 리뷰가 0건인 것을 아무도 몰랐다. 되돌리려면 저장소 Settings → Actions →
+Policies에서 허용 정책을 만들어야 하는데, GitHub 권고("꼭 필요할 때만")에 따라 그 대신 Dependabot
+시크릿을 등록하는 쪽을 택했다.
 
-**이 워크플로는 자기 자신을 바꾸는 PR을 리뷰하지 못한다.** `pull_request_target`은 워크플로
-정의를 **base(master)에서** 가져오므로, master에 아직 없는 워크플로는 그것을 추가하는 PR에서
-실행되지 않고(Actions에 실행 기록조차 남지 않는다), 워크플로를 수정하는 PR에서도 **수정 전
-버전**이 돈다. 고장이 아니라 head 코드를 실행하지 않는다는 안전 성질의 이면이다. 그래서
-`gemini-review.yml`이나 `scripts/gemini-pr-review.ts`를 고치는 PR은 사람이 검토해야 하고,
-변경 효과는 머지 이후 **다음** PR에서 처음 확인된다.
+- **포크 PR은 잡이 돌지 않는다**(`if: head.repo.full_name == github.repository`). 시크릿이 없어 할
+  일도 없다.
+- **PR 머지 커밋의 스크립트가 시크릿과 함께 돈다.** 시크릿을 받는 건 쓰기 권한자의 브랜치와
+  Dependabot뿐이고, Dependabot은 의존성 파일만 바꾸며 이 스크립트는 의존성이 없다. 그래서 의존성
+  설치·빌드·테스트를 이 워크플로에 **추가하지 않는다** — 추가하면 Dependabot PR의 패키지 코드가
+  시크릿과 함께 실행된다.
+- 덕분에 `gemini-review.yml`·`scripts/gemini-pr-review.ts`를 고치는 PR이 **고친 버전으로** 리뷰된다
+  (`pull_request_target` 시절에는 base 버전이 돌아 효과를 머지 뒤 다음 PR에서야 확인했다).
+- **액션은 SHA로 고정한다.** 액션 정의도 PR head에서 읽으므로, Dependabot의 액션 갱신 PR에서 새 릴리스가
+  시크릿과 함께 먼저 돈다. SHA 고정이면 Dependabot이 SHA째 올려 diff에 드러난다.
+- **"초록 = 리뷰가 됐다"가 아니다.** 코멘트가 실제로 달렸는지 가끔 확인한다. Dependabot PR에서
+  `pull-requests: write`로 코멘트가 써지는지는 전환 뒤 첫 Dependabot PR에서 확인한다.
 
 스크립트는 **의존성이 없다** — Node 24의 TS 타입 스트리핑과 내장 `fetch`만 쓰므로 워크플로에
 `npm ci`가 없다(리뷰 1회당 20초 이상 절약). 그래서 타입 스트리핑이 지원하지 않는 문법
@@ -138,7 +145,7 @@ Actions 화면이 비어 있는 것이 정상이고, 배포를 기다리면 오�
 
 - **시크릿을 쥔 잡의 `if:`에는 항상 두 자물쇠를 건다.** `workflow_run.event == 'push'`(포크 PR발 실행은 `pull_request`라 잘린다) + `workflow_run.head_repository.full_name == github.repository`
 - GitHub 기본값 `fork-pr-contributor-approval: first_time_contributors`를 방벽으로 치지 않는다. **한 번 머지된 계정에는 걸리지 않고**, 승인 버튼은 "배포하겠다"가 아니라 "CI 돌려보겠다"는 뜻으로 눌린다
-- `pull_request_target`은 **PR head를 절대 체크아웃·실행하지 않을 때만** 쓴다([gemini-review.yml](../../.github/workflows/gemini-review.yml)이 그 예 — `ref` 미지정 + 의존성 설치 없음)
+- `pull_request_target`은 쓰지 않는다. 공개 저장소에서 GitHub 기본 정책이 막는다(2026-12-02~). 꼭 필요하면 PR head를 절대 체크아웃·실행하지 않는 조건으로, 저장소 Actions 정책 허용과 함께 쓴다
 - 새 워크플로에 시크릿을 붙일 때는 [preview.yml](../../.github/workflows/preview.yml)의 `github.event.pull_request.head.repo.full_name == github.repository`를 본뜬다
 
 ## 2. 배포 및 의존성 환경

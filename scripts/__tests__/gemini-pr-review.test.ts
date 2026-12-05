@@ -1,5 +1,8 @@
 // Gemini PR 리뷰어(gemini-pr-review.ts)의 순수 헬퍼 단위 테스트.
 // 규칙 선택·의존성 모드 판정·diff 상한은 프롬프트 비용과 리뷰 품질을 동시에 좌우하므로 고정한다.
+import { readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, it, expect } from 'vitest';
 import {
     collectRules,
@@ -191,5 +194,39 @@ describe('buildPrompt', () => {
     it('.github/ 변경이 없으면 CI 초점을 붙이지 않는다', () => {
         const p = buildPrompt({ ...base, depsOnly: false, ciConfig: false });
         expect(p).not.toContain('pull_request_target');
+    });
+});
+
+// 워크플로 자체의 안전 조건. 2026-12-02 GitHub가 공개 저장소의 pull_request_target을 막아
+// 사흘간 리뷰가 조용히 0건이었다(실패해도 초록). 되돌리거나 시크릿 잡에 설치가 끼면 여기서 막는다.
+describe('gemini-review.yml', () => {
+    const yml = readFileSync(
+        resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '.github', 'workflows', 'gemini-review.yml'),
+        'utf-8',
+    );
+    // 주석은 이유 설명에 이벤트 이름을 쓰므로 실제 설정 줄만 본다.
+    const config = yml
+        .split(/\r?\n/)
+        .filter((line) => !line.trimStart().startsWith('#'))
+        .join('\n');
+
+    it('pull_request 이벤트를 쓰고 pull_request_target은 쓰지 않는다', () => {
+        expect(config).toMatch(/^\s{2}pull_request:\s*$/m);
+        expect(config).not.toContain('pull_request_target');
+    });
+
+    it('포크 PR에서는 잡을 건너뛴다', () => {
+        expect(config).toContain('github.event.pull_request.head.repo.full_name == github.repository');
+    });
+
+    it('시크릿을 쥔 잡에서 의존성을 설치·빌드하지 않는다', () => {
+        expect(config).not.toMatch(/\b(npm\s+(ci|i|install|run|exec)|npx|yarn|pnpm|bun)\b|node\s+--run/);
+    });
+
+    it('워크플로 이름과 SHA로 고정한 액션을 유지한다', () => {
+        expect(config).toMatch(/^name: Gemini 리뷰/m);
+        for (const m of config.matchAll(/uses:\s*(\S+)/g)) {
+            expect(m[1]).toMatch(/@[0-9a-f]{40}$/);
+        }
     });
 });
