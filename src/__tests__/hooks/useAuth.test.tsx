@@ -12,6 +12,8 @@ vi.mock('../../lib/firebase', () => ({
     db: {},
     authReady: Promise.resolve(),
     getAppCheckBlock: vi.fn(() => null),
+    onAppCheckRecovered: vi.fn(() => () => { }),
+    getRecentlyResolvedAppCheckBlock: vi.fn(() => null),
 }));
 vi.mock('firebase/auth', () => ({
     getAuth: vi.fn(() => ({ currentUser: null })),

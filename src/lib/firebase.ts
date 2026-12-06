@@ -44,11 +44,65 @@ const app = initializeApp(firebaseConfig);
  * (노이즈라서). 그래서 원인이 화면에도 Sentry에도 남지 않아, 사용자는 "새로고침 하세요"
  * 안내를 받고 하루 종일 새로고침만 반복하게 된다. 그 오안내를 막으려고 상태를 남긴다.
  */
-let appCheckBlock: { code: string; at: number } | null = null;
+/**
+ * App Check 토큰이 막힌 상태. `httpStatus`는 토큰 교환이 HTTP 오류로 거부됐을 때만 있다 —
+ * SDK는 403·404일 때만 하루 동안 재시도하지 않고, 나머지(5xx 등)는 몇 초 단위로 다시 시도한다.
+ */
+export type AppCheckBlock = { code: string; at: number; httpStatus?: number };
+
+let appCheckBlock: AppCheckBlock | null = null;
+
+/** 가장 최근에 풀린 막힘과 풀린 시각 — 풀린 직후에 도착한 거부 응답을 가려내는 데 쓴다. */
+let lastResolvedBlock: (AppCheckBlock & { resolvedAt: number }) | null = null;
 
 /** App Check 토큰이 막혀 있으면 그 코드와 시각, 아니면 null */
-export function getAppCheckBlock(): { code: string; at: number } | null {
+export function getAppCheckBlock(): AppCheckBlock | null {
     return appCheckBlock;
+}
+
+/**
+ * `withinMs` 안에 풀린 막힘이 있으면 그것을 돌려준다.
+ *
+ * **왜 필요한가.** 토큰 없이 나간 재시도 요청은 그 사이 토큰이 다시 나와도 거부 응답으로
+ * 돌아온다. 그 응답이 도착했을 때는 이미 `getAppCheckBlock()`이 null이라, 원인이 App Check였다는
+ * 것도, 이미 풀렸다는 것도 알 수 없다.
+ */
+export function getRecentlyResolvedAppCheckBlock(withinMs: number): AppCheckBlock | null {
+    if (!lastResolvedBlock || Date.now() - lastResolvedBlock.resolvedAt > withinMs) return null;
+    const { code, at, httpStatus } = lastResolvedBlock;
+    return { code, at, httpStatus };
+}
+
+/**
+ * 막혀 있던 App Check 토큰이 다시 나오면 부를 함수들.
+ *
+ * **왜 필요한가.** `appCheck/recaptcha-error`(reCAPTCHA가 Google에 닿지 못함)는 24시간 잠금이
+ * 아니다 — SDK가 30초~16분 간격으로 다시 시도해 연결이 살아나면 토큰이 나온다. 그런데 그 사이
+ * 앱은 Firestore 재시도를 다 써 버려 데이터를 비운 채 멈춘다(관리자가 초대 코드 화면에 남았다,
+ * 2026-12-07 JAVASCRIPT-REACT-6Y·64). 풀린 순간을 알려야 앱이 스스로 복구할 수 있다.
+ */
+type AppCheckRecoveryListener = (resolvedBlock: AppCheckBlock) => void;
+const appCheckRecoveryListeners = new Set<AppCheckRecoveryListener>();
+
+/** 막혀 있던 App Check 토큰이 다시 나오면 한 번씩 부른다. 반환값은 구독 해제 함수다. */
+export function onAppCheckRecovered(listener: AppCheckRecoveryListener): () => void {
+    appCheckRecoveryListeners.add(listener);
+    return () => { appCheckRecoveryListeners.delete(listener); };
+}
+
+/** 토큰이 다시 나왔을 때 막힘을 풀고, 막혀 있었다면 복구를 알린다. */
+function markAppCheckTokenIssued(): void {
+    const resolved = appCheckBlock;
+    appCheckBlock = null;
+    if (!resolved) return;
+    lastResolvedBlock = { ...resolved, resolvedAt: Date.now() };
+    for (const listener of [...appCheckRecoveryListeners]) {
+        try {
+            listener(resolved);
+        } catch (err) {
+            console.error('[App Check] 복구 처리 실패:', err);
+        }
+    }
 }
 
 // === App Check 초기화 (initializeApp 직후, 다른 서비스보다 먼저) ===
@@ -109,13 +163,14 @@ if (typeof window !== 'undefined' && !USE_EMULATOR && !isInAppBrowser()) {
     onTokenChanged(appCheck, {
         next: () => {
             // 토큰이 다시 나오면 막힘이 풀린 것이다.
-            appCheckBlock = null;
+            markAppCheckTokenIssued();
         },
         error: (err) => {
             const code = (err as { code?: string })?.code || 'unknown';
             // 안내를 가르기 위해 **먼저** 상태를 남긴다 — 아래 60초 dedup은 콘솔 출력만 줄이는
             // 장치라서, 그 뒤에 두면 같은 코드가 연달아 날 때 상태가 갱신되지 않는다.
-            appCheckBlock = { code, at: Date.now() };
+            const httpStatus = Number((err as { customData?: { httpStatus?: unknown } })?.customData?.httpStatus);
+            appCheckBlock = { code, at: Date.now(), ...(Number.isFinite(httpStatus) ? { httpStatus } : {}) };
             const now = Date.now();
             const last = appCheckWarnDedup.get(code) ?? 0;
             if (now - last < 60_000) return;
