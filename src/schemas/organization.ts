@@ -77,7 +77,7 @@ export const organizationSchema = z.object({
     externalApiEnabled: z.boolean().optional().catch(undefined),
     /**
      * 24시간제 시각 입력 — **opt-in**(미설정=꺼짐). 켜면 운행일지·예약·외부 대여 반납의 시각 칸을
-     * 시(00~23)·분 두 칸으로 그린다(TimeInput). 끄면 브라우저 기본 시각 입력(기기 설정을 따름, 보통 오전/오후).
+     * 숫자만 치는 칸("1430" → 14:30)으로 그린다(TimeInput). 끄면 브라우저 기본 시각 입력(기기 설정을 따름, 보통 오전/오후).
      * 저장 형식("HH:mm")은 같아 화면 모양만 바뀐다.
      */
     time24hEnabled: z.boolean().optional().catch(undefined),

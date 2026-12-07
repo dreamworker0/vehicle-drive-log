@@ -46,7 +46,7 @@ export interface OrgFeatures {
     externalLoan: boolean;
     /** 외부 연동(API) — 읽기 전용 조회 키 발급 (opt-in — 미설정이면 꺼짐) */
     externalApi: boolean;
-    /** 시각 칸을 24시간제(시·분 두 칸)로 그린다 (opt-in — 미설정이면 꺼짐, 기기 기본 시각 입력) */
+    /** 시각 칸을 숫자만 치는 24시간제 칸으로 그린다 (opt-in — 미설정이면 꺼짐, 기기 기본 시각 입력) */
     time24h: boolean;
     /** 운전자(대표·공동): 목록 직접 선택 허용 */
     driverAllowList: boolean;

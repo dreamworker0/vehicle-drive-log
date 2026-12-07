@@ -133,7 +133,7 @@ export default function MaintenanceTab() {
                             <label htmlFor={costId} className="label text-xs">💰 비용 (원)</label>
                             <input
                                 id={costId}
-                                type="number"
+                                type="number" inputMode="numeric"
                                 min="0"
                                 value={form.cost}
                                 onChange={e => setForm({ ...form, cost: stripNegative(e.target.value) })}
@@ -145,7 +145,7 @@ export default function MaintenanceTab() {
                             <label htmlFor={kmId} className="label text-xs">🔢 주행거리 (km)</label>
                             <input
                                 id={kmId}
-                                type="number"
+                                type="number" inputMode="numeric"
                                 min="0"
                                 value={form.km}
                                 onChange={e => setForm({ ...form, km: stripNegative(e.target.value) })}

@@ -87,7 +87,7 @@ export default memo(function FuelLogEditForm({
                     <label className="label" htmlFor={meterId}>주유미터 (km) <span className="text-red-500 dark:text-red-400">*</span></label>
                     <input
                         id={meterId}
-                        type="number"
+                        type="number" inputMode="numeric"
                         min="0"
                         value={form.meterReading}
                         onChange={e => setForm(prev => ({ ...prev, meterReading: stripNegative(e.target.value) }))}
@@ -100,7 +100,7 @@ export default memo(function FuelLogEditForm({
                     <label className="label" htmlFor={amountId}>{isChargeable ? '충전량 (kWh/kg)' : '주유량 (L)'} <span className="text-red-500 dark:text-red-400">*</span></label>
                     <input
                         id={amountId}
-                        type="number"
+                        type="number" inputMode="decimal"
                         step="0.001"
                         min="0"
                         value={form.fuelAmount}
@@ -114,7 +114,7 @@ export default memo(function FuelLogEditForm({
                     <label className="label" htmlFor={costId}>{isChargeable ? '충전금액 (원)' : '주유금액 (원)'} <span className="text-red-500 dark:text-red-400">*</span></label>
                     <input
                         id={costId}
-                        type="number"
+                        type="number" inputMode="numeric"
                         min="0"
                         value={form.fuelCost}
                         onChange={e => setForm(prev => ({ ...prev, fuelCost: stripNegative(e.target.value) }))}

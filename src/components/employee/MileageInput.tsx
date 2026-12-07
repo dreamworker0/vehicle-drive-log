@@ -146,7 +146,7 @@ export default function MileageInput({
                     <label htmlFor={startKmId} className="label text-xs">출발 km <span className="text-red-500 dark:text-red-400">*</span></label>
                     <input
                         id={startKmId}
-                        type="number"
+                        type="number" inputMode="numeric"
                         min={0}
                         value={form.startKm}
                         onChange={e => onStartKmChange(stripNegative(e.target.value))}
@@ -171,7 +171,7 @@ export default function MileageInput({
                     <input
                         id={endKmId}
                         ref={endKmRef}
-                        type="number"
+                        type="number" inputMode="numeric"
                         min={0}
                         value={form.endKm}
                         onChange={e => onEndKmChange(stripNegative(e.target.value))}

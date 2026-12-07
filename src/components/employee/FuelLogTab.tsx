@@ -192,7 +192,7 @@ export default function FuelLogTab() {
                                 </div>
                                 <input
                                     id={meterId}
-                                    type="number"
+                                    type="number" inputMode="numeric"
                                     min="0"
                                     value={form.meterReading}
                                     onChange={e => setForm({ ...form, meterReading: stripNegative(e.target.value) })}
@@ -239,7 +239,7 @@ export default function FuelLogTab() {
                                 <div>
                                     <label className="label text-xs">{isChargeable ? '⚡ 충전량 (kWh/kg)' : '⛽ 주유량 (L)'} <span className="text-red-500 dark:text-red-400">*</span></label>
                                     <input
-                                        type="number"
+                                        type="number" inputMode="decimal"
                                         step="0.001"
                                         min="0"
                                         value={form.fuelAmount}
@@ -252,7 +252,7 @@ export default function FuelLogTab() {
                                 <div>
                                     <label className="label text-xs">{isChargeable ? '💰 충전금액 (원)' : '💰 주유금액 (원)'} <span className="text-red-500 dark:text-red-400">*</span></label>
                                     <input
-                                        type="number"
+                                        type="number" inputMode="numeric"
                                         min="0"
                                         value={form.fuelCost}
                                         onChange={e => setForm({ ...form, fuelCost: stripNegative(e.target.value) })}

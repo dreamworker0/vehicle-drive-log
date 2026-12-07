@@ -112,7 +112,7 @@ export default function HipassManager() {
                                 <label className="label" htmlFor={balanceId}>현재 잔액 (원)</label>
                                 <input
                                     id={balanceId}
-                                    type="number" value={form.balance}
+                                    type="number" inputMode="numeric" value={form.balance}
                                     onChange={e => setForm({ ...form, balance: stripNegative(e.target.value) })}
                                     className="input min-h-[48px]" placeholder="0" min="0"
                                 />
