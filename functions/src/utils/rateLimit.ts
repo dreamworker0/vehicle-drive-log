@@ -33,6 +33,7 @@ function getWindowKey(windowSeconds: number): string {
  * @param maxRequests 윈도우 내 최대 요청 수
  * @param windowSeconds 시간 윈도우 (초)
  * @param failMode 한도 확인 실패 시 정책 (기본 "open" — 기존 호출부 동작 보존)
+ * @returns 이번 요청을 센 카운터 문서 ID — refundRateLimitByUid로 되돌릴 때 쓴다. 확인 실패로 통과시켰으면 undefined.
  * @throws HttpsError("resource-exhausted") 초과 시, failMode "closed"면 확인 실패 시에도
  */
 export async function checkRateLimitByUid(
@@ -41,7 +42,7 @@ export async function checkRateLimitByUid(
     maxRequests: number,
     windowSeconds: number,
     failMode: RateLimitFailMode = "open"
-): Promise<void> {
+): Promise<string | undefined> {
     const windowKey = getWindowKey(windowSeconds);
     const docId = `${functionName}:${uid}:${windowKey}`;
 
@@ -75,6 +76,7 @@ export async function checkRateLimitByUid(
                 `요청이 너무 많습니다. ${windowSeconds >= 3600 ? Math.floor(windowSeconds / 3600) + "시간" : Math.floor(windowSeconds / 60) + "분"} 후 다시 시도해주세요.`
             );
         }
+        return docId;
     } catch (err) {
         // HttpsError는 그대로 재전파
         if (err instanceof HttpsError) throw err;
@@ -85,6 +87,27 @@ export async function checkRateLimitByUid(
         }
         // Firestore 접근 에러 등은 Rate Limit을 무시하고 통과 (장애 시 기능 차단 방지)
         log("WARNING", functionName, "Rate limit check failed, allowing request", { uid, error: (err as Error).message });
+        return undefined;
+    }
+}
+
+/**
+ * checkRateLimitByUid가 센 1회를 되돌린다 — 성공한 요청은 한도에서 빼고 실패만 세고 싶을 때.
+ *
+ * 처음부터 실패만 세지 않고 먼저 세고 성공 시 되돌리는 이유: 확인과 증가가 한 트랜잭션이라
+ * 동시에 몰아친 요청도 한도를 넘지 못한다. 실패한 뒤에 세면 병렬 요청이 모두 확인을 통과한다.
+ * 같은 창의 문서를 되돌리도록 checkRateLimitByUid가 돌려준 문서 ID를 받는다(정각을 넘겨도 안전).
+ * 되돌리기 실패는 경고만 남긴다 — 그 1회가 한도에 남을 뿐 요청 결과는 바뀌지 않는다.
+ */
+export async function refundRateLimitByUid(docId: string | undefined): Promise<void> {
+    if (!docId) return;
+    try {
+        await getFirestore().collection(RATE_LIMIT_COLLECTION).doc(docId).update({
+            count: FieldValue.increment(-1),
+            updatedAt: FieldValue.serverTimestamp(),
+        });
+    } catch (err) {
+        log("WARNING", "rateLimit", "Rate limit refund failed", { docId, error: (err as Error).message });
     }
 }
 

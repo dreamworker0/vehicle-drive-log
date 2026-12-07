@@ -6,13 +6,15 @@ const mockRunTransaction = jest.fn();
 const mockBatchCommit = jest.fn();
 const mockBatchDelete = jest.fn();
 
-const mockDocRef = { id: 'test-doc' };
+const mockUpdate = jest.fn();
+const mockDocRef = { id: 'test-doc', update: mockUpdate };
+const mockDoc = jest.fn((..._args: unknown[]) => mockDocRef);
 const mockBatch = { delete: mockBatchDelete, commit: mockBatchCommit };
 
 jest.mock('firebase-admin/firestore', () => ({
     getFirestore: () => ({
         collection: () => ({
-            doc: () => mockDocRef,
+            doc: (...args: unknown[]) => mockDoc(...args),
             where: () => ({
                 limit: () => ({
                     get: mockGet,
@@ -235,6 +237,54 @@ describe('rateLimit — Rate Limiting 유틸리티', () => {
                 checkDailyOcrQuota('uid-abc', undefined, USER_LIMIT, ORG_LIMIT)
             ).resolves.not.toThrow();
             expect(mockRunTransaction).toHaveBeenCalledTimes(1);
+        });
+    });
+
+    describe('checkRateLimitByUid() → refundRateLimitByUid() — 성공한 요청 되돌리기', () => {
+        it('통과하면 센 카운터 문서 ID를 돌려준다', async () => {
+            mockRunTransaction.mockImplementationOnce(async (fn: any) =>
+                fn({
+                    get: jest.fn().mockResolvedValue({ exists: true, data: () => ({ count: 2 }) }),
+                    set: jest.fn(),
+                })
+            );
+
+            const { checkRateLimitByUid } = await import('../utils/rateLimit');
+            const docId = await checkRateLimitByUid('joinOrganization', 'uid-1', 5, 3600);
+
+            expect(docId).toMatch(/^joinOrganization:uid-1:\d+$/);
+            expect(mockDoc).toHaveBeenCalledWith(docId);
+        });
+
+        it('확인 실패로 통과시켰으면(fail-open) undefined — 되돌릴 카운터가 없다', async () => {
+            mockRunTransaction.mockRejectedValueOnce(new Error('UNAVAILABLE'));
+
+            const { checkRateLimitByUid } = await import('../utils/rateLimit');
+            await expect(checkRateLimitByUid('joinOrganization', 'uid-1', 5, 3600)).resolves.toBeUndefined();
+        });
+
+        it('받은 문서의 count를 1 줄인다 — 정각이 지나도 센 창의 문서를 되돌린다', async () => {
+            mockUpdate.mockResolvedValueOnce(undefined);
+
+            const { refundRateLimitByUid } = await import('../utils/rateLimit');
+            await refundRateLimitByUid('joinOrganization:uid-1:1765098000000');
+
+            expect(mockDoc).toHaveBeenCalledWith('joinOrganization:uid-1:1765098000000');
+            expect(mockUpdate).toHaveBeenCalledWith(expect.objectContaining({ count: { _increment: -1 } }));
+        });
+
+        it('문서 ID가 없으면 아무것도 쓰지 않는다', async () => {
+            const { refundRateLimitByUid } = await import('../utils/rateLimit');
+            await refundRateLimitByUid(undefined);
+
+            expect(mockUpdate).not.toHaveBeenCalled();
+        });
+
+        it('되돌리기에 실패해도 던지지 않는다 — 요청 결과는 그대로 둔다', async () => {
+            mockUpdate.mockRejectedValueOnce(new Error('NOT_FOUND'));
+
+            const { refundRateLimitByUid } = await import('../utils/rateLimit');
+            await expect(refundRateLimitByUid('joinOrganization:uid-1:1')).resolves.toBeUndefined();
         });
     });
 });

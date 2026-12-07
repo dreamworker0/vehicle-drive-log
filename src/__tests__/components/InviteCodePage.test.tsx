@@ -117,4 +117,24 @@ describe('InviteCodePage — 이용약관 동의 게이트', () => {
         await waitFor(() => expect(mockJoinOrg).not.toHaveBeenCalled());
         expect(screen.getByRole('button', { name: '기관 참여하기' })).toBeDisabled();
     });
+
+    // 한도 초과가 "오류가 발생했습니다"로만 뜨면 직원이 원인을 모른 채 계속 눌러 문의로 이어진다(2026-12-07).
+    it('가입 한도에 걸리면 풀리는 정각을 알려 준다', async () => {
+        vi.useFakeTimers({ toFake: ['Date'] });
+        vi.setSystemTime(new Date('2026-12-07T08:44:54Z')); // 한국 시각 17:44
+        mockJoinOrg.mockRejectedValueOnce(Object.assign(
+            new Error('요청이 너무 많습니다. 1시간 후 다시 시도해주세요.'),
+            { code: 'functions/resource-exhausted' },
+        ));
+        try {
+            renderPage();
+            fireEvent.change(screen.getByPlaceholderText('______'), { target: { value: 'ABC123' } });
+            fireEvent.click(screen.getByRole('checkbox'));
+            fireEvent.click(screen.getByRole('button', { name: '기관 참여하기' }));
+
+            expect(await screen.findByText('가입 시도가 너무 많아 잠시 막혔습니다. 오후 6시 정각 이후에 다시 시도해 주세요.')).toBeInTheDocument();
+        } finally {
+            vi.useRealTimers();
+        }
+    });
 });

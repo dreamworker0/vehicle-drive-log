@@ -18,7 +18,7 @@ export const DEFAULT_RATE_LIMITS = {
     ocrDocument: { max: 3, windowSec: 60 },          // uid당 분당 3회
     ocrDailyUser: { max: 20, windowSec: 86400 },     // OCR 통합(계기판+증빙) 사용자당 일일 누적 (ocr-cost-security §1.1)
     ocrDailyOrg: { max: 50, windowSec: 86400 },      // OCR 통합 조직당 일일 누적
-    joinOrganization: { max: 5, windowSec: 3600 },   // uid당 시간당 5회
+    joinOrganization: { max: 5, windowSec: 3600 },   // uid당 시간당 실패 5회 (성공한 가입은 되돌림)
     sendApprovalEmail: { max: 10, windowSec: 3600 },  // uid당 시간당 10회
     askAI: { max: 5, windowSec: 60 },               // uid당 분당 5회
     slackAssistant: { max: 10, windowSec: 600 },    // Slack 사용자당 10분당 10회 (Gemini 비용 방어, fail-closed)
