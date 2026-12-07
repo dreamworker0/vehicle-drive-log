@@ -15,6 +15,7 @@ import { useConfirm } from '../../../hooks/useConfirm';
 import { captureError } from '../../../lib/sentry';
 import { getDriveLogLockError } from '../../../lib/driveLogLock';
 import { useAuth } from '../../../hooks/useAuth';
+import TimeInput from '../TimeInput';
 import type { Reservation } from '../../../types/reservation';
 import type { Vehicle } from '../../../types/vehicle';
 
@@ -36,7 +37,7 @@ const timeOf = (d: Date) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 export default function ExternalLoanReturnModal({ reservation, allReservations, vehicles, orgId, adminUid, onClose, onDone }: Props) {
     const { showToast } = useToast();
     const { confirm } = useConfirm();
-    const { userData } = useAuth();
+    const { userData, orgFeatures } = useAuth();
     const vehicle = vehicles.find(v => v.id === reservation.vehicleId) ?? null;
     const loan = reservation.externalLoan;
 
@@ -183,8 +184,8 @@ export default function ExternalLoanReturnModal({ reservation, allReservations, 
                         </div>
                         <div>
                             <label htmlFor="loan-return-time" className="label text-xs">반납 시각</label>
-                            <input id="loan-return-time" type="time" value={returnTime}
-                                onChange={e => { if (e.target.value) setReturnTime(e.target.value); }} className="input w-full text-sm min-h-[48px]" />
+                            <TimeInput id="loan-return-time" ariaLabel="반납 시각" use24h={orgFeatures.time24h} value={returnTime}
+                                onChange={v => { if (v) setReturnTime(v); }} className="input w-full text-sm min-h-[48px]" />
                         </div>
                     </div>
                     <div>

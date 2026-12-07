@@ -14,6 +14,7 @@ import ReservationTypeSelector from './reservation/ReservationTypeSelector';
 import ExternalLoanFields from './reservation/ExternalLoanFields';
 import ReservationPassengerField from './reservation/ReservationPassengerField';
 import PurposeChips from './PurposeChips';
+import TimeInput from './TimeInput';
 import type { Vehicle } from '../../types/vehicle';
 import type { Favorite } from '../../types/favorite';
 import type { Reservation, ReservationForm, PassengerFormValues } from '../../types/reservation';
@@ -52,6 +53,8 @@ interface Props {
     isAdmin?: boolean;
     /** 기관이 외부 대여를 켰는가(설정 › 기능 사용). 수정 중인 기존 대여는 이 값과 무관하게 보인다 */
     externalLoanEnabled?: boolean;
+    /** 기관 설정 › 24시간제 시각 입력 */
+    time24h?: boolean;
     members?: UserDoc[];
     getCurrentTimeStr: () => string;
     getMinStartTime: () => string;
@@ -112,6 +115,7 @@ export default function ReservationSidePanel({
     user,
     isAdmin = false,
     externalLoanEnabled = false,
+    time24h = false,
     members = [],
     getCurrentTimeStr,
     onSubmit,
@@ -405,13 +409,12 @@ export default function ReservationSidePanel({
                         <div>
                             <span id={`${fieldId}-time`} className="label text-sm font-medium mb-1">⏰ 운행 시간</span>
                             <div role="group" aria-labelledby={`${fieldId}-time`} className="flex items-center gap-2 mt-1">
-                                <input
-                                    type="time"
-                                    aria-label="시작 시간"
+                                <TimeInput
+                                    ariaLabel="시작 시간"
+                                    use24h={time24h}
                                     value={form.startTime}
                                     min={effectiveMinTime}
-                                    onChange={e => {
-                                        const val = e.target.value;
+                                    onChange={val => {
                                         if (!val) return; // 브라우저가 입력 중간에 보내는 빈 값은 무시
                                         // 종료시간을 사람이 정해 뒀으면 건드리지 않는다 — 09:00~18:00을
                                         // 잡아 둔 사람이 시작을 옮겼다고 18:00을 버릴 이유가 없다.
@@ -427,12 +430,11 @@ export default function ReservationSidePanel({
                                     className="input flex-1 text-base font-medium px-2 text-center min-h-[48px]"
                                 />
                                 <span className="text-surface-400 dark:text-surface-500 font-bold px-1 text-lg">~</span>
-                                <input
-                                    type="time"
-                                    aria-label="종료 시간"
+                                <TimeInput
+                                    ariaLabel="종료 시간"
+                                    use24h={time24h}
                                     value={form.endTime}
-                                    onChange={e => {
-                                        const val = e.target.value;
+                                    onChange={val => {
                                         if (!val) return;
                                         // 직접 고른 값이다. 이후 경로 조회가 끝나도 덮지 않는다.
                                         setEndTimeTouched(true);

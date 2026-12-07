@@ -104,6 +104,7 @@ export default function Settings() {
                     refuelFlagEnabled: form.refuelFlagEnabled,
                     externalLoanEnabled: form.externalLoanEnabled,
                     externalApiEnabled: form.externalApiEnabled,
+                    time24hEnabled: form.time24hEnabled,
                     driverAllowList: form.driverAllowList,
                     driverAllowSearch: form.driverAllowSearch,
                 }}

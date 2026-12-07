@@ -444,6 +444,19 @@ describe('종료시간 제안 줄', () => {
         expect(passed).toMatchObject({ startTime: '17:00', endTime: '18:00' });
     });
 
+    it('기관이 24시간제를 켜면 시·분 칸으로 고르고, 시작을 옮기면 종료도 같은 규칙으로 따라간다', () => {
+        const { props, container } = setup({ time24h: true, endTimeTouched: false, routeInfo: null });
+        expect(container.querySelector('input[type="time"]')).not.toBeInTheDocument();
+
+        fireEvent.change(screen.getByRole('combobox', { name: '시작 시간 시' }), { target: { value: '17' } });
+
+        // 분은 기존 값(baseForm.startTime의 분)을 그대로 두고 시만 바뀐다. 종료는 시작 + 1시간.
+        const passed = vi.mocked(props.setForm).mock.calls[0][0] as ReservationForm;
+        const minute = baseForm.startTime.slice(3);
+        expect(passed.startTime).toBe(`17:${minute}`);
+        expect(passed.endTime).toBe(`18:${minute}`);
+    });
+
     it('잠기지 않았으면 시작시간 변경이 종료시간을 다시 계산한다 — 편의는 남긴다', () => {
         const { props, container } = setup({
             endTimeTouched: false,

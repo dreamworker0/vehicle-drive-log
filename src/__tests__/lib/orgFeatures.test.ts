@@ -25,6 +25,7 @@ describe('resolveOrgFeatures', () => {
             refuelFlag: false,
             externalLoan: false,
             externalApi: false,
+            time24h: false,
             driverAllowList: true, driverAllowSearch: true,
             maintenanceEmployeeAccess: true, allowedUsers: true, googleCalendar: true,
             quickDrive: true,
@@ -83,6 +84,15 @@ describe('resolveOrgFeatures', () => {
         expect(resolveOrgFeatures({ externalApiEnabled: true }).externalApi).toBe(true);
     });
 
+    it('24시간제 시각 입력은 opt-in — 명시적으로 켤 때만 true', () => {
+        // 켜짐 기본이면 모든 기관의 시각 칸이 예고 없이 시·분 두 칸으로 바뀐다.
+        // 표시 방식이라 '전부 켜짐'(슈퍼관리자 등)에서도 지금 화면을 유지한다.
+        expect(resolveOrgFeatures({}).time24h).toBe(false);
+        expect(resolveOrgFeatures({ time24hEnabled: false }).time24h).toBe(false);
+        expect(resolveOrgFeatures({ time24hEnabled: true }).time24h).toBe(true);
+        expect(ALL_FEATURES_ON.time24h).toBe(false);
+    });
+
     it('false인 플래그만 꺼지고 나머지는 켜짐', () => {
         expect(resolveOrgFeatures({ hipassEnabled: false })).toEqual({
             hipass: false, maintenance: true, driverSelection: true, coDriver: true, passenger: true,
@@ -91,6 +101,7 @@ describe('resolveOrgFeatures', () => {
             refuelFlag: false,
             externalLoan: false,
             externalApi: false,
+            time24h: false,
             driverAllowList: true, driverAllowSearch: true,
             maintenanceEmployeeAccess: true, allowedUsers: true, googleCalendar: true,
             quickDrive: true,
@@ -109,6 +120,7 @@ describe('resolveOrgFeatures', () => {
             refuelFlag: false,
             externalLoan: false,
             externalApi: false,
+            time24h: false,
             driverAllowList: true, driverAllowSearch: true,
             maintenanceEmployeeAccess: true, allowedUsers: true, googleCalendar: true,
             quickDrive: true,
