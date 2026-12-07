@@ -395,7 +395,7 @@ export default function VehicleForm({
                         <label className="label" htmlFor={currentKmId}>현재 누적 km</label>
                         <input
                             id={currentKmId}
-                            type="number" min={0} value={form.currentKm}
+                            type="number" inputMode="numeric" min={0} value={form.currentKm}
                             onChange={e => setForm({ ...form, currentKm: stripNegative(e.target.value) })}
                             className="input" placeholder="0"
                         />

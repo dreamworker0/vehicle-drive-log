@@ -207,8 +207,8 @@ function DashboardOrgTable({
                                         }
                                     }}
                                 >
-                                    <input name="lat" type="number" step="any" placeholder="위도 (lat)" className="w-24 px-2 py-1.5 text-xs rounded-lg border border-surface-300 dark:border-surface-600 bg-white dark:bg-surface-700 text-surface-800 dark:text-surface-200 min-h-[48px]" />
-                                    <input name="lng" type="number" step="any" placeholder="경도 (lng)" className="w-24 px-2 py-1.5 text-xs rounded-lg border border-surface-300 dark:border-surface-600 bg-white dark:bg-surface-700 text-surface-800 dark:text-surface-200 min-h-[48px]" />
+                                    <input name="lat" type="number" inputMode="decimal" step="any" placeholder="위도 (lat)" className="w-24 px-2 py-1.5 text-xs rounded-lg border border-surface-300 dark:border-surface-600 bg-white dark:bg-surface-700 text-surface-800 dark:text-surface-200 min-h-[48px]" />
+                                    <input name="lng" type="number" inputMode="decimal" step="any" placeholder="경도 (lng)" className="w-24 px-2 py-1.5 text-xs rounded-lg border border-surface-300 dark:border-surface-600 bg-white dark:bg-surface-700 text-surface-800 dark:text-surface-200 min-h-[48px]" />
                                     <button type="submit" className="px-3 py-1.5 text-xs font-medium text-white bg-emerald-600 hover:bg-emerald-700 dark:bg-emerald-700 dark:hover:bg-emerald-600 rounded-lg transition-colors disabled:opacity-50 min-h-[48px]">
                                         저장
                                     </button>

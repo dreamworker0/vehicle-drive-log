@@ -136,7 +136,7 @@ export default function HipassChargeTab() {
                                 <label htmlFor={amountId} className="label text-xs">💰 충전금액 (원) <span className="text-red-500 dark:text-red-400">*</span></label>
                                 <input
                                     id={amountId}
-                                    type="number"
+                                    type="number" inputMode="numeric"
                                     value={form.chargeAmount}
                                     onChange={e => setForm({ ...form, chargeAmount: stripNegative(e.target.value) })}
                                     className="input min-h-[48px]"

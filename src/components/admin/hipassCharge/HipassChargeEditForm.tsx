@@ -58,7 +58,7 @@ export default memo(function HipassChargeEditForm({
                     <label className="label" htmlFor={chargeAmountId}>충전금액 (원) <span className="text-red-500 dark:text-red-400">*</span></label>
                     <input
                         id={chargeAmountId}
-                        type="number"
+                        type="number" inputMode="numeric"
                         min="0"
                         value={form.chargeAmount}
                         onChange={e => setForm(prev => ({ ...prev, chargeAmount: stripNegative(e.target.value) }))}

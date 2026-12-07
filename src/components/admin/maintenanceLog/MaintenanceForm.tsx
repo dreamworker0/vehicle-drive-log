@@ -81,7 +81,7 @@ export default memo(function MaintenanceForm({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                     <label className="label" htmlFor={costId}>비용 (원)</label>
-                    <input id={costId} type="number" min="0" value={form.cost} onChange={e => setForm({ ...form, cost: stripNegative(e.target.value) })} className="input" placeholder="50000" />
+                    <input id={costId} type="number" inputMode="numeric" min="0" value={form.cost} onChange={e => setForm({ ...form, cost: stripNegative(e.target.value) })} className="input" placeholder="50000" />
                 </div>
                 <div>
                     <label className="label" htmlFor={shopId}>정비소</label>
@@ -91,11 +91,11 @@ export default memo(function MaintenanceForm({
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
                     <label className="label" htmlFor={kmId}>현재 km</label>
-                    <input id={kmId} type="number" min="0" value={form.km} onChange={e => setForm({ ...form, km: stripNegative(e.target.value) })} className="input" placeholder="45000" />
+                    <input id={kmId} type="number" inputMode="numeric" min="0" value={form.km} onChange={e => setForm({ ...form, km: stripNegative(e.target.value) })} className="input" placeholder="45000" />
                 </div>
                 <div>
                     <label className="label" htmlFor={nextDueKmId}>다음 정비 km</label>
-                    <input id={nextDueKmId} type="number" min="0" value={form.nextDueKm} onChange={e => setForm({ ...form, nextDueKm: stripNegative(e.target.value) })} className="input" placeholder="50000" />
+                    <input id={nextDueKmId} type="number" inputMode="numeric" min="0" value={form.nextDueKm} onChange={e => setForm({ ...form, nextDueKm: stripNegative(e.target.value) })} className="input" placeholder="50000" />
                 </div>
                 <div>
                     <label className="label" htmlFor={nextDueDateId}>다음 정비일</label>

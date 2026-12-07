@@ -78,7 +78,7 @@ const VehicleStatusSection = memo(function VehicleStatusSection({
                             <label htmlFor="batteryStart" className="label text-xs">출발 배터리 %</label>
                             <input
                                 id="batteryStart"
-                                type="number"
+                                type="number" inputMode="numeric"
                                 min="0" max="100"
                                 value={form.batteryStart}
                                 onChange={e => setForm({ ...form, batteryStart: stripNegative(e.target.value) })}
@@ -90,7 +90,7 @@ const VehicleStatusSection = memo(function VehicleStatusSection({
                             <label htmlFor="batteryEnd" className="label text-xs">도착 배터리 %</label>
                             <input
                                 id="batteryEnd"
-                                type="number"
+                                type="number" inputMode="numeric"
                                 min="0" max="100"
                                 value={form.batteryEnd}
                                 onChange={e => setForm({ ...form, batteryEnd: stripNegative(e.target.value) })}
@@ -135,7 +135,7 @@ const VehicleStatusSection = memo(function VehicleStatusSection({
                                     <label htmlFor="hipassAfter" className="label text-xs">사용후 금액</label>
                                     <input
                                         id="hipassAfter"
-                                        type="number"
+                                        type="number" inputMode="numeric"
                                         value={form.hipassBalanceAfter}
                                         onChange={e => setForm({ ...form, hipassBalanceAfter: stripNegative(e.target.value) })}
                                         className="input min-h-[48px]"
