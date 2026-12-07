@@ -1424,6 +1424,17 @@ describe('Firestore Security Rules for Multi-Tenant Isolation', () => {
     await assertSucceeds(empDb.collection('hipassCharges').doc('h_emp').update({
         chargeAmount: 20000, lastEditedByUid: 'emp_1',
     }));
+
+    // 주유원 변경(2026-12-07) — 관리자 수정 화면이 driverUid·driverName을 같은 기관 직원으로 바꾼다.
+    // 직원 본인은 여전히 못 바꾼다: 남의 이름으로 기록을 넘기거나 남의 기록을 자기 것으로 가져오면 안 된다.
+    await assertFails(empDb.collection('fuelLogs').doc('f_emp').update({
+        driverUid: 'emp_2', driverName: '이직원', lastEditedByUid: 'emp_1',
+    }));
+    await assertSucceeds(adminA.collection('fuelLogs').doc('f_emp').update({
+        driverUid: 'emp_2', driverName: '이직원', lastEditedByUid: 'admin_A',
+    }));
+    // 넘겨준 뒤에는 원래 직원은 그 기록을 고칠 수 없다(작성자 분기는 driverUid로 판정)
+    await assertFails(empDb.collection('fuelLogs').doc('f_emp').update({ notes: '내 기록 아님' }));
   });
 
   it('27. 하이패스 카드 잔액 — 서버가 소유한다 (직원은 쓰지 못하고, 관리자도 음수는 못 넣는다)', async () => {

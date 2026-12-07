@@ -14,7 +14,9 @@ const mockGetVehicles = vi.fn();
 const mockGetFuelLogs = vi.fn();
 const mockDeleteFuelLog = vi.fn().mockResolvedValue(undefined);
 const mockUpdateFuelLog = vi.fn().mockResolvedValue(undefined);
+const mockGetMembers = vi.fn();
 vi.mock('../../lib/firestore', () => ({
+    getOrganizationMembers: (...a: unknown[]) => mockGetMembers(...a),
     getVehicles: (...a: unknown[]) => mockGetVehicles(...a),
     getFuelLogs: (...a: unknown[]) => mockGetFuelLogs(...a),
     deleteFuelLog: (...a: unknown[]) => mockDeleteFuelLog(...a),
@@ -32,6 +34,12 @@ const RECORDS = [
     { id: 'r2', vehicleId: 'v2', vehicleName: '카니발', driverUid: 'emp-2', driverName: '이직원', date: '2026-08-05', meterReading: 32000, fuelCost: 20000, fuelAmount: 10 },
 ];
 
+const MEMBERS = [
+    { id: 'emp-1', name: '김직원', status: 'active' },
+    { id: 'emp-2', name: '이직원', status: 'active' },
+    { id: 'admin-1', name: '박관리', status: 'active' },
+];
+
 /** 폼 제출 이벤트 대역 — 훅은 preventDefault만 쓴다 */
 const submitEvent = () => ({ preventDefault: () => {} }) as React.FormEvent;
 
@@ -41,6 +49,7 @@ describe('useFuelLogAdmin (useBaseFuelLog 위임 구조)', () => {
         mockGetVehicles.mockResolvedValue(VEHICLES);
         mockGetFuelLogs.mockResolvedValue(RECORDS);
         mockConfirm.mockResolvedValue(true);
+        mockGetMembers.mockResolvedValue(MEMBERS);
     });
 
     it('기관 차량·주유 기록을 로드하고 로딩이 끝난다', async () => {
@@ -136,7 +145,7 @@ describe('useFuelLogAdmin (useBaseFuelLog 위임 구조)', () => {
         expect(mockUpdateFuelLog).toHaveBeenCalledWith('r1', expect.objectContaining({
             fuelAmount: 25.5, fuelCost: 42000, vehicleId: 'v1', date: '2026-08-01',
         }));
-        // 주유원은 건드리지 않는다 — 누가 넣은 기록인가는 기록의 정체성이다.
+        // 주유원을 바꾸지 않았으면 그 칸은 보내지 않는다 — 건드리지 않은 칸을 덮어쓸 이유가 없다.
         expect(mockUpdateFuelLog.mock.calls[0][1]).not.toHaveProperty('driverUid');
 
         const updated = result.current.filteredRecords.find(r => r.id === 'r1');
@@ -146,6 +155,37 @@ describe('useFuelLogAdmin (useBaseFuelLog 위임 구조)', () => {
         // 수정자가 남아야 화면에 '관리자 수정' 표시가 뜬다.
         expect(updated?.lastEditedByUid).toBe('admin-1');
         expect(result.current.editingRecord).toBeNull();
+    });
+
+    it('관리자가 주유원을 같은 기관 직원으로 바꾸면 uid·이름을 함께 저장하고 목록에 반영한다', async () => {
+        const { result } = renderHook(() => useFuelLogAdmin());
+        await waitFor(() => expect(result.current.loading).toBe(false));
+        await waitFor(() => expect(result.current.members).toHaveLength(3));
+        expect(mockGetMembers).toHaveBeenCalledWith('org-A');
+
+        act(() => { result.current.handleEdit(RECORDS[0] as never); });
+        expect(result.current.form).toMatchObject({ driverUid: 'emp-1', driverName: '김직원' });
+
+        act(() => { result.current.handleDriverSelect('emp-2'); });
+        expect(result.current.form).toMatchObject({ driverUid: 'emp-2', driverName: '이직원' });
+        await act(async () => { await result.current.handleSubmit(submitEvent()); });
+
+        expect(mockUpdateFuelLog).toHaveBeenCalledWith('r1', expect.objectContaining({ driverUid: 'emp-2', driverName: '이직원' }));
+        const updated = result.current.filteredRecords.find(r => r.id === 'r1');
+        expect(updated).toMatchObject({ driverUid: 'emp-2', driverName: '이직원', lastEditedByUid: 'admin-1' });
+    });
+
+    it('직원 목록을 못 불러와도 주유원을 그대로 둔 채 다른 칸은 고칠 수 있다', async () => {
+        mockGetMembers.mockRejectedValue(new Error('offline'));
+        const { result } = renderHook(() => useFuelLogAdmin());
+        await waitFor(() => expect(result.current.loading).toBe(false));
+
+        act(() => { result.current.handleEdit(RECORDS[0] as never); });
+        act(() => { result.current.setForm(f => ({ ...f, fuelCost: '51000' })); });
+        await act(async () => { await result.current.handleSubmit(submitEvent()); });
+
+        expect(mockUpdateFuelLog).toHaveBeenCalledWith('r1', expect.objectContaining({ fuelCost: 51000 }));
+        expect(mockUpdateFuelLog.mock.calls[0][1]).not.toHaveProperty('driverUid');
     });
 
     it('필수 항목이 비거나 음수면 저장하지 않고 안내만 한다', async () => {

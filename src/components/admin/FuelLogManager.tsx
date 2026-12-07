@@ -24,7 +24,8 @@ export default function FuelLogManager() {
         filteredRecords, totalCost, totalAmount,
         handleDelete,
         editingRecord, form, setForm, saving,
-        handleEdit, handleCancelEdit, handleVehicleSelect, handleSubmit,
+        members,
+        handleEdit, handleCancelEdit, handleVehicleSelect, handleDriverSelect, handleSubmit,
     } = useFuelLogAdmin();
     const { showToast } = useToast();
     const { orgName, approvalLine, runExcel, runPdf } = useAdminLogExport();
@@ -79,9 +80,11 @@ export default function FuelLogManager() {
                     form={form}
                     setForm={setForm}
                     vehicles={vehicles}
+                    members={members}
                     saving={saving}
                     onSubmit={handleSubmit}
                     onVehicleSelect={handleVehicleSelect}
+                    onDriverSelect={handleDriverSelect}
                     onCancel={handleCancelEdit}
                 />
             )}
