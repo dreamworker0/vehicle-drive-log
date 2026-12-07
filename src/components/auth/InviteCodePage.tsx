@@ -7,6 +7,16 @@ import { auth } from '../../lib/firebase';
 import { refreshTokenSilently } from '../../lib/tokenRefresh';
 import { TERMS_VERSION } from '../../lib/constants';
 
+/**
+ * 가입 한도가 풀리는 시각("오후 6시") — 서버 한도 창(functions/src/utils/rateLimit.ts)은
+ * epoch 기준 1시간 단위라 한국 시각으로도 매시 정각에 바뀐다.
+ */
+function nextHourLabel(now: number = Date.now()): string {
+    const HOUR_MS = 3600 * 1000;
+    const next = new Date((Math.floor(now / HOUR_MS) + 1) * HOUR_MS);
+    return next.toLocaleTimeString('ko-KR', { hour: 'numeric', timeZone: 'Asia/Seoul' });
+}
+
 export default function InviteCodePage() {
     const { user, userData } = useAuth();
     // 이미 기관에 소속된 멤버(초대 링크로 유입 등)는 여기 있으면 안 된다.
@@ -93,8 +103,14 @@ export default function InviteCodePage() {
             return true;
         } catch (err: unknown) {
             const message = err instanceof Error ? err.message : '';
+            const code = (err as { code?: unknown } | null)?.code;
             // Cloud Function에서 반환한 에러 메시지 그대로 표시
-            if (message.includes('비활성화')) {
+            if (code === 'functions/resource-exhausted' || message.includes('요청이 너무 많습니다')) {
+                // 가입 한도(uid당 매시 정각부터 1시간 실패 5회) 초과. 매핑이 없으면
+                // "오류가 발생했습니다"만 떠서, '기관 나가기'로 연습하던 직원이 원인을 모른 채
+                // 계속 눌러 문의로 이어졌다(2026-12-07). 서버 창이 정각 기준이라 풀리는 시각을 알려 준다.
+                setError(`가입 시도가 너무 많아 잠시 막혔습니다. ${nextHourLabel()} 정각 이후에 다시 시도해 주세요.`);
+            } else if (message.includes('비활성화')) {
                 setError('비활성화된 계정입니다. 기관 관리자에게 문의해 주세요.');
             } else if (message.includes('유효하지 않은') || message.includes('초대 코드')) {
                 setError('유효하지 않은 초대 코드입니다.');
@@ -104,7 +120,7 @@ export default function InviteCodePage() {
                 setError('Google 계정으로 로그인 후 다시 시도해주세요.');
             } else if (message.includes('이용약관에 동의') || message.includes('약관 버전')) {
                 // 서버 동의 검증 실패. 매핑이 없으면 원인 불명 메시지만 뜨고, 사용자가
-                // 재시도를 반복해 uid 기준 rate limit(시간당 5회)에 스스로 갇힌다.
+                // 재시도를 반복해 uid 기준 rate limit(시간당 실패 5회)에 스스로 갇힌다.
                 setError('약관 동의 정보를 확인할 수 없습니다. 페이지를 새로고침한 뒤 다시 시도해주세요.');
             } else {
                 setError('오류가 발생했습니다. 다시 시도해주세요.');

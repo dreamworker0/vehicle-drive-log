@@ -6,7 +6,7 @@
  */
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
-import { checkRateLimitByUid } from "../../utils/rateLimit";
+import { checkRateLimitByUid, refundRateLimitByUid } from "../../utils/rateLimit";
 import { RATE_LIMITS } from "../../utils/constants";
 import * as logger from "firebase-functions/logger";
 
@@ -29,8 +29,10 @@ export const joinOrganization = onCall(
         const uid = request.auth.uid;
         const email = request.auth.token.email;
 
-        // Rate Limiting: 사용자당 시간당 5회 (브루트포스 방지)
-        await checkRateLimitByUid("joinOrganization", uid, RATE_LIMITS.joinOrganization.max, RATE_LIMITS.joinOrganization.windowSec);
+        // Rate Limiting: 사용자당 시간당 실패 5회 (브루트포스 방지).
+        // 성공한 가입은 아래에서 되돌린다 — '기관 나가기'로 연습하며 나갔다 들어오기를 반복한
+        // 직원이 맞는 코드로도 막혀 문의가 왔다(2026-12-07). 코드 맞히기는 실패만 쌓이므로 방어는 그대로다.
+        const rateLimitDocId = await checkRateLimitByUid("joinOrganization", uid, RATE_LIMITS.joinOrganization.max, RATE_LIMITS.joinOrganization.windowSec);
         const displayName = request.auth.token.name || "";
         const signInProvider =
             request.auth.token.firebase?.sign_in_provider || "";
@@ -199,6 +201,9 @@ export const joinOrganization = onCall(
                     logger.warn("사전 등록 문서 삭제 실패:", err);
                 }
             }
+
+            // 가입이 확정됐으니 이번 1회는 한도에서 뺀다.
+            await refundRateLimitByUid(rateLimitDocId);
 
             logger.info(
                 `[joinOrganization] 가입 완료: uid=${uid}, orgId=${orgId}, role=${role}`

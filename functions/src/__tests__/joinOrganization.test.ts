@@ -90,8 +90,10 @@ jest.mock('firebase-admin/auth', () => ({
 }));
 
 // rate limit은 이 테스트의 관심사가 아니므로 항상 통과
+const mockRefundRateLimit = jest.fn().mockResolvedValue(undefined);
 jest.mock('../utils/rateLimit', () => ({
-    checkRateLimitByUid: jest.fn().mockResolvedValue(undefined),
+    checkRateLimitByUid: jest.fn().mockResolvedValue('joinOrganization:user-001:window'),
+    refundRateLimitByUid: (...args: unknown[]) => mockRefundRateLimit(...args),
 }));
 
 // 모듈 로드 (capturedHandler 설정)
@@ -210,5 +212,20 @@ describe('joinOrganization — 이용약관 동의', () => {
             ['inviteCode', '==', 'ABC123'],
             ['status', '==', 'approved'],
         ]);
+    });
+
+    // 성공한 가입까지 세면 '기관 나가기'로 연습하며 나갔다 들어오기를 반복한 직원이
+    // 맞는 코드로도 막힌다(2026-12-07 문의). 코드 맞히기 방어는 실패만 세면 충분하다.
+    it('가입에 성공하면 이번 1회를 한도에서 되돌린다', async () => {
+        await capturedHandler(makeRequest());
+
+        expect(mockRefundRateLimit).toHaveBeenCalledWith('joinOrganization:user-001:window');
+    });
+
+    it('초대 코드가 틀리면 되돌리지 않는다 — 실패는 한도에 남는다', async () => {
+        mockOrgDocs = [];
+
+        await expect(capturedHandler(makeRequest())).rejects.toThrow('유효하지 않은 초대 코드입니다.');
+        expect(mockRefundRateLimit).not.toHaveBeenCalled();
     });
 });
