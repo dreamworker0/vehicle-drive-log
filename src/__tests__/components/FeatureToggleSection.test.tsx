@@ -21,6 +21,7 @@ function baseValues(overrides: Partial<FeatureToggleValues> = {}): FeatureToggle
     refuelFlagEnabled: false,
     externalLoanEnabled: false,
     externalApiEnabled: false,
+    time24hEnabled: false,
         driverAllowList: true,
         driverAllowSearch: true,
         ...overrides,
@@ -54,6 +55,15 @@ describe('FeatureToggleSection', () => {
         expect(toggle).toHaveAttribute('aria-checked', 'false');
         fireEvent.click(toggle);
         expect(onChange).toHaveBeenCalledWith({ externalApiEnabled: true });
+    });
+
+    it('24시간제 시각 입력 토글은 시각 입력 묶음에 있고, 켜면 time24hEnabled: true로 저장한다', () => {
+        const { onChange } = setup({ time24hEnabled: false });
+        expect(screen.getByText('⏰ 시각 입력')).toBeInTheDocument();
+        const toggle = screen.getByRole('switch', { name: '24시간제 시각 입력' });
+        expect(toggle).toHaveAttribute('aria-checked', 'false');
+        fireEvent.click(toggle);
+        expect(onChange).toHaveBeenCalledWith({ time24hEnabled: true });
     });
 
     it('바로 운행 허용 하위 토글은 예약 승인을 켰을 때만 표시', () => {

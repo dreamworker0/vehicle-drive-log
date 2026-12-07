@@ -3,14 +3,17 @@ import { todayStr } from '../../../hooks/utils/driveLogValidation';
 import type { DriveLogForm } from '../../../hooks/driveLogForm/types';
 // 고를 수 있는 가장 이른 날짜 = 수정 잠금 기한(60일). 서버 규칙과 같은 기준을 쓴다(driveLogLock.ts).
 import { getEditableFromDateStr as getMinDateStr } from '../../../lib/driveLogLock';
+import TimeInput from '../../common/TimeInput';
 
 interface DateSectionProps {
     form: DriveLogForm;
     setForm: (f: DriveLogForm) => void;
     isRetroactive: boolean;
+    /** 기관 설정 › 24시간제 시각 입력 */
+    time24h?: boolean;
 }
 
-const DateSection = memo(function DateSection({ form, setForm, isRetroactive }: DateSectionProps) {
+const DateSection = memo(function DateSection({ form, setForm, isRetroactive, time24h = false }: DateSectionProps) {
     const today = todayStr();
     const minDate = useMemo(() => getMinDateStr(), []);
 
@@ -71,21 +74,23 @@ const DateSection = memo(function DateSection({ form, setForm, isRetroactive }: 
             <div className="grid grid-cols-2 gap-4">
                 <div>
                     <label htmlFor="startTime" className="label text-xs">출발 시각</label>
-                    <input
+                    <TimeInput
                         id="startTime"
-                        type="time"
+                        ariaLabel="출발 시각"
+                        use24h={time24h}
                         value={form.startTime}
-                        onChange={e => setForm({ ...form, startTime: e.target.value })}
+                        onChange={startTime => setForm({ ...form, startTime })}
                         className="input min-h-[48px]"
                     />
                 </div>
                 <div>
                     <label htmlFor="endTime" className="label text-xs">도착 시각</label>
-                    <input
+                    <TimeInput
                         id="endTime"
-                        type="time"
+                        ariaLabel="도착 시각"
+                        use24h={time24h}
                         value={form.endTime}
-                        onChange={e => setForm({ ...form, endTime: e.target.value })}
+                        onChange={endTime => setForm({ ...form, endTime })}
                         className="input min-h-[48px]"
                     />
                 </div>

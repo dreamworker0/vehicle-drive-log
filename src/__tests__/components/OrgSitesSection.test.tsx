@@ -34,6 +34,7 @@ function baseForm(sites: OrgSite[]): SettingsForm {
         refuelFlagEnabled: false,
         externalLoanEnabled: false,
         externalApiEnabled: false,
+        time24hEnabled: false,
         driverAllowList: true,
         driverAllowSearch: true,
         sites,

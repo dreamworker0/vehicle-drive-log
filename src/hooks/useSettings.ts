@@ -47,6 +47,8 @@ export interface SettingsForm {
     externalLoanEnabled: boolean;
     /** 외부 연동(API)(opt-in — 기본 꺼짐) */
     externalApiEnabled: boolean;
+    /** 24시간제 시각 입력(opt-in — 기본 꺼짐) */
+    time24hEnabled: boolean;
     driverAllowList: boolean;
     driverAllowSearch: boolean;
     /** 분관·별관 등 추가 출발지(차고지). 본관(기관 주소)은 포함하지 않는다. */
@@ -98,6 +100,7 @@ export default function useSettings() {
         refuelFlagEnabled: false,
         externalLoanEnabled: false,
         externalApiEnabled: false,
+        time24hEnabled: false,
         driverAllowList: true,
         driverAllowSearch: true,
         sites: [],
@@ -150,6 +153,7 @@ export default function useSettings() {
                         refuelFlagEnabled: features.refuelFlag,
                         externalLoanEnabled: features.externalLoan,
                         externalApiEnabled: features.externalApi,
+                        time24hEnabled: features.time24h,
                         driverAllowList: features.driverAllowList,
                         driverAllowSearch: features.driverAllowSearch,
                         sites: orgData.sites ? orgData.sites.map(site => ({ ...site })) : [],
@@ -232,6 +236,7 @@ export default function useSettings() {
                     refuelFlagEnabled: targetData.refuelFlagEnabled,
                     externalLoanEnabled: targetData.externalLoanEnabled,
                     externalApiEnabled: targetData.externalApiEnabled,
+                    time24hEnabled: targetData.time24hEnabled,
                     driverAllowList: targetData.driverAllowList,
                     driverAllowSearch: targetData.driverAllowSearch,
                     sites: targetData.sites,

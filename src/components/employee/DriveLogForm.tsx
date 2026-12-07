@@ -135,6 +135,7 @@ export default function DriveLogForm() {
                         form={form}
                         setForm={setForm}
                         isRetroactive={isRetroactive}
+                        time24h={orgFeatures.time24h}
                     />
                 )}
 

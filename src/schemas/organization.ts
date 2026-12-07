@@ -75,6 +75,12 @@ export const organizationSchema = z.object({
      * 끄면 발급한 키가 남아 있어도 바로 막힌다.
      */
     externalApiEnabled: z.boolean().optional().catch(undefined),
+    /**
+     * 24시간제 시각 입력 — **opt-in**(미설정=꺼짐). 켜면 운행일지·예약·외부 대여 반납의 시각 칸을
+     * 시(00~23)·분 두 칸으로 그린다(TimeInput). 끄면 브라우저 기본 시각 입력(기기 설정을 따름, 보통 오전/오후).
+     * 저장 형식("HH:mm")은 같아 화면 모양만 바뀐다.
+     */
+    time24hEnabled: z.boolean().optional().catch(undefined),
     /** 운전자(대표·공동): 직원 목록에서 직접 선택 */
     driverAllowList: z.boolean().optional().catch(undefined),
     /** 운전자(대표·공동): 검색으로 선택. 목록·검색 둘 다 켜지면 후보 8명 기준 자동 전환 */

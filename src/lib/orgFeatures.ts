@@ -46,6 +46,8 @@ export interface OrgFeatures {
     externalLoan: boolean;
     /** 외부 연동(API) — 읽기 전용 조회 키 발급 (opt-in — 미설정이면 꺼짐) */
     externalApi: boolean;
+    /** 시각 칸을 24시간제(시·분 두 칸)로 그린다 (opt-in — 미설정이면 꺼짐, 기기 기본 시각 입력) */
+    time24h: boolean;
     /** 운전자(대표·공동): 목록 직접 선택 허용 */
     driverAllowList: boolean;
     /** 운전자(대표·공동): 검색 선택 허용. 둘 다 켜지면 후보 8명 기준 자동 전환 */
@@ -74,6 +76,8 @@ export const ALL_FEATURES_ON: OrgFeatures = {
     refuelFlag: true,
     externalLoan: true,
     externalApi: true,
+    // 기능이 아니라 표시 방식이다 — '전부 켜짐'에서도 지금 화면(기기 기본 시각 입력)을 유지한다
+    time24h: false,
     driverAllowList: true,
     driverAllowSearch: true,
     quickDrive: true,
@@ -84,7 +88,7 @@ type OrgFeatureFields = Pick<
     'hipassEnabled' | 'maintenanceEnabled' | 'maintenanceEmployeeAccess' | 'allowedUsersEnabled' | 'googleCalendarEnabled'
     | 'driverSelectionEnabled' | 'coDriverEnabled' | 'passengerEnabled'
     | 'passengerAllowList' | 'passengerAllowSearch' | 'passengerAllowCount' | 'reservationPassengerEnabled'
-    | 'refuelFlagEnabled' | 'externalLoanEnabled' | 'externalApiEnabled'
+    | 'refuelFlagEnabled' | 'externalLoanEnabled' | 'externalApiEnabled' | 'time24hEnabled'
     | 'driverAllowList' | 'driverAllowSearch'
     | 'requireReservationApproval' | 'quickDriveWithApproval'
 >;
@@ -120,6 +124,8 @@ export function resolveOrgFeatures(org?: Partial<OrgFeatureFields> | null): OrgF
         // 이 줄도 `=== true`다. 자체 도구를 만드는 기관은 드물고, 켜면 키 발급 카드가 설정에 생긴다.
         // 서버도 같은 기준으로 막는다(vehicleStatusApi·manageExternalApiKey).
         externalApi: org?.externalApiEnabled === true,
+        // 이 줄도 `=== true`다. 켜짐 기본이면 모든 기관의 시각 칸 모양이 예고 없이 바뀐다.
+        time24h: org?.time24hEnabled === true,
         driverAllowList: org?.driverAllowList !== false,
         driverAllowSearch: org?.driverAllowSearch !== false,
         // 승인이 꺼진 기관은 바로 운행을 막을 이유가 없다 — 하위 설정이 남아 있어도 무시한다

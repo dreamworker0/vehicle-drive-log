@@ -277,4 +277,4 @@ Git 커밋 시 `Husky` + `lint-staged`가 스테이징 파일에 ESLint를 자�
 - **서버도 같은 기준으로 막는다.** 화면만 숨기면 설정을 바꾸기 전에 열어 둔 탭에서 계속 만들어진다(생성 코어에서 기관 문서의 플래그 확인).
 - **공지·FAQ에 켜는 방법을 적고**, 기능을 요청한 기관에 켜 달라고 안내하도록 완료 보고에서 운영자에게 알린다(기본 꺼짐이면 요청 기관도 처음엔 안 보인다).
 - 연결 절차(스키마 → orgFeatures → 설정 폼 → 화면·서버 → 테스트)와 설정 목록 배치 주의점은 [ui-patterns/settings.md §7-4](skills/ui-patterns/settings.md).
-- 기존 opt-in 선례: `reservationPassenger`(예약 화면 동승자), `refuelFlag`(주유·충전 필요 표시), `externalLoan`(외부 대여).
+- 기존 opt-in 선례: `reservationPassenger`(예약 화면 동승자), `refuelFlag`(주유·충전 필요 표시), `externalLoan`(외부 대여), `externalApi`(외부 연동 API), `time24h`(24시간제 시각 입력 — 기능이 아니라 표시 방식이라 `ALL_FEATURES_ON`에서도 false).

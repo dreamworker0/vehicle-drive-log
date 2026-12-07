@@ -16,7 +16,7 @@ const mocks = vi.hoisted(() => ({
     confirm: vi.fn(),
     lockError: vi.fn(),
 }));
-vi.mock('@/hooks/useAuth', () => ({ useAuth: () => ({ userData: { role: 'admin' } }) }));
+vi.mock('@/hooks/useAuth', () => ({ useAuth: () => ({ userData: { role: 'admin' }, orgFeatures: { time24h: false } }) }));
 // 수정 잠금 판정은 driveLogLock.test.ts가 다룬다. 여기 날짜는 고정값이라 실제 판정을 쓰면 시간이 지나
 // 잠금에 걸려 깨진다 — 반납 창이 그 판정을 **저장 전에 부르는지**만 본다.
 vi.mock('@/lib/driveLogLock', () => ({ getDriveLogLockError: mocks.lockError }));
