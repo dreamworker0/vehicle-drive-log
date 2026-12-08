@@ -16,6 +16,7 @@ import { WITHDRAW_REASON_LABELS } from '../../types/organization';
 import type { WithdrawReason } from '../../types/organization';
 import type { User, UserRole } from '../../types/user';
 import { toDateOrNull } from '../../lib/dateUtils';
+import { fetchOrgMemberActivity, type MemberLastActiveMap } from '../../lib/orgMemberActivity';
 
 export default function OrgManagement() {
     const [organizations, setOrganizations] = useState<Organization[]>([]);
@@ -24,6 +25,8 @@ export default function OrgManagement() {
     const [membersMap, setMembersMap] = useState<Record<string, User[]>>({});
     const [memberCountMap, setMemberCountMap] = useState<Record<string, number>>({});
     const [loadingMembers, setLoadingMembers] = useState<Record<string, boolean>>({});
+    // 멤버별 마지막 접속 (Auth 기록) — 멤버 목록과 따로 불러와 표가 기다리지 않게 한다
+    const [activityMap, setActivityMap] = useState<Record<string, MemberLastActiveMap | 'error'>>({});
     const [expandedOrg, setExpandedOrg] = useState<string | null>(null);
     const [searchQuery, setSearchQuery] = useState('');
     const [changingRole, setChangingRole] = useState<string | null>(null);
@@ -81,6 +84,12 @@ export default function OrgManagement() {
     const loadMembers = useCallback(async (orgId: string) => {
         if (membersMap[orgId] || loadingMembers[orgId]) return;
         setLoadingMembers(prev => ({ ...prev, [orgId]: true }));
+        fetchOrgMemberActivity(orgId)
+            .then(map => setActivityMap(prev => ({ ...prev, [orgId]: map })))
+            .catch(err => {
+                captureError(err, { context: 'OrgManagement.loadMemberActivity', orgId });
+                setActivityMap(prev => ({ ...prev, [orgId]: 'error' }));
+            });
         try {
             const members = await getOrganizationMembers(orgId);
             setMembersMap(prev => ({ ...prev, [orgId]: members as User[] }));
@@ -357,6 +366,7 @@ export default function OrgManagement() {
                                 isExpanded={expandedOrg === org.id}
                                 changingRole={changingRole}
                                 loadingMembers={loadingMembers[org.id] || false}
+                                lastActive={activityMap[org.id]}
                                 onToggle={toggleExpand}
                                 onDelete={handleDelete}
                                 onEditOrg={handleEditOrg}
