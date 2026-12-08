@@ -140,7 +140,13 @@ export default function OrgApplicationPage() {
                                 id={`${fieldId}-phone`}
                                 type="tel" name="applicantPhone" value={form.applicantPhone}
                                 onChange={handlePhoneChange} className="input min-h-[48px]" placeholder="010-0000-0000" required
+                                aria-describedby={`${fieldId}-phone-help`}
                             />
+                            {/* 승인되면 초대 코드가 이 번호로 카카오 알림톡으로 간다(autoVerifyDocument·수동 승인 알림톡).
+                                사무실 유선 번호면 받지 못하므로 휴대폰을 권한다 — 막지는 않는다. */}
+                            <p id={`${fieldId}-phone-help`} className="text-xs text-surface-500 dark:text-surface-400 mt-1">
+                                승인되면 초대 코드를 카카오톡으로도 보내 드립니다. 카카오톡을 쓰는 휴대폰 번호를 적어 주세요.
+                            </p>
                         </div>
                     </div>
 
