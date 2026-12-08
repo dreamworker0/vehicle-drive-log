@@ -174,6 +174,8 @@ export const syncCalendarToApp = onSchedule(
             timeMax.setHours(23, 59, 59, 999);
 
             let totalCreated = 0;
+
+            const recreatedEventIds: string[] = [];
             let totalUpdated = 0;
             let totalCancelled = 0;
             let totalSkippedDup = 0;
@@ -235,6 +237,7 @@ export const syncCalendarToApp = onSchedule(
                     totalUpdated += result.updated;
                     totalCancelled += result.cancelled;
                     totalSkippedDup += result.skippedDup;
+                    recreatedEventIds.push(...result.recreatedEventIds);
                     reservationReads += result.reads;
                     if (result.skippedUnchanged) totalSkippedUnchanged++;
                     else totalFullSynced++;
@@ -276,13 +279,12 @@ export const syncCalendarToApp = onSchedule(
                 skippedUnchanged: totalSkippedUnchanged,
             }));
 
-            // [이상 감지 알림] 한 주기(30분) 동안 예약 증식이 10건 이상이면 비정상 폭증으로 간주
-            if (totalCreated >= 10) {
-                await sendDiscordAlert({
-                    title: "🚨 [긴급] 캘린더 동기화 시스템 예외 상황 감지",
-                    description: `한 번의 동기화 주기(30분) 내에 **${totalCreated}건**의 예약이 새롭게 생성되었습니다.\n무한 증식 버그이거나 일시적인 폭증일 수 있으므로 Firestore 및 이벤트 로그 점검이 필요합니다.`,
-                    color: 16711680
-                });
+            // [이상 감지 알림] 이미 있던 예약을 '새 예약'으로 다시 만든 일정이 있을 때만 알린다.
+            // 종전에는 한 주기 생성 10건 이상이면 알렸는데, 평일 9시 동기화는 출근한 직원들이 올린
+            // 서로 다른 일정으로 7~10건이 평범하게 생겨 오경보가 났다(2026-12-08 9시 10건, 전부 정상).
+            const proliferationAlert = buildProliferationAlert(recreatedEventIds, totalCreated);
+            if (proliferationAlert) {
+                await sendDiscordAlert(proliferationAlert);
             }
 
             await recordHeartbeat("syncCalendarToApp");
@@ -297,6 +299,24 @@ export const syncCalendarToApp = onSchedule(
         }
     }
 );
+
+/**
+ * 증식 의심 알림 — 이미 있던 예약을 '새 예약'으로 다시 만든 일정이 있을 때만 만든다.
+ * 생성 건수 자체는 기준으로 쓰지 않는다: 바쁜 아침에는 정상 일정만으로도 10건을 넘는다.
+ */
+export function buildProliferationAlert(
+    recreatedEventIds: string[],
+    totalCreated: number
+): { title: string; description: string; color: number } | null {
+    if (recreatedEventIds.length === 0) return null;
+    const shown = recreatedEventIds.slice(0, 5).join(", ");
+    const more = recreatedEventIds.length > 5 ? ` 외 ${recreatedEventIds.length - 5}건` : "";
+    return {
+        title: "🚨 [긴급] 캘린더 동기화 예약 증식 의심",
+        description: `이미 예약이 있는 일정 **${recreatedEventIds.length}건**을 이번 동기화(30분 주기)에서 새 예약으로 다시 만들었습니다(이번 주기 새 예약 ${totalCreated}건).\n중복 판별이 기존 예약을 못 찾아 같은 일정을 주기마다 덮어쓰는 증식일 수 있습니다. 일정 ID: ${shown}${more}\nCloud Logging에서 "Re-created existing reservation"으로 차량을 찾아 점검하세요.`,
+        color: 16711680,
+    };
+}
 
 /**
  * 단일 차량 구글 캘린더 동기화 핵심 로직
@@ -324,6 +344,11 @@ export async function syncSingleVehicleCalendar(
     reads: number;
     /** 캘린더 지문이 같아 예약 조회를 건너뛰었는지 */
     skippedUnchanged: boolean;
+    /**
+     * '새 예약'으로 만들었는데 같은 문서(문서 ID = 캘린더 일정 ID)가 이미 있던 일정.
+     * 중복 판별이 기존 예약을 못 찾아 같은 일정을 주기마다 다시 쓰는 증식 버그의 신호다.
+     */
+    recreatedEventIds: string[];
 }> {
     const calendarId = vehicleData.googleCalendarId as string;
     const vehicleName = (vehicleData.displayName as string) || "";
@@ -335,16 +360,17 @@ export async function syncSingleVehicleCalendar(
     let skippedDup = 0;
     let reads = 0;
     const skippedUnchanged = false;
+    const recreatedEventIds: string[] = [];
 
     if (!await isGoogleCalendarEnabled(organizationId, orgFlagCache)) {
         logger.info("Vehicle " + vehicleName + "(" + vehicleId + "): organization calendar feature disabled, skip");
-        return { created, updated, cancelled, skippedDup, reads, skippedUnchanged };
+        return { created, updated, cancelled, skippedDup, reads, skippedUnchanged, recreatedEventIds };
     }
 
     // 유효하지 않은 캘린더 ID 건너뛰기 (@ 포함 필수)
     if (!calendarId || !calendarId.includes("@")) {
         logger.info("Vehicle " + vehicleName + "(" + vehicleId + "): invalid calendar ID, skip");
-        return { created, updated, cancelled, skippedDup, reads, skippedUnchanged };
+        return { created, updated, cancelled, skippedDup, reads, skippedUnchanged, recreatedEventIds };
     }
 
     // 이 캘린더가 이 기관에 귀속된 것인지 확인한다. 이 검사가 없으면 관리자가 적어 넣은
@@ -355,7 +381,7 @@ export async function syncSingleVehicleCalendar(
         cache: bindingCache,
     })) {
         logger.info("Vehicle " + vehicleName + "(" + vehicleId + "): calendar not bound to this organization, skip");
-        return { created, updated, cancelled, skippedDup, reads, skippedUnchanged };
+        return { created, updated, cancelled, skippedDup, reads, skippedUnchanged, recreatedEventIds };
     }
 
     // 조회 범위: 오늘 기준 -1일 ~ +7일
@@ -386,7 +412,7 @@ export async function syncSingleVehicleCalendar(
     // 캘린더가 직전 전체 동기화 이후 그대로면 Firestore는 볼 것도 바꿀 것도 없다.
     const fingerprint = computeCalendarFingerprint(calendarEvents, vehicleData, getKSTDateString(now));
     if (options.skipIfUnchanged && vehicleData.calendarSyncFingerprint === fingerprint) {
-        return { created, updated, cancelled, skippedDup, reads, skippedUnchanged: true };
+        return { created, updated, cancelled, skippedDup, reads, skippedUnchanged: true, recreatedEventIds };
     }
 
     // 2. 해당 차량의 기존 예약 조회 (UTC/KST 시간대 오류를 피하기 위해 조회 범위를 하루씩 넉넉히 잡습니다)
@@ -544,7 +570,17 @@ export async function syncSingleVehicleCalendar(
 
             reservationData.createdAt = FieldValue.serverTimestamp();
             // [원천 차단] 예약 생성 시 임의의 난수 ID 대신 구글 캘린더 이벤트 ID를 문서 ID로 고정하여 절대 중복 생성되지 않게 함
-            await db.collection("reservations").doc(calEvent.id).set(reservationData);
+            const reservationRef = db.collection("reservations").doc(calEvent.id);
+            // [증식 감시] 문서 ID가 고정이라 같은 일정의 예약이 두 건 생기지는 않는다. 대신 위 중복 판별이
+            // 기존 예약을 못 찾으면(calendarEventId가 빠진 문서 등) 같은 문서를 주기마다 다시 덮어쓴다 —
+            // 사용자가 고친 내용이 되돌아가는 증식 버그다. 새로 만들 때만 1회 읽어 그 신호를 남긴다.
+            const priorSnap = await reservationRef.get();
+            reads += 1;
+            if (priorSnap.exists) {
+                recreatedEventIds.push(calEvent.id);
+                logger.warn("[" + vehicleName + "] Re-created existing reservation for calendarEventId: " + calEvent.id);
+            }
+            await reservationRef.set(reservationData);
             globalProcessedEventIds.add(calEvent.id);
             created++;
             logger.info("[" + vehicleName + "] New reservation: " + calEvent.summary + " (" + calEvent.id + ")");
@@ -617,7 +653,7 @@ export async function syncSingleVehicleCalendar(
         await db.collection("vehicles").doc(vehicleId).update({ calendarSyncFingerprint: fingerprint });
     }
 
-    return { created, updated, cancelled, skippedDup, reads, skippedUnchanged };
+    return { created, updated, cancelled, skippedDup, reads, skippedUnchanged, recreatedEventIds };
 }
 
 /**

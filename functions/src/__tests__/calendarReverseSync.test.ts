@@ -17,6 +17,8 @@ const mockMembersGet = jest.fn();
 const mockOrganizationGet = jest.fn();
 const mockCalendarBindingGet = jest.fn();
 const mockCalendarBindingCreate = jest.fn();
+// 새 예약 직전의 문서 존재 확인(증식 감시) — 기본은 없음
+const mockReservationDocGet = jest.fn().mockResolvedValue({ exists: false });
 
 jest.mock('firebase-admin/firestore', () => ({
     getFirestore: () => ({
@@ -36,7 +38,7 @@ jest.mock('firebase-admin/firestore', () => ({
             q.where = () => q;
             q.limit = () => { q._limited = true; return q; };
             q.get = async () => (q._limited ? mockDoubleCheckGet() : mockReservationsQueryGet());
-            q.doc = () => ({ set: mockSet, update: mockUpdate });
+            q.doc = () => ({ set: mockSet, update: mockUpdate, get: mockReservationDocGet });
             return q;
         },
     }),
@@ -67,7 +69,7 @@ jest.mock('../services/calendar/calendarSync', () => {
 });
 
 import { parseEventToReservation, matchMemberByName } from '../services/calendar/calendarSync';
-import { syncSingleVehicleCalendar, computeCalendarFingerprint, createCachedEventLister } from '../handlers/scheduled/calendarSchedule';
+import { syncSingleVehicleCalendar, computeCalendarFingerprint, createCachedEventLister, buildProliferationAlert } from '../handlers/scheduled/calendarSchedule';
 import { getKSTDateString } from '../utils/kstDate';
 
 // ── 픽스처 ──
@@ -327,7 +329,7 @@ describe('syncSingleVehicleCalendar — reservedByName 폴백 체인', () => {
 
         const result = await syncSingleVehicleCalendar('veh-1', VEHICLE);
 
-        expect(result).toEqual({ created: 0, updated: 0, cancelled: 0, skippedDup: 0, reads: 0, skippedUnchanged: false });
+        expect(result).toEqual({ created: 0, updated: 0, cancelled: 0, skippedDup: 0, reads: 0, skippedUnchanged: false, recreatedEventIds: [] });
         // 캘린더 API 호출 자체가 없어야 한다 (요청을 보내면 이미 늦다)
         expect(mockListCalendarEvents).not.toHaveBeenCalled();
         expect(mockSet).not.toHaveBeenCalled();
@@ -338,7 +340,7 @@ describe('syncSingleVehicleCalendar — reservedByName 폴백 체인', () => {
 
         const result = await syncSingleVehicleCalendar('veh-1', VEHICLE);
 
-        expect(result).toEqual({ created: 0, updated: 0, cancelled: 0, skippedDup: 0, reads: 0, skippedUnchanged: false });
+        expect(result).toEqual({ created: 0, updated: 0, cancelled: 0, skippedDup: 0, reads: 0, skippedUnchanged: false, recreatedEventIds: [] });
         expect(mockListCalendarEvents).not.toHaveBeenCalled();
     });
 
@@ -350,7 +352,7 @@ describe('syncSingleVehicleCalendar — reservedByName 폴백 체인', () => {
 
         const result = await syncSingleVehicleCalendar('veh-1', VEHICLE);
 
-        expect(result).toEqual({ created: 0, updated: 0, cancelled: 0, skippedDup: 0, reads: 0, skippedUnchanged: false });
+        expect(result).toEqual({ created: 0, updated: 0, cancelled: 0, skippedDup: 0, reads: 0, skippedUnchanged: false, recreatedEventIds: [] });
         expect(mockListCalendarEvents).not.toHaveBeenCalled();
         expect(mockSet).not.toHaveBeenCalled();
     });
@@ -411,7 +413,7 @@ describe('syncSingleVehicleCalendar — 변경 없는 캘린더 건너뛰기', (
 
         const result = await syncSingleVehicleCalendar('veh-1', vehicle, new Set(), undefined, undefined, { skipIfUnchanged: true });
 
-        expect(result).toEqual({ created: 0, updated: 0, cancelled: 0, skippedDup: 0, reads: 0, skippedUnchanged: true });
+        expect(result).toEqual({ created: 0, updated: 0, cancelled: 0, skippedDup: 0, reads: 0, skippedUnchanged: true, recreatedEventIds: [] });
         expect(mockReservationsQueryGet).not.toHaveBeenCalled();
         expect(mockSet).not.toHaveBeenCalled();
         expect(mockUpdate).not.toHaveBeenCalled();
@@ -448,13 +450,13 @@ describe('syncSingleVehicleCalendar — 변경 없는 캘린더 건너뛰기', (
     });
 
     it('빈 결과 쿼리도 1건으로 세어 읽기 수를 집계한다', async () => {
-        // 기간 쿼리(빈 결과 1) + 더블체크(빈 결과 1) + 프로필 조회(1)
+        // 기간 쿼리(빈 결과 1) + 더블체크(빈 결과 1) + 새 예약 문서 존재 확인(1, 증식 감시) + 프로필 조회(1)
         mockGetUserByEmail.mockResolvedValue({ uid: 'uid-1', displayName: undefined });
         mockUserProfileGet.mockResolvedValue({ exists: true, data: () => ({ name: '프로필이름' }) });
 
         const result = await syncSingleVehicleCalendar('veh-1', VEHICLE);
 
-        expect(result.reads).toBe(3);
+        expect(result.reads).toBe(4);
     });
 });
 
@@ -566,5 +568,62 @@ describe('syncSingleVehicleCalendar — 이벤트 조회 주입', () => {
         await syncSingleVehicleCalendar('veh-1', VEHICLE, new Set(), undefined, undefined, { listEvents: listEvents as never });
 
         expect(listEvents).not.toHaveBeenCalled();
+    });
+});
+
+// 2026-12-08 9시: 출근한 직원들이 올린 서로 다른 일정 10건으로 '생성 10건 이상' 경보가 울렸다(전부 정상).
+// 예약 문서 ID가 일정 ID라 같은 일정의 예약이 두 건 생기지는 않으므로, 증식은 '이미 있는 예약을
+// 새로 만들기'로 드러난다. 그것만 잡는다.
+describe('syncSingleVehicleCalendar — 증식 감시(이미 있던 예약을 다시 만들기)', () => {
+    beforeEach(() => {
+        jest.clearAllMocks();
+        jest.spyOn(console, 'log').mockImplementation();
+        jest.spyOn(console, 'error').mockImplementation();
+        mockReservationsQueryGet.mockResolvedValue({ docs: [], empty: true });
+        mockDoubleCheckGet.mockResolvedValue({ docs: [], empty: true });
+        mockListCalendarEvents.mockResolvedValue([makeEvent()]);
+        mockOrganizationGet.mockResolvedValue({ exists: true, data: () => ({}) });
+        mockCalendarBindingGet.mockResolvedValue({ exists: true, data: () => ({ organizationId: 'org-1' }) });
+        mockMembersGet.mockResolvedValue({ docs: [] });
+        mockGetUserByEmail.mockResolvedValue({ uid: 'uid-1', displayName: '김직원' });
+    });
+    afterEach(() => jest.restoreAllMocks());
+
+    it('처음 보는 일정이면 증식으로 보지 않는다', async () => {
+        const result = await syncSingleVehicleCalendar('veh-1', VEHICLE);
+
+        expect(result.created).toBe(1);
+        expect(result.recreatedEventIds).toEqual([]);
+    });
+
+    it('중복 판별을 지나쳤는데 같은 문서가 이미 있으면 그 일정 ID를 남긴다(저장은 종전대로)', async () => {
+        mockReservationDocGet.mockResolvedValueOnce({ exists: true });
+
+        const result = await syncSingleVehicleCalendar('veh-1', VEHICLE);
+
+        expect(result.recreatedEventIds).toEqual([makeEvent().id]);
+        expect(mockSet).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe('buildProliferationAlert', () => {
+    it('다시 만든 일정이 없으면 새 예약이 많아도 알리지 않는다', () => {
+        expect(buildProliferationAlert([], 10)).toBeNull();
+        expect(buildProliferationAlert([], 50)).toBeNull();
+    });
+
+    it('다시 만든 일정이 하나라도 있으면 건수와 일정 ID로 알린다', () => {
+        const alert = buildProliferationAlert(['evt-1'], 1);
+
+        expect(alert?.title).toContain('증식 의심');
+        expect(alert?.description).toContain('**1건**');
+        expect(alert?.description).toContain('evt-1');
+    });
+
+    it('일정 ID는 다섯 개까지만 적고 나머지는 개수로 줄인다', () => {
+        const alert = buildProliferationAlert(['a', 'b', 'c', 'd', 'e', 'f', 'g'], 7);
+
+        expect(alert?.description).toContain('a, b, c, d, e 외 2건');
+        expect(alert?.description).not.toContain('f,');
     });
 });
