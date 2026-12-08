@@ -71,6 +71,8 @@ test.describe('기관 사용 신청 플로우', () => {
             await phoneInput.fill('01012345678');
             await expect(phoneInput).toHaveValue('010-1234-5678', { timeout: 1000 });
         }).toPass({ timeout: 10000 });
+        // 초대 코드 알림톡은 이 번호로 가므로 휴대폰 번호를 권하는 안내가 붙어 있어야 한다
+        await expect(phoneInput).toHaveAccessibleDescription(/카카오톡을 쓰는 휴대폰 번호/);
     });
 
     test('돌아가기 버튼이 작동한다', async ({ page }) => {
