@@ -1,19 +1,22 @@
 /**
- * OrgMemberTable — 기관 멤버 목록 테이블 (역할 변경·제거)
+ * OrgMemberTable — 기관 멤버 목록 테이블 (역할 변경·제거·마지막 접속)
  */
 import { memo } from 'react';
 import type { User, UserRole } from '../../../types/user';
+import { formatLastActive, type MemberLastActiveMap } from '../../../lib/orgMemberActivity';
 
 interface Props {
     members: User[];
     orgId: string;
     changingRole: string | null;
     loadingMembers: boolean;
+    /** 마지막 접속 — undefined는 불러오는 중, 'error'는 불러오기 실패 */
+    lastActive?: MemberLastActiveMap | 'error';
     onRoleChange: (member: User, orgId: string, newRole: UserRole) => void;
     onRemoveMember: (member: User, orgId: string) => void;
 }
 
-export default memo(function OrgMemberTable({ members, orgId, changingRole, loadingMembers, onRoleChange, onRemoveMember }: Props) {
+export default memo(function OrgMemberTable({ members, orgId, changingRole, loadingMembers, lastActive, onRoleChange, onRemoveMember }: Props) {
     // 익명 계정 필터링 (이름이 없거나 '-'인 계정 제외)
     const visibleMembers = members.filter(m => m.name && m.name !== '-');
 
@@ -48,6 +51,7 @@ export default memo(function OrgMemberTable({ members, orgId, changingRole, load
                         <th className="text-left py-2.5 px-5 font-medium">이름</th>
                         <th className="text-left py-2.5 px-5 font-medium">이메일</th>
                         <th className="text-left py-2.5 px-5 font-medium">구분</th>
+                        <th className="text-left py-2.5 px-5 font-medium whitespace-nowrap" title="앱을 마지막으로 연 시각 (1시간 단위)">마지막 접속</th>
                         <th className="text-center py-2.5 px-3 font-medium w-16">관리</th>
                     </tr>
                 </thead>
@@ -67,6 +71,7 @@ export default memo(function OrgMemberTable({ members, orgId, changingRole, load
                                     <option value="employee">직원</option>
                                 </select>
                             </td>
+                            <LastActiveCell lastActive={lastActive} uid={member.id} />
                             <td className="py-2.5 px-3 text-center">
                                 <button
                                     onClick={() => onRemoveMember(member, orgId)}
@@ -86,3 +91,22 @@ export default memo(function OrgMemberTable({ members, orgId, changingRole, load
         </div>
     );
 });
+
+function LastActiveCell({ lastActive, uid }: { lastActive: Props['lastActive']; uid: string }) {
+    const base = 'py-2.5 px-5 whitespace-nowrap text-xs';
+    if (lastActive === undefined) {
+        return <td className={`${base} text-surface-400 dark:text-surface-500`}>불러오는 중…</td>;
+    }
+    if (lastActive === 'error') {
+        return <td className={`${base} text-surface-400 dark:text-surface-500`} title="마지막 접속을 불러오지 못했습니다">-</td>;
+    }
+    const { label, title, stale } = formatLastActive(lastActive[uid]);
+    return (
+        <td
+            className={`${base} ${stale ? 'text-amber-600 dark:text-amber-400' : 'text-surface-500 dark:text-surface-400'}`}
+            title={title}
+        >
+            {label}
+        </td>
+    );
+}

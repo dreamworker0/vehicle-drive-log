@@ -62,6 +62,15 @@ const FUNCTIONS: FunctionEntry[] = [
     params: '{ orgId: string }',
     returns: '{ url: string }',
   },
+  {
+    name: 'getOrgMemberActivity',
+    type: 'onCall',
+    file: 'handlers/callable/getOrgMemberActivity.ts',
+    description: '기관 관리 화면의 멤버별 마지막 접속 시각. Firebase Auth의 로그인·토큰 갱신 시각 중 늦은 값을 돌려준다(새 저장 없음, 1시간 단위 정확도).',
+    auth: 'superAdmin 전용',
+    params: '{ orgId: string }',
+    returns: '{ lastActive: Record<uid, ISO 문자열 | null> }',
+  },
 
   // ── 예약 ──
   {

@@ -2,9 +2,9 @@
 
 > **자동 생성 문서** — `scripts/generate-functions-doc.ts`로 생성됨
 >
-> 마지막 업데이트: 2026. 12. 2. 오전 10:22:56
+> 마지막 업데이트: 2026. 12. 8. 오후 12:45:22
 >
-> 총 함수 수: **84개**
+> 총 함수 수: **85개**
 
 ---
 
@@ -23,7 +23,7 @@
 
 ## 📞 onCall (클라이언트 직접 호출)
 
-> 총 44개
+> 총 45개
 
 ### `ocrDashboard`
 
@@ -54,6 +54,16 @@
 | **인증** | superAdmin 전용 |
 | **요청 파라미터** | `{ orgId: string }` |
 | **반환값** | `{ url: string }` |
+
+### `getOrgMemberActivity`
+
+| 항목 | 내용 |
+|------|------|
+| **파일** | `functions/src/handlers/callable/getOrgMemberActivity.ts` |
+| **설명** | 기관 관리 화면의 멤버별 마지막 접속 시각. Firebase Auth의 로그인·토큰 갱신 시각 중 늦은 값을 돌려준다(새 저장 없음, 1시간 단위 정확도). |
+| **인증** | superAdmin 전용 |
+| **요청 파라미터** | `{ orgId: string }` |
+| **반환값** | `{ lastActive: Record<uid, ISO 문자열 | null> }` |
 
 ### `createReservationSafe`
 

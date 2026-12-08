@@ -205,3 +205,6 @@ export { listSlackIntegrations } from "./handlers/callable/listSlackIntegrations
 // (GET /api/v1/vehicles, firebase.json 재작성) + 설정 화면의 키 상태 조회·발급·폐기
 export { vehicleStatusApi } from "./handlers/https/vehicleStatusApi";
 export { manageExternalApiKey } from "./handlers/callable/manageExternalApiKey";
+
+// 기관 관리 — 멤버별 마지막 접속 시각 (Firebase Auth 기록, superAdmin 전용)
+export { getOrgMemberActivity } from "./handlers/callable/getOrgMemberActivity";

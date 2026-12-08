@@ -13,6 +13,7 @@ import OrgMemberTable from './orgCard/OrgMemberTable';
 import OrgRestoreForm from './orgCard/OrgRestoreForm';
 import type { Organization } from '../../types';
 import type { User, UserRole } from '../../types/user';
+import type { MemberLastActiveMap } from '../../lib/orgMemberActivity';
 
 interface OrgCardProps {
     org: Organization;
@@ -21,6 +22,7 @@ interface OrgCardProps {
     isExpanded: boolean;
     changingRole: string | null;
     loadingMembers: boolean;
+    lastActive?: MemberLastActiveMap | 'error';
     onToggle: (orgId: string) => void;
     onDelete: (org: Organization) => void;
     onEditOrg: (orgId: string, updates: { name: string; address: string }) => Promise<void>;
@@ -31,7 +33,7 @@ interface OrgCardProps {
 
 
 export default memo(function OrgCard({
-    org, members, memberCount, isExpanded, changingRole, loadingMembers,
+    org, members, memberCount, isExpanded, changingRole, loadingMembers, lastActive,
     onToggle, onDelete, onEditOrg, onRoleChange, onRemoveMember, onRestoreUser,
 }: OrgCardProps) {
     const [editing, setEditing] = useState(false);
@@ -195,6 +197,7 @@ export default memo(function OrgCard({
                             orgId={org.id}
                             changingRole={changingRole}
                             loadingMembers={loadingMembers}
+                            lastActive={lastActive}
                             onRoleChange={onRoleChange}
                             onRemoveMember={onRemoveMember}
                         />
