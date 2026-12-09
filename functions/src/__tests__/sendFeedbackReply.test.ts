@@ -116,6 +116,22 @@ describe('sendFeedbackReply', () => {
             expect(mockCreateInAppNotification.mock.calls[0][3]).toBe(long);
         });
 
+        it('마크다운 답변: 푸시는 기호를 걷은 글자, 앱 알림은 원문, 이메일은 서식으로 보낸다', async () => {
+            feedback({ status: 'unread', authorUid: 'u1', userEmail: 'u1@example.com' });
+            const md = ['**반영했습니다.**', '- 첫째', '- [안내](https://example.com/a)'].join('\n');
+            await call({ feedbackId: 'f1', replyText: md });
+
+            // 푸시는 서식을 그리지 못한다 — 별표·대괄호가 그대로 보이면 안 된다
+            expect(mockSendPushToUser.mock.calls[0][1].body).toBe(['반영했습니다.', '• 첫째', '• 안내'].join('\n'));
+            // 앱 알림은 원문 — 종 모양 화면이 같은 규칙으로 그린다
+            expect(mockCreateInAppNotification.mock.calls[0][3]).toBe(md);
+            const { html } = mockSendMail.mock.calls[0][0];
+            expect(html).toContain('<strong>반영했습니다.</strong>');
+            expect(html).toContain('<li style="margin:2px 0;">첫째</li>');
+            expect(html).toContain('href="https://example.com/a"');
+            expect(html).not.toContain('**');
+        });
+
         it('비회원 문의(public-inquiry)는 앱 알림 없이 이메일만 보낸다', async () => {
             feedback({ status: 'unread', authorUid: 'public-inquiry', authorEmail: 'guest@example.com' });
             await call({ feedbackId: 'f1', replyText: '답변' });

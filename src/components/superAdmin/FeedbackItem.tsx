@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { formatTimestampFull } from '../../lib/dateUtils';
 import type { Feedback } from '../../types';
+import MarkdownText from '../common/MarkdownText';
+import { markdownToPlainText } from '../../lib/miniMarkdown';
 
 interface FeedbackItemProps {
     fb: Feedback;
@@ -77,8 +79,9 @@ export default function FeedbackItem({
                                 )}
                             </div>
                         )}
+                        {/* 목록 요약은 기호를 걷어낸 글자로 — 두 줄로 잘리는 곳에 **·- 가 그대로 보이지 않게 */}
                         <p className={`text-sm text-surface-600 dark:text-surface-400 ${isExpanded ? '' : 'line-clamp-2'}`}>
-                            {fb.message}
+                            {markdownToPlainText(fb.message || '')}
                         </p>
                         <div className="flex items-center gap-3 mt-2 text-xs text-surface-500 dark:text-surface-400">
                             <span>{formatTimestampFull(fb.createdAt) || '-'}</span>
@@ -151,9 +154,7 @@ export default function FeedbackItem({
             {/* 확장된 내용 */}
             {isExpanded && (
                 <div className="border-t border-surface-100 dark:border-surface-700 bg-surface-50/50 dark:bg-surface-800/50 p-4 animate-slide-down">
-                    <div className="text-sm text-surface-700 dark:text-surface-300 whitespace-pre-wrap mb-4">
-                        {fb.message}
-                    </div>
+                    <MarkdownText text={fb.message || ''} className="text-sm text-surface-700 dark:text-surface-300 mb-4" />
 
                     {/* 첨부 이미지 */}
                     {fb.imageUrls && fb.imageUrls.length > 0 && (
@@ -195,9 +196,10 @@ export default function FeedbackItem({
                                         </span>
                                     )}
                                 </div>
-                                <div className="text-sm text-surface-700 dark:text-surface-300 whitespace-pre-wrap bg-accent-50/50 dark:bg-accent-900/10 rounded-xl p-3 border border-accent-200/50 dark:border-accent-800/30">
-                                    {fb.reply}
-                                </div>
+                                <MarkdownText
+                                    text={fb.reply || ''}
+                                    className="text-sm text-surface-700 dark:text-surface-300 bg-accent-50/50 dark:bg-accent-900/10 rounded-xl p-3 border border-accent-200/50 dark:border-accent-800/30"
+                                />
                             </div>
                         ) : (
                             /* 미답변 — 답변 작성 + 발송 */
@@ -212,7 +214,21 @@ export default function FeedbackItem({
                                     onChange={(e) => setReplyText(e.target.value)}
                                     className="w-full min-h-[200px] p-3 rounded-xl border border-surface-200 dark:border-surface-600 bg-white dark:bg-surface-700 text-sm md:text-base text-surface-700 dark:text-surface-300 resize-y focus:ring-2 focus:ring-primary-300 dark:focus:ring-primary-700 focus:border-transparent transition-all"
                                     placeholder="답변을 작성하세요..."
+                                    aria-describedby={`reply-help-${fb.id}`}
                                 />
+                                {/* 답변은 직원 앱 알림·이메일에서 같은 규칙(shared/miniMarkdown)으로 그려진다 */}
+                                <p id={`reply-help-${fb.id}`} className="text-xs text-surface-500 dark:text-surface-400 mt-1">
+                                    마크다운을 쓸 수 있어요: **굵게**, *기울임*, - 목록, 1. 번호 목록, # 제목, &gt; 인용, [글자](주소)
+                                </p>
+                                {replyText.trim() && (
+                                    <div className="mt-3">
+                                        <p className="text-xs font-semibold text-surface-500 dark:text-surface-400 mb-1">미리보기 — 직원에게 이렇게 보여요</p>
+                                        <MarkdownText
+                                            text={replyText}
+                                            className="text-sm text-surface-700 dark:text-surface-300 bg-white dark:bg-surface-700/50 rounded-xl p-3 border border-dashed border-surface-200 dark:border-surface-600"
+                                        />
+                                    </div>
+                                )}
 
                                 {/* 에러 메시지 */}
                                 {replyError && sendingReply === fb.id && (

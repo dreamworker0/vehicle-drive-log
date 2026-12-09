@@ -8,6 +8,7 @@ import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { sendPushToUser, createInAppNotification } from "../../services/alimtalk/sendNotification";
 import { requireSuperAdmin, escapeHtml } from "../../utils/helpers";
+import { renderMarkdownEmailHtml, markdownToPlainText } from "../../utils/miniMarkdown";
 import { createGmailTransporter, isGmailConfigured, systemMailFrom } from "../../core/mailer";
 import { GMAIL_APP_PASSWORD } from "../../core/params";
 import * as logger from "firebase-functions/logger";
@@ -66,10 +67,12 @@ export const sendFeedbackReply = onCall(
         const targetEmail = feedbackData.userEmail || feedbackData.authorEmail;
 
         if (targetUid && targetUid !== "public-inquiry") {
-            // 답변 미리보기 (알림에 표시할 짧은 텍스트)
-            const previewText = replyText.trim().length > 80
-                ? replyText.trim().slice(0, 80) + "..."
-                : replyText.trim();
+            // 답변 미리보기 (푸시에 표시할 짧은 텍스트). 답변은 마크다운이라 기호를 걷어 낸다 —
+            // 푸시는 서식을 그리지 못해 **·# 가 그대로 보인다. 앱 알림에는 원문을 두고 화면이 그린다.
+            const plainReply = markdownToPlainText(replyText.trim());
+            const previewText = plainReply.length > 80
+                ? plainReply.slice(0, 80) + "..."
+                : plainReply;
 
             // FCM 푸시 알림
             await sendPushToUser(targetUid, {
@@ -113,7 +116,7 @@ export const sendFeedbackReply = onCall(
                                     
                                     <div style="background: white; border: 1px solid #E2E8F0; border-radius: 8px; padding: 16px; margin: 16px 0;">
                                         <p style="color: #64748B; font-size: 14px; margin: 0 0 8px; font-weight: bold;">관리자 답변</p>
-                                        <p style="color: #1E293B; font-size: 15px; margin: 0; white-space: pre-wrap;">${escapeHtml(replyText.trim())}</p>
+                                        <div style="color: #1E293B; font-size: 15px; line-height: 1.6;">${renderMarkdownEmailHtml(replyText.trim())}</div>
                                     </div>
 
                                     <p style="color: #475569; font-size: 14px;">본 서비스 발전을 위해 남겨주신 의견에 깊이 감사드립니다.</p>

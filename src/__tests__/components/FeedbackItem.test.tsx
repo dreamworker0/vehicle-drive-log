@@ -53,3 +53,29 @@ describe('FeedbackItem — 답변 작성', () => {
         expect(onSendReply).toHaveBeenCalledWith('fb1', '반영했습니다.');
     });
 });
+
+describe('FeedbackItem — 마크다운', () => {
+    it('질문을 마크다운으로 그리고, 요약 줄에는 기호 없이 보인다', () => {
+        const fb = { ...legacyFeedback, message: ['**급해요**', '- 예약 화면'].join('\n') } as Feedback;
+        const { container } = render(<FeedbackItem {...baseProps} fb={fb} />);
+        expect(container.querySelector('strong')?.textContent).toBe('급해요');
+        expect(container.querySelector('ul li')?.textContent).toBe('예약 화면');
+        // 요약 줄은 기호를 걷은 글자 (답변 칸 아래 안내문에는 **굵게** 예시가 있어 전체 글로는 보지 않는다)
+        expect(container.textContent).not.toContain('**급해요');
+        expect(container.textContent).toContain('• 예약 화면');
+    });
+
+    it('답변을 쓰면 직원에게 보일 모습을 미리 보여 준다', () => {
+        render(<FeedbackItem {...baseProps} fb={legacyFeedback} />);
+        expect(screen.queryByText(/미리보기/)).toBeNull();
+        fireEvent.change(screen.getByLabelText(/답변 작성/), { target: { value: '**반영했습니다.**' } });
+        expect(screen.getByText(/미리보기/)).toBeInTheDocument();
+        expect(screen.getByText('반영했습니다.').tagName).toBe('STRONG');
+    });
+
+    it('발송된 답변을 마크다운으로 그린다', () => {
+        const fb = { ...legacyFeedback, status: 'resolved', reply: ['1. 첫째', '2. 둘째'].join('\n') } as Feedback;
+        const { container } = render(<FeedbackItem {...baseProps} fb={fb} />);
+        expect(container.querySelectorAll('ol li')).toHaveLength(2);
+    });
+});
