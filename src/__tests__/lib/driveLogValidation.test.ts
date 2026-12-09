@@ -31,6 +31,14 @@ describe('운행일지 폼 유효성 검증', () => {
         expect(result.message).toBe('목적지를 입력해주세요.');
     });
 
+    it('운행 목적은 기관이 필수로 정했을 때만 막는다', () => {
+        expect(validateDriveLogForm({ ...validForm, purpose: ' ' }).valid).toBe(true);
+        const result = validateDriveLogForm({ ...validForm, purpose: ' ' }, { purposeRequired: true });
+        expect(result.valid).toBe(false);
+        expect(result.message).toMatch(/운행 목적을 입력해주세요/);
+        expect(validateDriveLogForm({ ...validForm, purpose: '은행 방문' }, { purposeRequired: true }).valid).toBe(true);
+    });
+
     it('Km 빈값 시 에러를 반환한다', () => {
         const result = validateDriveLogForm({ ...validForm, startKm: '' });
         expect(result.valid).toBe(false);

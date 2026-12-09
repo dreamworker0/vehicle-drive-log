@@ -27,7 +27,7 @@ import { useDriveLogSubmit } from './driveLogForm/useDriveLogSubmit';
 import { safeAdminReturnPath } from './driveLogForm/returnPath';
 
 export default function useDriveLogForm() {
-    const { user, userData, orgSites } = useAuth();
+    const { user, userData, orgSites, orgFeatures } = useAuth();
     const location = useLocation();
     const { showToast } = useToast();
     const { runWithRetry } = useRetry();
@@ -227,7 +227,7 @@ export default function useDriveLogForm() {
         externalPassengerNames, setExternalPassengerNames,
         selectedCoDrivers, setSelectedCoDrivers, externalCoDriverNames, setExternalCoDriverNames,
         setFavorites, setShowFavSave, setFavName, setSuccess,
-        isElectric, isRetroactive, isEditMode, editLog, editReturnTo, reservationData, hipassCard, favName,
+        isElectric, purposeRequired: orgFeatures.purposeRequired, isRetroactive, isEditMode, editLog, editReturnTo, reservationData, hipassCard, favName,
         showToast, runWithRetry, startTransition, ocrSuccess: ocr.ocrSuccess, ocrRecognizedKm: ocr.ocrRecognizedKm,
         lastDriveLog, nextDriveLog, setLastDriveLog,
         // 출발지가 매번 바뀌는 차량은 운전자가 폼에서 고른 값을 기록한다.

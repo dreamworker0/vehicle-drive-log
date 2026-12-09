@@ -48,6 +48,8 @@ export interface OrgFeatures {
     externalApi: boolean;
     /** 시각 칸을 숫자만 치는 24시간제 칸으로 그린다 (opt-in — 미설정이면 꺼짐, 기기 기본 시각 입력) */
     time24h: boolean;
+    /** 운행 목적 필수 (opt-in — 미설정이면 꺼짐). 운행일지·예약·바로 운행에서 목적을 비워 두면 저장하지 않는다 */
+    purposeRequired: boolean;
     /** 운전자(대표·공동): 목록 직접 선택 허용 */
     driverAllowList: boolean;
     /** 운전자(대표·공동): 검색 선택 허용. 둘 다 켜지면 후보 8명 기준 자동 전환 */
@@ -78,6 +80,8 @@ export const ALL_FEATURES_ON: OrgFeatures = {
     externalApi: true,
     // 기능이 아니라 표시 방식이다 — '전부 켜짐'에서도 지금 화면(기기 기본 시각 입력)을 유지한다
     time24h: false,
+    // 입력을 강제하는 규칙이다 — '전부 켜짐'에서도 기관이 고르기 전까지는 강제하지 않는다
+    purposeRequired: false,
     driverAllowList: true,
     driverAllowSearch: true,
     quickDrive: true,
@@ -88,7 +92,7 @@ type OrgFeatureFields = Pick<
     'hipassEnabled' | 'maintenanceEnabled' | 'maintenanceEmployeeAccess' | 'allowedUsersEnabled' | 'googleCalendarEnabled'
     | 'driverSelectionEnabled' | 'coDriverEnabled' | 'passengerEnabled'
     | 'passengerAllowList' | 'passengerAllowSearch' | 'passengerAllowCount' | 'reservationPassengerEnabled'
-    | 'refuelFlagEnabled' | 'externalLoanEnabled' | 'externalApiEnabled' | 'time24hEnabled'
+    | 'refuelFlagEnabled' | 'externalLoanEnabled' | 'externalApiEnabled' | 'time24hEnabled' | 'purposeRequiredEnabled'
     | 'driverAllowList' | 'driverAllowSearch'
     | 'requireReservationApproval' | 'quickDriveWithApproval'
 >;
@@ -126,6 +130,8 @@ export function resolveOrgFeatures(org?: Partial<OrgFeatureFields> | null): OrgF
         externalApi: org?.externalApiEnabled === true,
         // 이 줄도 `=== true`다. 켜짐 기본이면 모든 기관의 시각 칸 모양이 예고 없이 바뀐다.
         time24h: org?.time24hEnabled === true,
+        // 이 줄도 `=== true`다. 켜짐 기본이면 목적을 적지 않던 기관의 저장이 갑자기 막힌다.
+        purposeRequired: org?.purposeRequiredEnabled === true,
         driverAllowList: org?.driverAllowList !== false,
         driverAllowSearch: org?.driverAllowSearch !== false,
         // 승인이 꺼진 기관은 바로 운행을 막을 이유가 없다 — 하위 설정이 남아 있어도 무시한다

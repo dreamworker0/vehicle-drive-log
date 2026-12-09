@@ -15,6 +15,8 @@ interface WaypointSectionProps {
     setFavName: (name: string) => void;
     handleFavoriteSelect: (fav: Favorite) => void;
     handleSaveFavorite: () => void;
+    /** 기관이 운행 목적을 필수로 정했는가(설정 › 기능 사용, 기본 꺼짐) */
+    purposeRequired?: boolean;
 }
 
 const WaypointSection = memo(function WaypointSection({
@@ -28,12 +30,35 @@ const WaypointSection = memo(function WaypointSection({
     favName,
     setFavName,
     handleFavoriteSelect,
-    handleSaveFavorite
+    handleSaveFavorite,
+    purposeRequired = false,
 }: WaypointSectionProps) {
+    const purposeField = (
+        <div>
+            <label htmlFor="purpose" className="label">운행 목적{purposeRequired && <> <span className="text-red-500 dark:text-red-400">*</span></>}</label>
+            <input
+                id="purpose"
+                type="text"
+                value={form.purpose}
+                onChange={e => setForm({ ...form, purpose: e.target.value })}
+                className="input min-h-[48px]"
+                placeholder="출장"
+                required={purposeRequired}
+            />
+            <PurposeChips value={form.purpose} onSelect={text => setForm({ ...form, purpose: text })} />
+        </div>
+    );
+
     // 예약 데이터가 있거나 수정 모드이더라도 운행 목적과 행선지를 직접 입력해야 할 때 표시.
     // ⚠️ 출발지·세운 곳은 이 조건에 걸리면 안 되므로 SiteSection으로 분리했다 — 예약이 채우지
     // 못하는 값인데, 예약 → 도착 → 일지가 가장 흔한 경로다.
-    if (reservationData?.vehicleId && !isEditMode) return null;
+    //
+    // 단, 기관이 목적을 필수로 정했는데 예약에 목적이 없으면(설정을 켜기 전에 잡은 예약 등) 목적 칸만
+    // 보인다. 숨기면 저장이 "목적을 입력해주세요"로 막히는데 입력할 자리가 없다.
+    // 판정은 폼 값이 아니라 **예약의 원래 값**으로 한다 — 폼 값으로 하면 한 글자 치는 순간 칸이 사라진다.
+    if (reservationData?.vehicleId && !isEditMode) {
+        return purposeRequired && !reservationData.purpose?.trim() ? purposeField : null;
+    }
 
     // 행선지는 즐겨찾기 선택 등 외부 경로로 채워지므로 빈 값을 방어한다 — 렌더 중 trim()이
     // 터지면 폼 전체가 사라져 운행일지를 아예 쓸 수 없게 된다.
@@ -41,18 +66,7 @@ const WaypointSection = memo(function WaypointSection({
 
     return (
         <div className="space-y-4">
-            <div>
-                <label htmlFor="purpose" className="label">운행 목적</label>
-                <input
-                    id="purpose"
-                    type="text"
-                    value={form.purpose}
-                    onChange={e => setForm({ ...form, purpose: e.target.value })}
-                    className="input min-h-[48px]"
-                    placeholder="출장"
-                />
-                <PurposeChips value={form.purpose} onSelect={text => setForm({ ...form, purpose: text })} />
-            </div>
+            {purposeField}
             <div>
                 <label htmlFor="destination" className="label">행선지</label>
                 <div className="flex items-center gap-1.5">

@@ -88,6 +88,7 @@ export default function useReservationCalendar({ isAdmin = false } = {}) {
             form, selectedDate, currentMonth,
             vehicles, reservations, holidays,
             routeInfo, reservationSource, members,
+            purposeRequired: orgFeatures.purposeRequired,
             editingReservation, editingGroupId, editingRecurringGroupId,
             showToast, confirm,
             setSubmitting, setReservations, resetFormState, setRouteInfo,

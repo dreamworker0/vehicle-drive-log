@@ -25,13 +25,17 @@ export const todayStr = () => {
  */
 export function validateDriveLogForm(
     form: Partial<DriveLogForm>,
-    { isElectric = false } = {}
+    { isElectric = false, purposeRequired = false } = {}
 ) {
     if (!form.vehicleId) {
         return { valid: false, message: '차량을 선택해주세요.' };
     }
     if (!form.destination?.trim()) {
         return { valid: false, message: '목적지를 입력해주세요.' };
+    }
+    // 기관이 [운행 목적 꼭 입력]을 켰을 때만 (설정 › 기능 사용, 기본 꺼짐)
+    if (purposeRequired && !form.purpose?.trim()) {
+        return { valid: false, message: '운행 목적을 입력해주세요. (예: 은행 방문, 도시락 배달)' };
     }
     if (!form.startKm || !form.endKm) {
         return { valid: false, message: '출발 km와 도착 km를 입력해주세요.' };

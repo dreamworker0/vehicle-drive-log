@@ -901,6 +901,57 @@ describe('주유 필요 표시(needsRefuel) 갱신', () => {
     });
 });
 
+describe('주유 필요 표시 — 일지 삭제 시 정리', () => {
+    beforeEach(() => {
+        jest.spyOn(console, 'error').mockImplementation();
+        jest.spyOn(console, 'warn').mockImplementation();
+    });
+    afterEach(() => jest.restoreAllMocks());
+
+    const created = new Date(2026, 6, 20, 11, 38, 39);
+    const after = (ms: number) => new Date(created.getTime() + ms);
+    const del = (data: Record<string, unknown>) => (onDriveLogDeleted as unknown as Function)({
+        data: { data: () => ({ organizationId: ORG, vehicleId: VEH, timestamp: d(20), startKm: 1050, endKm: 1050, distance: 0, createdAt: created, ...data }) },
+        params: { logId: 'R' },
+    });
+
+    it('그 일지가 켠 표시는 일지를 지우면 함께 꺼진다 (2026-12-09 기관 문의)', async () => {
+        seedLogs([], [{ id: VEH, col: 'vehicles', data: { organizationId: ORG, currentKm: 1050, needsRefuel: true, needsRefuelAt: after(400) } }]);
+        await del({ needsRefuel: true });
+        expect(db.__get('vehicles', VEH)).toMatchObject({ needsRefuel: false, needsRefuelAt: 'SERVER_TS' });
+    });
+
+    it('표시하지 않은 일지를 지우면 켜져 있던 표시를 건드리지 않는다', async () => {
+        seedLogs([], [{ id: VEH, col: 'vehicles', data: { organizationId: ORG, currentKm: 1050, needsRefuel: true, needsRefuelAt: after(400) } }]);
+        await del({});
+        expect(db.__get('vehicles', VEH)).toMatchObject({ needsRefuel: true });
+    });
+
+    it('일지 전부터 켜져 있던 표시는 끄지 않는다 — 그 일지가 켠 것이 아니다', async () => {
+        seedLogs([], [{ id: VEH, col: 'vehicles', data: { organizationId: ORG, currentKm: 1050, needsRefuel: true, needsRefuelAt: d(19) } }]);
+        await del({ needsRefuel: true });
+        expect(db.__get('vehicles', VEH)).toMatchObject({ needsRefuel: true, needsRefuelAt: d(19) });
+    });
+
+    it('한참 뒤에 다시 켜진 표시는 끄지 않는다 — 다른 일지나 관리자가 켠 것이다', async () => {
+        seedLogs([], [{ id: VEH, col: 'vehicles', data: { organizationId: ORG, currentKm: 1050, needsRefuel: true, needsRefuelAt: after(6 * 60 * 1000) } }]);
+        await del({ needsRefuel: true });
+        expect(db.__get('vehicles', VEH)).toMatchObject({ needsRefuel: true });
+    });
+
+    it('생성 시각이 없는 옛 일지는 판정할 수 없어 그대로 둔다', async () => {
+        seedLogs([], [{ id: VEH, col: 'vehicles', data: { organizationId: ORG, currentKm: 1050, needsRefuel: true, needsRefuelAt: after(400) } }]);
+        await del({ needsRefuel: true, createdAt: undefined });
+        expect(db.__get('vehicles', VEH)).toMatchObject({ needsRefuel: true });
+    });
+
+    it('다른 기관 차량의 표시는 끄지 않는다', async () => {
+        seedLogs([], [{ id: VEH, col: 'vehicles', data: { organizationId: 'OTHER', currentKm: 1050, needsRefuel: true, needsRefuelAt: after(400) } }]);
+        await del({ needsRefuel: true });
+        expect(db.__get('vehicles', VEH)).toMatchObject({ needsRefuel: true });
+    });
+});
+
 describe('차량 현재 위치(currentSiteId) 갱신', () => {
     beforeEach(() => {
         jest.spyOn(console, 'error').mockImplementation();

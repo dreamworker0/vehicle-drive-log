@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { resolveOrgSites } from '../../lib/orgSites';
+import { resolveOrgFeatures } from '../../lib/orgFeatures';
 import { renderHook, act, waitFor } from '@testing-library/react';
 
 // ── Mocks ──
@@ -41,7 +42,7 @@ vi.mock('../../hooks/useDriveLogOcr', () => ({
 
 const mockUser = { uid: 'testUser', displayName: '테스트', email: 'test@test.com' };
 const mockUserData = { organizationId: 'org1', name: '테스트', role: 'employee' };
-const mockAuthReturn = { user: mockUser, userData: mockUserData, orgSites: resolveOrgSites(null) };
+const mockAuthReturn = { user: mockUser, userData: mockUserData, orgSites: resolveOrgSites(null), orgFeatures: resolveOrgFeatures(null) };
 vi.mock('../../hooks/useAuth', () => ({
     useAuth: () => mockAuthReturn,
 }));

@@ -152,6 +152,7 @@ export default function DriveLogForm() {
                     setFavName={setFavName}
                     handleFavoriteSelect={handleFavoriteSelect}
                     handleSaveFavorite={handleSaveFavorite}
+                    purposeRequired={orgFeatures.purposeRequired && !isEditMode}
                 />
 
                 {/* 3-1. 출발지·세운 곳 — 예약에서 넘어온 일지에서도 반드시 보여야 하므로

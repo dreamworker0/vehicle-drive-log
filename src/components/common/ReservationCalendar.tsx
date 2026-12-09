@@ -144,6 +144,7 @@ export default function ReservationCalendar({ isAdmin = false }: Props) {
                         isAdmin={isAdmin}
                         externalLoanEnabled={orgFeatures.externalLoan}
                         time24h={orgFeatures.time24h}
+                        purposeRequired={orgFeatures.purposeRequired}
                         members={members}
                         getCurrentTimeStr={getCurrentTimeStr}
                         getMinStartTime={getMinStartTime}

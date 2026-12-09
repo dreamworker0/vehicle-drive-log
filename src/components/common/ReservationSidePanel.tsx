@@ -55,6 +55,8 @@ interface Props {
     externalLoanEnabled?: boolean;
     /** 기관 설정 › 24시간제 시각 입력 */
     time24h?: boolean;
+    /** 기관이 운행 목적을 필수로 정했는가 — 목적 칸에 * 표시(검사는 저장 쪽) */
+    purposeRequired?: boolean;
     members?: UserDoc[];
     getCurrentTimeStr: () => string;
     getMinStartTime: () => string;
@@ -116,6 +118,7 @@ export default function ReservationSidePanel({
     isAdmin = false,
     externalLoanEnabled = false,
     time24h = false,
+    purposeRequired = false,
     members = [],
     getCurrentTimeStr,
     onSubmit,
@@ -325,7 +328,7 @@ export default function ReservationSidePanel({
                             />
                         </div>
                         <div>
-                            <label htmlFor={`${fieldId}-purpose`} className="label text-sm font-medium">📝 목적</label>
+                            <label htmlFor={`${fieldId}-purpose`} className="label text-sm font-medium">📝 목적{purposeRequired && !form.externalLoan && <> <span className="text-red-500 dark:text-red-400">*</span></>}</label>
                             <input
                                 id={`${fieldId}-purpose`}
                                 type="text"

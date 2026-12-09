@@ -300,6 +300,63 @@ async function clearVehicleLastDriveNoteOnDelete(
 }
 
 /**
+ * 지운 운행일지가 **켠** 주유 필요 표시를 함께 끈다.
+ *
+ * 운행일지가 표시를 켜면 차량의 `needsRefuelAt`이 그 저장 직후 시각이 된다(applyVehicleNeedsRefuel).
+ * 실수로 체크해 저장한 일지를 지워도 표시가 남아, 주유일지는 그 전에 들어와 있어 끌 근거가 없고
+ * 다음 주유 때까지 "주유 필요"가 떠 있었다(2026-12-09 기관 문의 — 0km 일지를 저장했다가 지움).
+ *
+ * "이 일지가 켰다"는 판정은 **켜진 시각이 일지 생성 직후 짧은 창 안에 있는가**로 한다.
+ * 이미 켜져 있던 표시는 켜는 쪽이 다시 쓰지 않으므로 시각이 더 이르고, 여기서 끄지 않는다.
+ * 그 뒤 주유일지·관리자가 끄고 다시 켰다면 시각이 창 밖이라 역시 건드리지 않는다.
+ * 생성 시각이 없는 옛 문서는 판정할 수 없어 그대로 둔다 — 남의 표시를 끄는 쪽이 더 나쁘다.
+ */
+export const REFUEL_SET_BY_LOG_WINDOW_MS = 5 * 60 * 1000;
+
+async function clearVehicleNeedsRefuelOnDelete(
+    orgId: string,
+    vehId: string,
+    data: { needsRefuel?: unknown; createdAt?: unknown },
+): Promise<void> {
+    if (data.needsRefuel !== true) return;
+    const createdRaw = data.createdAt as { toDate?: () => Date } | Date | undefined;
+    const createdAt = createdRaw instanceof Date ? createdRaw : createdRaw?.toDate?.();
+    if (!(createdAt instanceof Date)) return;
+
+    const vehSnap = await db.collection("vehicles").doc(vehId).get();
+    const veh = vehSnap.data();
+    if (!vehSnap.exists || veh?.organizationId !== orgId) return;
+    if (veh?.needsRefuel !== true) return;
+
+    const changedAt = veh?.needsRefuelAt;
+    const changedDate = changedAt instanceof Date ? changedAt : changedAt?.toDate?.();
+    if (!(changedDate instanceof Date)) return;
+    // 생성 시각(클라이언트 기준일 수 있다)과 트리거 시각의 오차를 앞쪽으로 조금 허용한다.
+    const diff = changedDate.getTime() - createdAt.getTime();
+    if (diff < -5000 || diff > REFUEL_SET_BY_LOG_WINDOW_MS) return;
+
+    await db.collection("vehicles").doc(vehId).update({
+        needsRefuel: false,
+        needsRefuelAt: FieldValue.serverTimestamp(),
+    });
+}
+
+/** 삭제 쪽 주유 필요 정리도 회계와 분리한다(위치 갱신 주석 참고). */
+export async function clearVehicleNeedsRefuelOnDeleteSafely(
+    context: string,
+    orgId: string,
+    vehId: string,
+    data: { needsRefuel?: unknown; createdAt?: unknown },
+): Promise<void> {
+    try {
+        await clearVehicleNeedsRefuelOnDelete(orgId, vehId, data);
+    } catch (error) {
+        logger.error(`[${context}] 주유 필요 표시 정리 실패 (km 동기화는 계속 진행):`, error);
+        captureError(error, { context, vehId, orgId });
+    }
+}
+
+/**
  * 위치 갱신은 **누적 km·통계 회계와 분리해서** 실행한다.
  *
  * 두 트리거는 retry: false라 한 번 던지면 이벤트가 사라진다. 표시용 위치 갱신이 일시적

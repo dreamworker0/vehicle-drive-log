@@ -105,6 +105,7 @@ export default function Settings() {
                     externalLoanEnabled: form.externalLoanEnabled,
                     externalApiEnabled: form.externalApiEnabled,
                     time24hEnabled: form.time24hEnabled,
+                    purposeRequiredEnabled: form.purposeRequiredEnabled,
                     driverAllowList: form.driverAllowList,
                     driverAllowSearch: form.driverAllowSearch,
                 }}

@@ -95,6 +95,19 @@ describe('handleSubmit — 예약 제출', () => {
         expect(createReservationSafe).not.toHaveBeenCalled();
     });
 
+    it('기관이 운행 목적을 필수로 정했으면 목적 없는 예약을 막는다', async () => {
+        const deps = makeDeps({ purposeRequired: true, form: { purpose: '  ' } as unknown as ReservationForm });
+        await handleSubmit(fakeEvent(), deps);
+        expect(deps.showToast).toHaveBeenCalledWith(expect.stringMatching(/운행 목적을 입력해주세요/), 'warning');
+        expect(createReservationSafe).not.toHaveBeenCalled();
+    });
+
+    it('목적 필수가 꺼져 있으면 목적 없이도 예약 검사를 통과한다', async () => {
+        const deps = makeDeps({ form: { purpose: '' } as unknown as ReservationForm });
+        await handleSubmit(fakeEvent(), deps);
+        expect(deps.showToast).not.toHaveBeenCalledWith(expect.stringMatching(/운행 목적/), 'warning');
+    });
+
     it('차량 제한 사용자는 예약이 차단된다', async () => {
         vi.mocked(isVehicleRestrictedForUser).mockReturnValue(true);
         const deps = makeDeps();

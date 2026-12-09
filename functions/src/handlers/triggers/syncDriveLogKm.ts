@@ -22,6 +22,7 @@ import {
     latestLogMayHaveChanged,
     applyVehicleCurrentSiteSafely,
     applyVehicleNeedsRefuelSafely,
+    clearVehicleNeedsRefuelOnDeleteSafely,
     applyVehicleLastDriveNoteSafely,
     clearVehicleLastDriveNoteSafely,
 } from "../../services/driveLog/vehicleSync";
@@ -320,6 +321,9 @@ export const onDriveLogDeleted = onDocumentDeleted(
             // 지울 수 있는 사람이 아무도 없다(관리자 직접 수정 경로를 열지 않았다).
             // 보존 기한은 보지 않는다 — 오래된 사본일수록 지워야 할 이유가 크다.
             await clearVehicleLastDriveNoteSafely('onDriveLogDeleted', orgId, vehId, ts);
+
+            // 그 일지가 켠 주유 필요 표시도 함께 끈다(실수로 체크해 저장한 일지를 지우는 경우).
+            await clearVehicleNeedsRefuelOnDeleteSafely('onDriveLogDeleted', orgId, vehId, data);
 
             // 최신 기록 삭제 여부 판별 (자기 자신은 삭제되었으므로 본인 이후의 기록이 있는지 확인)
             const hasLater = await hasLaterDriveLog(orgId, vehId, ts);

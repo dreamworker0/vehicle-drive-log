@@ -33,6 +33,8 @@ export interface FeatureToggleValues {
     externalApiEnabled: boolean;
     /** 24시간제 시각 입력(기본 꺼짐) */
     time24hEnabled: boolean;
+    /** 운행 목적 필수(기본 꺼짐) */
+    purposeRequiredEnabled: boolean;
     driverAllowList: boolean;
     driverAllowSearch: boolean;
 }
@@ -42,7 +44,7 @@ interface FeatureToggleSectionProps {
     onChange: (patch: Partial<FeatureToggleValues>) => void;
 }
 
-type FeatureKey = 'requireReservationApproval' | 'externalLoanEnabled' | 'externalApiEnabled' | 'hipassEnabled' | 'maintenanceEnabled' | 'refuelFlagEnabled' | 'allowedUsersEnabled' | 'googleCalendarEnabled' | 'driverSelectionEnabled' | 'coDriverEnabled' | 'passengerEnabled' | 'time24hEnabled';
+type FeatureKey = 'requireReservationApproval' | 'externalLoanEnabled' | 'externalApiEnabled' | 'hipassEnabled' | 'maintenanceEnabled' | 'refuelFlagEnabled' | 'allowedUsersEnabled' | 'googleCalendarEnabled' | 'driverSelectionEnabled' | 'coDriverEnabled' | 'passengerEnabled' | 'time24hEnabled' | 'purposeRequiredEnabled';
 
 const FEATURE_META: Record<FeatureKey, { label: string; desc: string }> = {
     requireReservationApproval: { label: '예약 관리자 승인', desc: '켜면 직원 차량 예약이 즉시 확정되지 않고 관리자 승인을 거칩니다.' },
@@ -56,6 +58,7 @@ const FEATURE_META: Record<FeatureKey, { label: string; desc: string }> = {
     coDriverEnabled: { label: '공동 운전자', desc: '끄면 운행일지의 공동 운전자 입력이 숨겨집니다.' },
     passengerEnabled: { label: '동승자', desc: '끄면 운행일지의 동승자 입력이 숨겨집니다.' },
     time24hEnabled: { label: '24시간제 시각 입력', desc: '누락 운행 입력·운행일지 수정·차량 예약·외부 대여 반납의 시각 칸에 "1430"처럼 숫자만 쳐서 14:30으로 넣게 합니다(휴대폰은 숫자 키패드). 끄면 지금처럼 기기 설정에 따라 보통 오전/오후로 표시됩니다. 이미 적은 기록에는 영향이 없습니다. (기본 꺼짐)' },
+    purposeRequiredEnabled: { label: '운행 목적 꼭 입력', desc: '운행일지·차량 예약·바로 운행에서 운행 목적(예: 은행 방문, 도시락 배달)을 비워 두면 저장되지 않습니다. 외부 대여 예약은 제외합니다. 이미 적은 기록에는 영향이 없습니다. (기본 꺼짐)' },
     externalApiEnabled: { label: '외부 연동(API)', desc: '기관에서 직접 만든 프로그램(구글 앱스 스크립트 등)이 차량별 누적 주행거리와 하이패스 잔액을 읽어 갈 수 있게 합니다. 켜면 바로 아래에 API 키 발급 카드가 생깁니다. 끄면 발급한 키도 바로 막힙니다. (기본 꺼짐)' },
 };
 
@@ -267,6 +270,14 @@ export default function FeatureToggleSection({ values, onChange }: FeatureToggle
                         />
                     </MethodGroup>
                 )}
+            </div>
+
+            {/* 운행 목적 — 입력을 강제하는 규칙이다. 기관 전체(관리자·직원)에 같이 적용된다 */}
+            <div className="mb-5 pt-5 border-t border-surface-100 dark:border-surface-700">
+                <GroupTitle>📝 운행 목적</GroupTitle>
+                <div className="divide-y divide-surface-100 dark:divide-surface-700">
+                    {feature('purposeRequiredEnabled')}
+                </div>
             </div>
 
             {/* 시각 입력 — 기능이 아니라 입력 칸의 모양이다. 기관 전체(관리자·직원)에 같이 적용된다 */}
