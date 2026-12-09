@@ -25,6 +25,7 @@ import {
     applyVehicleLastDriveNoteSafely,
     clearVehicleLastDriveNoteSafely,
 } from "../../services/driveLog/vehicleSync";
+import { alignQuickDriveReservation, driveSlotChanged } from "../../services/driveLog/quickDriveReservation";
 
 // km 연쇄 재정합은 services/driveLog/kmChain.ts, 차량 문서 보정은 services/driveLog/vehicleSync.ts로
 // 나눴다. 이 파일은 세 트리거와 그 흐름만 둔다. 예전에 여기서 export하던 이름은 테스트·다른 모듈의
@@ -72,6 +73,10 @@ export const onDriveLogCreated = onDocumentCreated(
             if (!isBeyondRetention("onDriveLogCreated", ts)) {
                 await applyDriveLogHipassDelta("onDriveLogCreated", orgId, vehId, usedAmountOf(data), eventDedupeKey(event.id, "delta"));
             }
+
+            // '바로 운행' 예약을 일지의 실제 날짜·시간으로 옮긴다 — 캘린더 일정이 탄 날에 뜨게.
+            // km 가드보다 앞에 둔다: km와 무관한 일이고, 던지지 않는다(quickDriveReservation.ts).
+            await alignQuickDriveReservation("onDriveLogCreated", logId, data);
 
             if (!orgId || !vehId || !ts || endKm == null) return;
 
@@ -161,6 +166,12 @@ export const onDriveLogUpdated = onDocumentUpdated(
                     usedAmountOf(data) - usedAmountOf(oldData),
                     eventDedupeKey(event.id, "delta"),
                 );
+            }
+
+            // 일지의 날짜·시간을 고치면 '바로 운행' 예약과 캘린더 일정도 따라간다 (생성 쪽과 같은 규칙).
+            // 연쇄 재정합 쓰기는 시각을 건드리지 않아 여기서 걸리지 않는다.
+            if (driveSlotChanged(oldData, data)) {
+                await alignQuickDriveReservation("onDriveLogUpdated", logId, data);
             }
 
             // [재발동 차단] 연쇄 재정합이 만든 쓰기는 여기서 끝낸다.
