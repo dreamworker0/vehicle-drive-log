@@ -80,3 +80,36 @@ describe('FeedbackForm 접근성', () => {
         expect(onClose).toHaveBeenCalledTimes(1);
     });
 });
+
+describe('FeedbackForm 건의 내용 칸 — 서식 편집기', () => {
+    beforeEach(() => vi.clearAllMocks());
+
+    const message = () => screen.getByLabelText(/건의 내용/) as HTMLTextAreaElement;
+
+    it('열리자마자 건의 내용 칸에 포커스가 간다', () => {
+        render(<FeedbackForm onClose={vi.fn()} />);
+        expect(message()).toHaveFocus();
+    });
+
+    it('서식 단추와 안내가 있고, 단추로 굵게를 넣을 수 있다', () => {
+        render(<FeedbackForm onClose={vi.fn()} />);
+        expect(screen.getByRole('toolbar', { name: '서식' })).toBeInTheDocument();
+        expect(message()).toHaveAccessibleDescription(/서식을 넣을 수 있어요/);
+
+        fireEvent.change(message(), { target: { value: '급해요' } });
+        message().setSelectionRange(0, 3);
+        fireEvent.click(screen.getByRole('button', { name: /굵게/ }));
+        expect(message().value).toBe('**급해요**');
+        expect(screen.getByText('7/2000')).toBeInTheDocument();
+    });
+
+    it('2000자 제한은 그대로이고, 제한을 넘기는 서식은 넣지 않는다', () => {
+        render(<FeedbackForm onClose={vi.fn()} />);
+        expect(message()).toHaveAttribute('maxLength', '2000');
+        const full = '가'.repeat(1999);
+        fireEvent.change(message(), { target: { value: full } });
+        message().setSelectionRange(0, 1);
+        fireEvent.click(screen.getByRole('button', { name: /굵게/ }));
+        expect(message().value).toBe(full);
+    });
+});

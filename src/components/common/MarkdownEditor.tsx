@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import MarkdownText from './MarkdownText';
 import { toggleWrap, toggleLinePrefix, insertLink, type EditResult } from '../../lib/markdownEditing';
 
@@ -19,6 +19,9 @@ interface MarkdownEditorProps {
     /** 칸 아래 안내문 등의 id — textarea의 aria-describedby */
     describedBy?: string;
     textareaClassName?: string;
+    /** 처음 그려질 때 입력 칸에 포커스 (의견 보내기 창처럼 열자마자 쓰는 곳) */
+    focusOnMount?: boolean;
+    maxLength?: number;
 }
 
 type Action = (text: string, start: number, end: number) => EditResult;
@@ -45,11 +48,17 @@ const TOOLS: ToolButton[] = [
 
 const SHORTCUTS: Record<string, string> = { b: 'bold', i: 'italic', k: 'link' };
 
-export default function MarkdownEditor({ id, value, onChange, placeholder, describedBy, textareaClassName = '' }: MarkdownEditorProps) {
+export default function MarkdownEditor({ id, value, onChange, placeholder, describedBy, textareaClassName = '', focusOnMount = false, maxLength }: MarkdownEditorProps) {
     const [mode, setMode] = useState<'write' | 'preview'>('write');
     const ref = useRef<HTMLTextAreaElement>(null);
     // 단추로 글을 바꾼 뒤 되돌릴 선택 범위 — 값이 다시 그려진 다음에 걸어야 한다
     const pendingSelection = useRef<[number, number] | null>(null);
+
+    useEffect(() => {
+        if (focusOnMount) ref.current?.focus();
+        // 처음 한 번만 — 미리보기에서 돌아올 때마다 포커스를 빼앗지 않는다
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
 
     useLayoutEffect(() => {
         const sel = pendingSelection.current;
@@ -64,6 +73,8 @@ export default function MarkdownEditor({ id, value, onChange, placeholder, descr
         const el = ref.current;
         if (!el) return;
         const result = action(value, el.selectionStart, el.selectionEnd);
+        // 글자 수 제한을 넘기는 서식은 넣지 않는다 (textarea의 maxLength는 직접 쓴 글자만 막는다)
+        if (maxLength !== undefined && result.text.length > maxLength) return;
         pendingSelection.current = [result.selectionStart, result.selectionEnd];
         onChange(result.text);
     };
@@ -122,6 +133,7 @@ export default function MarkdownEditor({ id, value, onChange, placeholder, descr
                     onKeyDown={onKeyDown}
                     placeholder={placeholder}
                     aria-describedby={describedBy}
+                    maxLength={maxLength}
                     className={`block w-full p-3 rounded-b-xl bg-transparent border-0 focus:ring-0 focus:outline-none resize-y text-sm md:text-base text-surface-700 dark:text-surface-300 ${textareaClassName}`}
                 />
             ) : (
