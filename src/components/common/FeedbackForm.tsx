@@ -10,6 +10,7 @@ import { useAuth } from '../../hooks/useAuth';
 import imageCompression from 'browser-image-compression';
 import type { CreateFeedbackData } from '../../types/feedback';
 import AskAIModal from './AskAIModal';
+import MarkdownEditor from './MarkdownEditor';
 
 interface FeedbackFormProps {
     onClose: () => void;
@@ -23,13 +24,6 @@ interface ImageFile {
 export default function FeedbackForm({ onClose }: FeedbackFormProps) {
     const { user, userData } = useAuth();
     const fileInputRef = useRef<HTMLInputElement>(null);
-    const textareaRef = useRef<HTMLTextAreaElement>(null);
-
-    // 모달 열릴 때 의견 내용 textarea에 포커스
-    useEffect(() => {
-        textareaRef.current?.focus();
-    }, []);
-
     const [message, setMessage] = useState('');
     const [images, setImages] = useState<ImageFile[]>([]); // { file, preview }
     const [sending, setSending] = useState(false);
@@ -226,16 +220,22 @@ export default function FeedbackForm({ onClose }: FeedbackFormProps) {
                 <form onSubmit={handleSubmit} className="p-5 space-y-4">
                     <div>
                         <label htmlFor={`${fieldId}-message`} className="label">건의 내용 <span className="text-red-500 dark:text-red-400">*</span></label>
-                        <textarea
+                        {/* 서식 단추 줄 + 쓰기/미리보기 — 운영자 답변 칸과 같은 편집기. 운영자 화면이
+                            같은 규칙(shared/miniMarkdown)으로 서식을 살려 읽는다. 열리자마자 바로 쓰게 포커스. */}
+                        <MarkdownEditor
                             id={`${fieldId}-message`}
-                            ref={textareaRef}
                             value={message}
-                            onChange={e => setMessage(e.target.value)}
-                            className="input min-h-[120px] resize-y"
+                            onChange={setMessage}
                             placeholder={`개발자 김종원이 직접 답변합니다.\n개선 사항, 요청 기능, 오류 신고를 자세하게 작성해서 보내주세요.`}
+                            describedBy={`${fieldId}-message-help`}
+                            textareaClassName="min-h-[120px]"
                             maxLength={2000}
+                            focusOnMount
                         />
-                        <p className="text-xs text-surface-500 dark:text-surface-400 mt-1 text-right">{message.length}/2000</p>
+                        <div className="flex justify-between gap-2 text-xs text-surface-500 dark:text-surface-400 mt-1">
+                            <span id={`${fieldId}-message-help`}>위 단추로 굵게·목록 같은 서식을 넣을 수 있어요.</span>
+                            <span className="shrink-0">{message.length}/2000</span>
+                        </div>
                     </div>
 
                     {/* 이미지 첨부 */}
