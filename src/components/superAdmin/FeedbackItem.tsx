@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { formatTimestampFull } from '../../lib/dateUtils';
 import type { Feedback } from '../../types';
 import MarkdownText from '../common/MarkdownText';
+import MarkdownEditor from '../common/MarkdownEditor';
 import { markdownToPlainText } from '../../lib/miniMarkdown';
 
 interface FeedbackItemProps {
@@ -207,28 +208,19 @@ export default function FeedbackItem({
                                 <label htmlFor={`reply-${fb.id}`} className="block mb-2 text-sm font-semibold text-surface-700 dark:text-surface-300">
                                     ✍️ 답변 작성
                                 </label>
-                                {/* 답변 편집 textarea */}
-                                <textarea
+                                {/* 답변 편집 — 서식 단추 줄 + 쓰기/미리보기. 답변은 직원 앱 알림·이메일에서
+                                    같은 규칙(shared/miniMarkdown)으로 그려진다 */}
+                                <MarkdownEditor
                                     id={`reply-${fb.id}`}
                                     value={replyText}
-                                    onChange={(e) => setReplyText(e.target.value)}
-                                    className="w-full min-h-[200px] p-3 rounded-xl border border-surface-200 dark:border-surface-600 bg-white dark:bg-surface-700 text-sm md:text-base text-surface-700 dark:text-surface-300 resize-y focus:ring-2 focus:ring-primary-300 dark:focus:ring-primary-700 focus:border-transparent transition-all"
+                                    onChange={setReplyText}
                                     placeholder="답변을 작성하세요..."
-                                    aria-describedby={`reply-help-${fb.id}`}
+                                    describedBy={`reply-help-${fb.id}`}
+                                    textareaClassName="min-h-[200px]"
                                 />
-                                {/* 답변은 직원 앱 알림·이메일에서 같은 규칙(shared/miniMarkdown)으로 그려진다 */}
                                 <p id={`reply-help-${fb.id}`} className="text-xs text-surface-500 dark:text-surface-400 mt-1">
-                                    마크다운을 쓸 수 있어요: **굵게**, *기울임*, - 목록, 1. 번호 목록, # 제목, &gt; 인용, [글자](주소)
+                                    위 단추로 서식을 넣을 수 있어요. 글자를 고른 뒤 누르면 그 글자에 적용돼요. [미리보기]에서 직원에게 보일 모습을 확인하세요.
                                 </p>
-                                {replyText.trim() && (
-                                    <div className="mt-3">
-                                        <p className="text-xs font-semibold text-surface-500 dark:text-surface-400 mb-1">미리보기 — 직원에게 이렇게 보여요</p>
-                                        <MarkdownText
-                                            text={replyText}
-                                            className="text-sm text-surface-700 dark:text-surface-300 bg-white dark:bg-surface-700/50 rounded-xl p-3 border border-dashed border-surface-200 dark:border-surface-600"
-                                        />
-                                    </div>
-                                )}
 
                                 {/* 에러 메시지 */}
                                 {replyError && sendingReply === fb.id && (
