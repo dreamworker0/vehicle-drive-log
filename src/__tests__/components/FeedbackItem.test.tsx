@@ -65,12 +65,14 @@ describe('FeedbackItem — 마크다운', () => {
         expect(container.textContent).toContain('• 예약 화면');
     });
 
-    it('답변을 쓰면 직원에게 보일 모습을 미리 보여 준다', () => {
+    it('답변 칸에 서식 단추가 있고, [미리보기]에서 직원에게 보일 모습을 보여 준다', () => {
         render(<FeedbackItem {...baseProps} fb={legacyFeedback} />);
-        expect(screen.queryByText(/미리보기/)).toBeNull();
+        expect(screen.getByRole('toolbar', { name: '서식' })).toBeInTheDocument();
         fireEvent.change(screen.getByLabelText(/답변 작성/), { target: { value: '**반영했습니다.**' } });
-        expect(screen.getByText(/미리보기/)).toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: '미리보기' }));
         expect(screen.getByText('반영했습니다.').tagName).toBe('STRONG');
+        // 미리 보는 동안에도 발송할 수 있다
+        expect(screen.getByRole('button', { name: /답변 발송/ })).toBeEnabled();
     });
 
     it('발송된 답변을 마크다운으로 그린다', () => {
