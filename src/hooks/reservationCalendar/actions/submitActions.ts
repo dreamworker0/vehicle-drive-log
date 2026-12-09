@@ -77,6 +77,7 @@ export async function handleSubmit(e: React.FormEvent, deps: ActionDeps) {
         vehicles, reservations, holidays, routeInfo, members = [],
         editingReservation, editingGroupId, editingRecurringGroupId,
         showToast, confirm, setSubmitting, setReservations, resetFormState, setRouteInfo,
+        purposeRequired = false,
     } = deps;
 
     if (!user || !userData?.organizationId) return;
@@ -84,6 +85,11 @@ export async function handleSubmit(e: React.FormEvent, deps: ActionDeps) {
     const externalLoan = form.externalLoan;
     if (!form.vehicleId || (!externalLoan && !form.destination) || !form.startTime || !form.endTime) {
         showToast('필수 정보를 입력해주세요.', 'warning');
+        return;
+    }
+    // 기관이 [운행 목적 꼭 입력]을 켰을 때만. 외부 대여는 목적을 빌려 간 기관이 정하므로 제외한다
+    if (purposeRequired && !externalLoan && !form.purpose?.trim()) {
+        showToast('운행 목적을 입력해주세요. (예: 은행 방문, 도시락 배달)', 'warning');
         return;
     }
     if (externalLoan && (!externalLoan.borrowerOrg.trim() || !externalLoan.driverName.trim())) {

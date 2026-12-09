@@ -22,6 +22,7 @@ function baseValues(overrides: Partial<FeatureToggleValues> = {}): FeatureToggle
     externalLoanEnabled: false,
     externalApiEnabled: false,
     time24hEnabled: false,
+    purposeRequiredEnabled: false,
         driverAllowList: true,
         driverAllowSearch: true,
         ...overrides,
@@ -55,6 +56,15 @@ describe('FeatureToggleSection', () => {
         expect(toggle).toHaveAttribute('aria-checked', 'false');
         fireEvent.click(toggle);
         expect(onChange).toHaveBeenCalledWith({ externalApiEnabled: true });
+    });
+
+    it('운행 목적 꼭 입력 토글은 운행 목적 묶음에 있고, 켜면 purposeRequiredEnabled: true로 저장한다', () => {
+        const { onChange } = setup({ purposeRequiredEnabled: false });
+        expect(screen.getByText('📝 운행 목적')).toBeInTheDocument();
+        const toggle = screen.getByRole('switch', { name: '운행 목적 꼭 입력' });
+        expect(toggle).toHaveAttribute('aria-checked', 'false');
+        fireEvent.click(toggle);
+        expect(onChange).toHaveBeenCalledWith({ purposeRequiredEnabled: true });
     });
 
     it('24시간제 시각 입력 토글은 시각 입력 묶음에 있고, 켜면 time24hEnabled: true로 저장한다', () => {

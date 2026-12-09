@@ -111,7 +111,7 @@ export default function QuickDriveStart() {
 
                     {/* 목적 */}
                     <div>
-                        <label htmlFor={purposeId} className="label text-sm font-medium">📝 목적</label>
+                        <label htmlFor={purposeId} className="label text-sm font-medium">📝 목적{orgFeatures.purposeRequired && <> <span className="text-red-500 dark:text-red-400">*</span></>}</label>
                         <input
                             id={purposeId}
                             type="text"

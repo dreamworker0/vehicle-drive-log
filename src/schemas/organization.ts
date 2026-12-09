@@ -81,6 +81,11 @@ export const organizationSchema = z.object({
      * 저장 형식("HH:mm")은 같아 화면 모양만 바뀐다.
      */
     time24hEnabled: z.boolean().optional().catch(undefined),
+    /**
+     * 운행 목적 필수 — **opt-in**(미설정=꺼짐). 켜면 운행일지·차량 예약·바로 운행에서 목적을 비워 두고
+     * 저장할 수 없다(외부 대여 예약은 제외 — 목적은 빌려 간 기관이 정한다). 화면 검사만 하고 서버는 막지 않는다.
+     */
+    purposeRequiredEnabled: z.boolean().optional().catch(undefined),
     /** 운전자(대표·공동): 직원 목록에서 직접 선택 */
     driverAllowList: z.boolean().optional().catch(undefined),
     /** 운전자(대표·공동): 검색으로 선택. 목록·검색 둘 다 켜지면 후보 8명 기준 자동 전환 */

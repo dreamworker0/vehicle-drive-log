@@ -27,6 +27,8 @@ export interface ActionDeps {
     editingRecurringGroupId: string | null;
     /** 기관 구성원 — 동승자 선택·명의 표시에 쓴다 (동승자 입력이 꺼진 기관에서는 빈 배열) */
     members?: UserDoc[];
+    /** 기관이 운행 목적을 필수로 정했는가(설정 › 기능 사용, 기본 꺼짐). 외부 대여는 제외 */
+    purposeRequired?: boolean;
     showToast: (msg: string, type?: 'info' | 'success' | 'warning' | 'error') => void;
     confirm: (opts: {
         title?: string;

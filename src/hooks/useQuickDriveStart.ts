@@ -248,6 +248,11 @@ export default function useQuickDriveStart() {
             showToast('목적지를 입력해주세요.', 'warning');
             return;
         }
+        // 기관이 [운행 목적 꼭 입력]을 켰을 때만 (설정 › 기능 사용, 기본 꺼짐)
+        if (orgFeatures.purposeRequired && !form.purpose.trim()) {
+            showToast('운행 목적을 입력해주세요. (예: 은행 방문, 도시락 배달)', 'warning');
+            return;
+        }
         // 차량별 사용 가능 직원 제한 검증 (UI 비활성의 방어적 이중 체크, 서버 콜러블에서도 재검증됨)
         if (selectedVehicle && isVehicleRestrictedForUser(selectedVehicle, user?.uid)) {
             showToast('이 차량은 지정된 직원만 운행할 수 있습니다.', 'warning');

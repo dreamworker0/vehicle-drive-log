@@ -26,6 +26,7 @@ describe('resolveOrgFeatures', () => {
             externalLoan: false,
             externalApi: false,
             time24h: false,
+            purposeRequired: false,
             driverAllowList: true, driverAllowSearch: true,
             maintenanceEmployeeAccess: true, allowedUsers: true, googleCalendar: true,
             quickDrive: true,
@@ -93,6 +94,12 @@ describe('resolveOrgFeatures', () => {
         expect(ALL_FEATURES_ON.time24h).toBe(false);
     });
 
+    it('운행 목적 필수는 켠 기관만 — 미설정·전부 켜짐에서도 강제하지 않는다', () => {
+        expect(resolveOrgFeatures({}).purposeRequired).toBe(false);
+        expect(resolveOrgFeatures({ purposeRequiredEnabled: true }).purposeRequired).toBe(true);
+        expect(ALL_FEATURES_ON.purposeRequired).toBe(false);
+    });
+
     it('false인 플래그만 꺼지고 나머지는 켜짐', () => {
         expect(resolveOrgFeatures({ hipassEnabled: false })).toEqual({
             hipass: false, maintenance: true, driverSelection: true, coDriver: true, passenger: true,
@@ -102,6 +109,7 @@ describe('resolveOrgFeatures', () => {
             externalLoan: false,
             externalApi: false,
             time24h: false,
+            purposeRequired: false,
             driverAllowList: true, driverAllowSearch: true,
             maintenanceEmployeeAccess: true, allowedUsers: true, googleCalendar: true,
             quickDrive: true,
@@ -121,6 +129,7 @@ describe('resolveOrgFeatures', () => {
             externalLoan: false,
             externalApi: false,
             time24h: false,
+            purposeRequired: false,
             driverAllowList: true, driverAllowSearch: true,
             maintenanceEmployeeAccess: true, allowedUsers: true, googleCalendar: true,
             quickDrive: true,

@@ -161,6 +161,25 @@ describe('useQuickDriveStart', () => {
         expect(result.current.passengerOptions.enabled).toBe(true);
     });
 
+    it('handleStart — 기관이 목적을 필수로 정했으면 목적 없이 시작하지 않는다', async () => {
+        (mockOrgFeatures as Record<string, boolean>).purposeRequired = true;
+        try {
+            const { result } = renderHook(() => useQuickDriveStart());
+            await waitFor(() => expect(result.current.loading).toBe(false));
+            act(() => {
+                result.current.handleVehicleSelect('v1');
+                result.current.setForm(prev => ({ ...prev, destination: '서울역', purpose: ' ' }));
+            });
+            await act(async () => {
+                await result.current.handleStart();
+            });
+            expect(mockShowToast).toHaveBeenCalledWith(expect.stringMatching(/운행 목적을 입력해주세요/), 'warning');
+            expect(mockCreateReservationSafe).not.toHaveBeenCalled();
+        } finally {
+            (mockOrgFeatures as Record<string, boolean>).purposeRequired = false;
+        }
+    });
+
     it('선택한 동승자가 예약 생성 데이터에 포함된다', async () => {
         const { result } = renderHook(() => useQuickDriveStart());
 

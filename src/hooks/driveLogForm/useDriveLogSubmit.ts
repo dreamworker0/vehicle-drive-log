@@ -50,6 +50,8 @@ export interface SubmitDeps {
     
     // Flags
     isElectric: boolean;
+    /** 기관이 운행 목적을 필수로 정했는가(새로 쓰는 기록에만 — 수정은 막지 않는다) */
+    purposeRequired?: boolean;
     isRetroactive: boolean;
     isEditMode: boolean;
     editLog: DriveLog | null;
@@ -90,7 +92,7 @@ export function useDriveLogSubmit(deps: SubmitDeps) {
         externalPassengerNames, setExternalPassengerNames,
         selectedCoDrivers, setSelectedCoDrivers, externalCoDriverNames, setExternalCoDriverNames,
         setFavorites, setShowFavSave, setFavName, setSuccess,
-        isElectric, isRetroactive, isEditMode, editLog, editReturnTo, reservationData, hipassCard, favName,
+        isElectric, purposeRequired = false, isRetroactive, isEditMode, editLog, editReturnTo, reservationData, hipassCard, favName,
         lastDriveLog, nextDriveLog, setLastDriveLog,
         showToast, runWithRetry, startTransition, ocrSuccess, ocrRecognizedKm, startLocation
     } = deps;
@@ -257,7 +259,7 @@ export function useDriveLogSubmit(deps: SubmitDeps) {
     const handleSubmit = useCallback(async (e: React.FormEvent | Event) => {
         if (e && 'preventDefault' in e) e.preventDefault();
 
-        const validation = validateDriveLogForm(form, { isElectric });
+        const validation = validateDriveLogForm(form, { isElectric, purposeRequired: purposeRequired && !isEditMode });
         if (!validation.valid) {
             showToast(validation.message as string, 'warning');
             return;
@@ -400,7 +402,7 @@ export function useDriveLogSubmit(deps: SubmitDeps) {
             }
         });
     }, [
-        form, isElectric, showToast, startTransition, runWithRetry, editReturnTo,
+        form, isElectric, purposeRequired, showToast, startTransition, runWithRetry, editReturnTo,
         orgId, user, userData, selectedVehicle, selectedPassengers, externalPassengerCount,
         externalPassengerNames, selectedCoDrivers, externalCoDriverNames, isRetroactive,
         ocrSuccess, ocrRecognizedKm, isEditMode, editLog, startLocation,

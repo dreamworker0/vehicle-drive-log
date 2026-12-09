@@ -29,6 +29,7 @@ function baseForm(overrides: Partial<SettingsForm> = {}): SettingsForm {
     externalLoanEnabled: false,
     externalApiEnabled: false,
     time24hEnabled: false,
+    purposeRequiredEnabled: false,
         driverAllowList: true,
         driverAllowSearch: true,
         sites: [],
