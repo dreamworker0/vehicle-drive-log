@@ -96,9 +96,12 @@ describe('alignQuickDriveReservation', () => {
         expect(mockUpdate).toHaveBeenCalledWith({ date: '2026-12-08', startTime: '11:00', endTime: '18:00' });
     });
 
-    it('진행 중 상태여도 옮긴다 (예약 완료 쓰기와 순서가 바뀔 수 있다)', async () => {
-        withReservation(reservation({ status: 'in_progress' }));
+    it.each(['in_progress', 'in_use', 'reserved'])('아직 %s이면 옮기면서 완료로 닫는다', async (status) => {
+        // 완료 쓰기가 실패한 채 날짜만 지난날로 옮기면, 오늘 이후 예약만 읽는 화면 자가 치유가
+        // 그 예약을 다시 찾지 못해 '운행 중'으로 영영 남는다.
+        withReservation(reservation({ status }));
         await expect(alignQuickDriveReservation('t', 'log1', log())).resolves.toBe('moved');
+        expect(mockUpdate).toHaveBeenCalledWith({ date: '2026-12-08', startTime: '11:00', endTime: '18:00', status: 'completed' });
     });
 
     it.each([
@@ -106,6 +109,7 @@ describe('alignQuickDriveReservation', () => {
         ['바로 운행 표시 없음', { isQuickDrive: undefined }],
         ['취소된 예약', { status: 'cancelled' }],
         ['반려된 예약', { status: 'rejected' }],
+        ['승인 대기 예약', { status: 'pending' }],
         ['다른 기관 예약', { organizationId: 'org2' }],
         ['다른 차량 예약', { vehicleId: 'v2' }],
         ['다일 그룹', { groupId: 'g1' }],

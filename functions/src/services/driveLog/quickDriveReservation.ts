@@ -58,8 +58,11 @@ export function actualDriveSlot(data: Record<string, unknown>): ActualDriveSlot 
     return { date, startTime, endTime };
 }
 
-/** 이 상태의 예약은 옮기지 않는다 — 취소·반려된 예약은 캘린더 일정도 없다 */
-const FROZEN_STATUSES = new Set(["cancelled", "rejected"]);
+/** 이 상태의 예약은 옮기지 않는다 — 취소·반려는 캘린더 일정이 없고, 승인 대기는 바로 운행에 생기지 않는다 */
+const FROZEN_STATUSES = new Set(["cancelled", "rejected", "pending"]);
+
+/** 일지가 저장됐는데 아직 끝나지 않은 것으로 남은 상태 — 옮기면서 완료로 닫는다 */
+const OPEN_STATUSES = new Set(["in_progress", "in_use", "reserved"]);
 
 export async function alignQuickDriveReservation(
     context: string,
@@ -85,9 +88,16 @@ export async function alignQuickDriveReservation(
         if (r.groupId || r.recurringGroupId) return "skipped";
         if (r.date === slot.date && r.startTime === slot.startTime && r.endTime === slot.endTime) return "skipped";
 
+        // 아직 '운행 중'이면 함께 완료로 닫는다. 일지가 있으니 운행은 끝났다(화면의 자가 치유
+        // useTodayDashboard와 같은 판단). 완료 쓰기가 실패했거나 아직 닿지 않은 채 날짜만 지난날로
+        // 옮기면, 오늘 이후 예약만 읽는 자가 치유가 그 예약을 다시 찾지 못해 '운행 중'으로 영영 남는다.
+        // 뒤늦게 닿는 클라이언트의 완료 쓰기는 completed → completed라 Rules가 그대로 통과시킨다.
+        const update: Record<string, string> = { date: slot.date, startTime: slot.startTime, endTime: slot.endTime };
+        if (typeof r.status === "string" && OPEN_STATUSES.has(r.status)) update.status = "completed";
+
         // 스탬프(lastEditId)는 찍지 않는다 — 서버 쓰기라 감사기록은 행위자 '알 수 없음'으로 남고,
         // 예약자에게 '다른 사람이 예약을 바꿨다'는 알림도 가지 않는다(notifyTargetOnOthersEdit).
-        await ref.update({ date: slot.date, startTime: slot.startTime, endTime: slot.endTime });
+        await ref.update(update);
         log("INFO", context, "바로 운행 예약을 일지의 실제 일정으로 옮김", {
             logId, reservationId,
             from: `${r.date} ${r.startTime}~${r.endTime}`,
