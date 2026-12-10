@@ -11,6 +11,17 @@ export interface EditResult {
     selectionEnd: number;
 }
 
+/** pos에서 dir 쪽(-1 = 앞, 1 = 뒤)으로 붙어 있는 별표 개수 */
+function starRun(text: string, pos: number, dir: -1 | 1): number {
+    let n = 0;
+    let i = dir === 1 ? pos : pos - 1;
+    while (i >= 0 && i < text.length && text[i] === '*') {
+        n++;
+        i += dir;
+    }
+    return n;
+}
+
 /**
  * 선택한 글자를 기호로 감싼다(굵게 `**`, 기울임 `*`, 코드 `` ` ``).
  * 이미 감싸져 있으면 벗긴다. 선택이 없으면 자리표시 글자를 넣고 그것을 선택해 바로 덮어 쓰게 한다.
@@ -19,18 +30,46 @@ export function toggleWrap(text: string, start: number, end: number, marker: str
     const selected = text.slice(start, end);
     const m = marker.length;
 
-    // 선택 바깥에 기호가 붙어 있으면 벗긴다: **[글자]**
-    if (start >= m && text.slice(start - m, start) === marker && text.slice(end, end + m) === marker) {
-        return {
-            text: text.slice(0, start - m) + selected + text.slice(end + m),
-            selectionStart: start - m,
-            selectionEnd: end - m,
-        };
-    }
-    // 선택 안에 기호까지 들어 있으면 벗긴다: [**글자**]
-    if (selected.length >= m * 2 && selected.startsWith(marker) && selected.endsWith(marker)) {
-        const inner = selected.slice(m, selected.length - m);
-        return { text: text.slice(0, start) + inner + text.slice(end), selectionStart: start, selectionEnd: start + inner.length };
+    if (marker === '*' || marker === '**') {
+        // 별표는 하나(기울임)와 둘(굵게)이 같은 글자라, "바깥에 별표가 붙어 있다"만 보면 굵은 글자에
+        // [기울임]을 눌렀을 때 굵게의 별표 하나를 떼어 낸다. 붙은 별표 개수로 무엇이 걸려 있는지 본다:
+        // 1 = 기울임, 2 = 굵게, 3 = 둘 다. 걸려 있으면 자기 몫만 벗기고, 아니면 감싼다.
+        const has = (run: number) => (m === 1 ? run === 1 || run === 3 : run === 2 || run === 3);
+        const outer = Math.min(starRun(text, start, -1), starRun(text, end, 1));
+        if (has(outer)) {
+            return {
+                text: text.slice(0, start - m) + selected + text.slice(end + m),
+                selectionStart: start - m,
+                selectionEnd: end - m,
+            };
+        }
+        const innerRun = Math.min(starRun(selected, 0, 1), starRun(selected, selected.length, -1));
+        if (outer === 0 && selected.length > innerRun * 2 && has(innerRun)) {
+            const inner = selected.slice(m, selected.length - m);
+            return { text: text.slice(0, start) + inner + text.slice(end), selectionStart: start, selectionEnd: start + inner.length };
+        }
+        // 선택 안에 다른 별표 서식이 통째로 들어 있으면 그 바깥에 감싼다: [**굵게**] + 기울임 → ***굵게***
+        if (outer === 0 && innerRun > 0 && selected.length > innerRun * 2) {
+            return {
+                text: text.slice(0, start) + marker + selected + marker + text.slice(end),
+                selectionStart: start + m + innerRun,
+                selectionEnd: end + m - innerRun,
+            };
+        }
+    } else {
+        // 선택 바깥에 기호가 붙어 있으면 벗긴다: `[글자]`
+        if (start >= m && text.slice(start - m, start) === marker && text.slice(end, end + m) === marker) {
+            return {
+                text: text.slice(0, start - m) + selected + text.slice(end + m),
+                selectionStart: start - m,
+                selectionEnd: end - m,
+            };
+        }
+        // 선택 안에 기호까지 들어 있으면 벗긴다: [`글자`]
+        if (selected.length >= m * 2 && selected.startsWith(marker) && selected.endsWith(marker)) {
+            const inner = selected.slice(m, selected.length - m);
+            return { text: text.slice(0, start) + inner + text.slice(end), selectionStart: start, selectionEnd: start + inner.length };
+        }
     }
 
     // 선택 앞뒤 공백은 기호 밖으로 뺀다 — '**글자 **'는 굵게로 읽히지 않는다
@@ -49,7 +88,8 @@ export function toggleWrap(text: string, start: number, end: number, marker: str
 
 /** 선택이 걸친 줄 전체의 [시작, 끝) */
 function lineRange(text: string, start: number, end: number): [number, number] {
-    const lineStart = text.lastIndexOf('\n', start - 1) + 1;
+    // start가 0이면 lastIndexOf(…, -1)이 0번 자리의 줄바꿈을 찾아 다음 줄로 넘어간다 — 맨 앞은 0이다
+    const lineStart = start === 0 ? 0 : text.lastIndexOf('\n', start - 1) + 1;
     // 줄 끝에서 선택이 끝나면(다음 줄 맨 앞) 그 다음 줄은 넣지 않는다
     const effectiveEnd = end > start && text[end - 1] === '\n' ? end - 1 : end;
     const nl = text.indexOf('\n', effectiveEnd);
@@ -73,7 +113,9 @@ export function toggleLinePrefix(text: string, start: number, end: number, style
     const [from, to] = lineRange(text, start, end);
     const lines = text.slice(from, to).split('\n');
     const re = LINE_PREFIX_RE[style];
-    const allHave = lines.every(l => !l.trim() || re.test(l));
+    // 떼기는 글이 있는 줄이 하나라도 있고 그 줄들에 모두 기호가 있을 때만이다. 빈 줄 하나뿐이면
+    // (빈 칸에서 새 목록을 시작) 붙이는 쪽이다 — 아니면 단추가 아무 일도 하지 않는다.
+    const allHave = lines.some(l => l.trim()) && lines.every(l => !l.trim() || re.test(l));
 
     let n = 0;
     const next = lines.map(l => {

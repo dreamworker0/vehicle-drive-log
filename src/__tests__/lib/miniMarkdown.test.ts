@@ -48,6 +48,34 @@ describe('parseInline', () => {
             },
         ]);
     });
+
+    // 링크 글자 안에서 다시 링크를 만들면 a 안에 a가 들어가고, 보이는 주소와 실제로 가는 주소가 다른
+    // 위장 링크가 된다.
+    it('링크 글자가 주소여도 그 안에 링크를 또 만들지 않는다', () => {
+        expect(parseInline('[https://a.kr](https://b.kr)')).toEqual([
+            { type: 'link', href: 'https://b.kr', children: [{ type: 'text', text: 'https://a.kr' }] },
+        ]);
+    });
+
+    // 서식 단추로 굵게 + 기울임을 함께 걸면 ***글자***가 된다. 예전에는 '*글자'가 굵게, 끝 별표가 글자로 남았다.
+    it('***굵은 기울임***을 굵게 안의 기울임으로 읽는다', () => {
+        expect(parseInline('***둘다*** 끝')).toEqual([
+            { type: 'strong', children: [{ type: 'em', children: [{ type: 'text', text: '둘다' }] }] },
+            { type: 'text', text: ' 끝' },
+        ]);
+        expect(markdownToPlainText('***둘다***')).toBe('둘다');
+    });
+
+    // 정규식을 매번 남은 글 처음부터 돌리던 때는 닫히지 않은 기호가 많은 긴 줄에서 시간이 길이의 제곱으로 늘었다
+    // (한 줄 2만 자에 1초 넘게). 건의·답변은 길이 제한이 없고 운영자 브라우저·알림에서 해석된다.
+    it('기호가 잔뜩 섞인 긴 글(한 줄 6만 자)도 금방 읽는다', () => {
+        const N = 60000;
+        const inputs = ['**a** '.repeat(N / 6), '**a '.repeat(N / 4), '`a '.repeat(N / 3), '[a '.repeat(N / 3), 'x *a '.repeat(N / 5)];
+        const t = performance.now();
+        for (const s of inputs) parseMarkdown(s);
+        // 예전 방식이면 십수 초 — 느린 CI 기계에서도 넉넉한 상한
+        expect(performance.now() - t).toBeLessThan(3000);
+    });
 });
 
 describe('parseMarkdown', () => {

@@ -14,6 +14,23 @@ describe('MarkdownText', () => {
         expect(link).toHaveAttribute('rel', 'noopener noreferrer');
     });
 
+    // 건의 글은 예전에 whitespace-pre-wrap으로 보였다. 마크다운으로 그리면서 겹친 공백·줄 앞 들여쓰기가
+    // 하나로 뭉개지면, 표처럼 줄을 맞춰 쓴 글이 흐트러진다.
+    it('문단·인용 안의 겹친 공백과 줄 앞 들여쓰기를 살린다', () => {
+        const { container } = render(<MarkdownText text={'이름    전화\n  들여쓴 줄\n\n> 인용  두칸'} />);
+        const p = container.querySelector('p')!;
+        expect(p.textContent).toBe('이름    전화  들여쓴 줄');
+        expect(p.className).toContain('whitespace-pre-wrap');
+        expect(container.querySelector('blockquote')!.className).toContain('whitespace-pre-wrap');
+    });
+
+    it('링크 글자가 주소여도 a 안에 a가 생기지 않는다', () => {
+        const { container } = render(<MarkdownText text="[https://a.kr](https://b.kr)" />);
+        const links = container.querySelectorAll('a');
+        expect(links).toHaveLength(1);
+        expect(links[0]).toHaveAttribute('href', 'https://b.kr');
+    });
+
     it('글 안의 HTML은 글자로만 보인다', () => {
         const { container } = render(<MarkdownText text={'<img src=x onerror="alert(1)"> <script>alert(1)</script>'} />);
         expect(container.querySelector('img')).toBeNull();

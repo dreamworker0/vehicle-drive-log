@@ -60,11 +60,12 @@ export default function MarkdownText({ text, size = 'sm', className = '', stopLi
             {blocks.map((b, i) => {
                 switch (b.type) {
                     case 'paragraph':
-                        return <p key={i}>{withBreaks(b.lines, stopLinkPropagation)}</p>;
+                        // 겹친 공백·줄 앞 들여쓰기를 살린다(예전 whitespace-pre-wrap 표시와 같게). 줄바꿈은 <br>이 맡는다
+                        return <p key={i} className="whitespace-pre-wrap">{withBreaks(b.lines, stopLinkPropagation)}</p>;
                     case 'heading':
                         return <p key={i} className={`${heading[b.level - 1]} font-bold text-surface-800 dark:text-surface-100`}>{renderInline(b.children, stopLinkPropagation)}</p>;
                     case 'quote':
-                        return <blockquote key={i} className="pl-3 border-l-2 border-surface-300 dark:border-surface-600 text-surface-500 dark:text-surface-400">{withBreaks(b.lines, stopLinkPropagation)}</blockquote>;
+                        return <blockquote key={i} className="whitespace-pre-wrap pl-3 border-l-2 border-surface-300 dark:border-surface-600 text-surface-500 dark:text-surface-400">{withBreaks(b.lines, stopLinkPropagation)}</blockquote>;
                     case 'list': {
                         const items = b.items.map((it, k) => <li key={k}>{renderInline(it, stopLinkPropagation)}</li>);
                         return b.ordered
