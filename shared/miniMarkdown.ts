@@ -42,6 +42,11 @@ export function isSafeHref(href: string): boolean {
 }
 
 // ── 인라인 ──
+//
+// 정규식을 매번 남은 글 처음부터 돌리면, 닫히지 않은 기호(**, `, [)가 많은 긴 줄에서 시작점마다 줄 끝까지
+// 다시 훑어 시간이 글 길이의 제곱으로 는다(한 줄 2만 자에 1초 넘게 멈췄다 — 답변은 길이 제한이 없다).
+// 그래서 (1) 기호별 "다음 위치" 표를 한 번 만들어 두고 한 번 훑어 찾으며, (2) 종류별로 찾은 자리를 기억해
+// 그 자리를 지나칠 때만 다시 찾는다. 규칙(어디서 무엇이 맞는가)은 예전 정규식과 같다.
 
 interface InlineMatch {
     index: number;
@@ -50,53 +55,207 @@ interface InlineMatch {
 }
 
 /** 맨 주소 — 끝에 붙은 문장부호(.,)!?)는 주소에서 뺀다 */
-const URL_RE = /https?:\/\/[^\s<>"'`]+[^\s<>"'`.,;:!?)\]]/;
+const URL_RE = /https?:\/\/[^\s<>"'`]+[^\s<>"'`.,;:!?)\]]/g;
 
-function findFirst(text: string): InlineMatch | null {
-    const candidates: InlineMatch[] = [];
+const WS_RE = /\s/;
+const isWs = (c: string | undefined) => c !== undefined && WS_RE.test(c);
+/** 서식이 될 수 있는 글자가 하나도 없으면 표를 만들 것도 없이 글자 그대로다 */
+const MAYBE_INLINE_RE = /[*`[]|https?:\/\//;
 
-    const code = /`([^`\n]+)`/.exec(text);
-    if (code) candidates.push({ index: code.index, length: code[0].length, node: { type: 'code', text: code[1] } });
-
-    const link = /\[([^\]\n]+)\]\(([^)\s]+)\)/.exec(text);
-    if (link) {
-        candidates.push(isSafeHref(link[2])
-            ? { index: link.index, length: link[0].length, node: { type: 'link', href: link[2], children: parseInline(link[1]) } }
-            // 안전하지 않은 주소는 글자 그대로 둔다(대괄호까지) — 무엇을 적었는지는 보이게
-            : { index: link.index, length: link[0].length, node: { type: 'text', text: link[0] } });
-    }
-
-    const strong = /\*\*(?=\S)([^\n]*?\S)\*\*/.exec(text);
-    if (strong) candidates.push({ index: strong.index, length: strong[0].length, node: { type: 'strong', children: parseInline(strong[1]) } });
-
-    // 기울임은 별표 하나 — 굵게(**)의 별표와 헷갈리지 않게 앞뒤가 별표가 아닌 경우만,
-    // 그리고 '* 항목'처럼 공백이 붙은 별표는 기울임이 아니다.
-    const em = /(^|[^*])\*(?=[^\s*])([^*\n]*?[^\s*])\*(?!\*)/.exec(text);
-    if (em) {
-        const lead = em[1].length;
-        candidates.push({ index: em.index + lead, length: em[0].length - lead, node: { type: 'em', children: parseInline(em[2]) } });
-    }
-
-    const url = URL_RE.exec(text);
-    if (url) candidates.push({ index: url.index, length: url[0].length, node: { type: 'link', href: url[0], children: [{ type: 'text', text: url[0] }] } });
-
-    if (candidates.length === 0) return null;
-    // 가장 앞에서 시작하는 것. 같은 자리면 위에 적은 순서(코드 → 링크 → 굵게 → 기울임 → 주소)가 이긴다.
-    return candidates.reduce((best, c) => (c.index < best.index ? c : best));
+/** table[k] = k 이상에서 pred가 참인 첫 자리(없으면 글 길이) */
+function nextTable(text: string, pred: (c: string, k: number) => boolean): Int32Array {
+    const n = text.length;
+    const t = new Int32Array(n + 2).fill(n);
+    for (let k = n - 1; k >= 0; k--) t[k] = pred(text[k], k) ? k : t[k + 1];
+    return t;
 }
 
-export function parseInline(text: string): MdInline[] {
+class InlineScanner {
+    readonly n: number;
+    // 기호별 "다음 위치" 표 — 쓰는 것만 처음 쓸 때 만든다(짧은 글을 수없이 읽으므로)
+    private tables = new Map<string, Int32Array>();
+
+    constructor(private readonly text: string) {
+        this.n = text.length;
+    }
+
+    private table(key: string, pred: (c: string, k: number) => boolean): Int32Array {
+        let t = this.tables.get(key);
+        if (!t) {
+            t = nextTable(this.text, pred);
+            this.tables.set(key, t);
+        }
+        return t;
+    }
+
+    private get star() { return this.table('star', c => c === '*'); }
+    private get tick() { return this.table('tick', c => c === '`'); }
+    private get open() { return this.table('open', c => c === '['); }
+    private get close() { return this.table('close', c => c === ']'); }
+    private get nl() { return this.table('nl', c => c === '\n'); }
+    /** ')' 또는 공백 — 링크 주소가 끝나는 자리 */
+    private get stop() { return this.table('stop', c => c === ')' || isWs(c)); }
+    /** 굵게를 닫을 수 있는 '**' — 바로 앞 글자가 공백이 아니다 */
+    private get strongClose() {
+        const text = this.text;
+        return this.table('strongClose', (c, k) => c === '*' && text[k + 1] === '*' && k > 0 && !isWs(text[k - 1]));
+    }
+
+    /** `코드` — 비어 있지 않고 줄을 넘지 않는다 */
+    code(from: number): InlineMatch | null {
+        const { text, n } = this;
+        let i = this.tick[from];
+        while (i < n) {
+            const j = this.tick[i + 1];
+            if (j >= n) return null;
+            if (j > i + 1 && this.nl[i + 1] >= j) {
+                return { index: i, length: j - i + 1, node: { type: 'code', text: text.slice(i + 1, j) } };
+            }
+            i = j;
+        }
+        return null;
+    }
+
+    /** [글자](주소) — 글자는 첫 ']'까지(줄을 넘지 않음), 주소는 ')'나 공백까지 */
+    link(from: number): InlineMatch | null {
+        const { text, n } = this;
+        let i = this.open[from];
+        while (i < n) {
+            const j = this.close[i + 1];
+            if (j >= n) return null;
+            if (j > i + 1 && this.nl[i + 1] >= j && text[j + 1] === '(') {
+                const h = j + 2;
+                const k = this.stop[h];
+                if (k < n && k > h && text[k] === ')') {
+                    const label = text.slice(i + 1, j);
+                    const href = text.slice(h, k);
+                    const raw = text.slice(i, k + 1);
+                    return isSafeHref(href)
+                        ? { index: i, length: raw.length, node: { type: 'link', href, children: parseInline(label, false) } }
+                        // 안전하지 않은 주소는 글자 그대로 둔다(대괄호까지) — 무엇을 적었는지는 보이게
+                        : { index: i, length: raw.length, node: { type: 'text', text: raw } };
+                }
+            }
+            i = this.open[i + 1];
+        }
+        return null;
+    }
+
+    /** ***굵은 기울임*** — 별표 셋으로 열고 닫는다(안쪽에 별표 없음) */
+    triple(from: number, allowLinks: boolean, atPos: boolean): InlineMatch | null {
+        const { text, n } = this;
+        const tryAt = (i: number): InlineMatch | null => {
+            if (text[i + 1] !== '*' || text[i + 2] !== '*' || text[i + 3] === '*' || isWs(text[i + 3]) || i + 3 >= n) return null;
+            const e = this.star[i + 3];
+            if (e >= n || this.nl[i + 3] < e || isWs(text[e - 1])) return null;
+            if (text[e + 1] !== '*' || text[e + 2] !== '*' || text[e + 3] === '*') return null;
+            const inner = parseInline(text.slice(i + 3, e), allowLinks);
+            return { index: i, length: e + 3 - i, node: { type: 'strong', children: [{ type: 'em', children: inner }] } };
+        };
+        if (atPos) return text[from] === '*' ? tryAt(from) : null;
+        for (let i = this.star[from]; i < n; i = this.star[i + 1]) {
+            if (i > 0 && text[i - 1] === '*') continue;
+            const m = tryAt(i);
+            if (m) return m;
+        }
+        return null;
+    }
+
+    /** **굵게** — 여는 '**' 뒤는 공백이 아니고, 닫는 '**' 앞도 공백이 아니다(가장 가까운 것) */
+    strong(from: number, allowLinks: boolean): InlineMatch | null {
+        const { text, n } = this;
+        for (let i = this.star[from]; i < n; i = this.star[i + 1]) {
+            if (text[i + 1] !== '*' || i + 2 >= n || isWs(text[i + 2])) continue;
+            const c = this.strongClose[i + 3];
+            if (c >= n) return null;
+            if (this.nl[i + 2] < c) continue;
+            return { index: i, length: c + 2 - i, node: { type: 'strong', children: parseInline(text.slice(i + 2, c), allowLinks) } };
+        }
+        return null;
+    }
+
+    /**
+     * *기울임* — 별표 하나. 여는 별표 앞은 별표가 아니고(줄 처음은 된다), 뒤는 공백·별표가 아니다.
+     * 안쪽에 별표가 없으므로 닫는 별표는 다음 별표다. 그 뒤에 별표가 또 붙으면 기울임이 아니다.
+     */
+    em(from: number, allowLinks: boolean, atPos: boolean): InlineMatch | null {
+        const { text, n } = this;
+        const tryAt = (s: number): InlineMatch | null => {
+            const next = text[s + 1];
+            if (next === undefined || next === '*' || isWs(next)) return null;
+            const e = this.star[s + 1];
+            if (e >= n || this.nl[s + 1] < e || isWs(text[e - 1]) || text[e + 1] === '*') return null;
+            return { index: s, length: e - s + 1, node: { type: 'em', children: parseInline(text.slice(s + 1, e), allowLinks) } };
+        };
+        if (atPos) return text[from] === '*' ? tryAt(from) : null;
+        for (let s = this.star[from]; s < n; s = this.star[s + 1]) {
+            if (s > 0 && text[s - 1] === '*') continue;
+            const m = tryAt(s);
+            if (m) return m;
+            // 닫을 별표가 아예 없으면 뒤에서도 없다
+            if (this.star[s + 1] >= n) return null;
+        }
+        return null;
+    }
+
+    url(from: number): InlineMatch | null {
+        URL_RE.lastIndex = from;
+        const m = URL_RE.exec(this.text);
+        return m ? { index: m.index, length: m[0].length, node: { type: 'link', href: m[0], children: [{ type: 'text', text: m[0] }] } } : null;
+    }
+}
+
+type Kind = 'code' | 'link' | 'triple' | 'strong' | 'em' | 'url';
+/** 같은 자리에서 시작하면 이 순서가 이긴다 */
+const KINDS: Kind[] = ['code', 'link', 'triple', 'strong', 'em', 'url'];
+
+/**
+ * allowLinks=false는 링크 글자 안을 읽을 때다. 거기서 다시 링크(맨 주소 포함)를 만들면 a 안에 a가 들어가고,
+ * `[https://a.kr](https://b.kr)`처럼 보이는 주소와 실제로 가는 주소가 다른 위장 링크가 된다.
+ */
+export function parseInline(text: string, allowLinks = true): MdInline[] {
+    if (!text) return [];
+    if (!MAYBE_INLINE_RE.test(text)) return [{ type: 'text', text }];
     const out: MdInline[] = [];
-    let rest = text;
-    while (rest) {
-        const m = findFirst(rest);
-        if (!m) {
-            out.push({ type: 'text', text: rest });
+    const sc = new InlineScanner(text);
+    const n = sc.n;
+    // 종류별로 찾아 둔 다음 자리. undefined = 아직 안 찾음, null = 더 없음
+    const cache = new Map<Kind, InlineMatch | null>();
+    const find = (kind: Kind, pos: number): InlineMatch | null => {
+        switch (kind) {
+            case 'code': return sc.code(pos);
+            case 'link': return allowLinks ? sc.link(pos) : null;
+            case 'triple': return sc.triple(pos, allowLinks, false);
+            case 'strong': return sc.strong(pos, allowLinks);
+            case 'em': return sc.em(pos, allowLinks, false);
+            case 'url': return allowLinks ? sc.url(pos) : null;
+        }
+    };
+
+    let pos = 0;
+    while (pos < n) {
+        let best: InlineMatch | null = null;
+        for (const kind of KINDS) {
+            let m = cache.get(kind);
+            if (m === undefined || (m !== null && m.index < pos)) {
+                m = find(kind, pos);
+                cache.set(kind, m);
+            }
+            // 기울임·굵은 기울임은 "바로 앞이 별표가 아님"이 조건인데, 남은 글의 맨 앞은 앞 글자와 상관없이
+            // 시작할 수 있다(예: **굵게** 바로 뒤의 *기울임*). 그 경우만 따로 본다.
+            if ((kind === 'em' || kind === 'triple') && pos > 0 && text[pos - 1] === '*' && text[pos] === '*') {
+                const here = kind === 'em' ? sc.em(pos, allowLinks, true) : sc.triple(pos, allowLinks, true);
+                if (here) m = here;
+            }
+            if (m && (!best || m.index < best.index)) best = m;
+        }
+        if (!best) {
+            out.push({ type: 'text', text: text.slice(pos) });
             break;
         }
-        if (m.index > 0) out.push({ type: 'text', text: rest.slice(0, m.index) });
-        out.push(m.node);
-        rest = rest.slice(m.index + m.length);
+        if (best.index > pos) out.push({ type: 'text', text: text.slice(pos, best.index) });
+        out.push(best.node);
+        pos = best.index + best.length;
     }
     return out;
 }
@@ -168,10 +327,7 @@ function inlineText(nodes: MdInline[]): string {
         switch (n.type) {
             case 'text': return n.text;
             case 'code': return n.text;
-            case 'link': {
-                const label = inlineText(n.children);
-                return label === n.href ? n.href : label;
-            }
+            case 'link': return inlineText(n.children);
             default: return inlineText(n.children);
         }
     }).join('');
@@ -211,7 +367,7 @@ function inlineHtml(nodes: MdInline[]): string {
 
 /**
  * 이메일 본문용 HTML. 메일 프로그램은 &lt;style&gt;을 자주 버리므로 스타일은 전부 인라인으로 단다.
- * 바깥 글자색·크기는 감싸는 쪽이 정한다.
+ * 바깥 글자색·크기는 감싸는 쪽이 정한다. 글자는 전부 이스케이프된다.
  */
 export function renderMarkdownEmailHtml(source: string): string {
     const P = 'margin:0 0 10px;';

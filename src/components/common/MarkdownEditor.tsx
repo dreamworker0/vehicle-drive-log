@@ -45,6 +45,32 @@ const TOOLS: ToolButton[] = [
 
 const SHORTCUTS: Record<string, string> = { b: 'bold', i: 'italic', k: 'link' };
 
+/**
+ * 바뀐 부분만 브라우저 편집 명령으로 갈아 끼운다. 값을 통째로 바꾸면(React 상태) 되돌리기(Ctrl+Z) 기록에
+ * 남지 않아, 서식을 잘못 넣고 되돌리면 그 전 타이핑까지 사라진다. 편집 명령은 사용자가 친 것처럼
+ * 기록되고 input 이벤트를 내므로 onChange도 그대로 불린다.
+ * execCommand는 표준에서 "낡음"으로 표시됐지만 textarea 되돌리기 기록에 넣는 방법이 이것뿐이고 주요 브라우저가
+ * 모두 지원한다. 없거나 실패하면(결과가 기대와 다르면) false를 돌려주고, 부르는 쪽이 값을 바로 바꾼다.
+ */
+function replaceKeepingUndo(el: HTMLTextAreaElement, before: string, after: string): boolean {
+    if (typeof document.execCommand !== 'function') return false;
+    const max = Math.min(before.length, after.length);
+    let head = 0;
+    while (head < max && before[head] === after[head]) head++;
+    let tail = 0;
+    while (tail < max - head && before[before.length - 1 - tail] === after[after.length - 1 - tail]) tail++;
+    const insert = after.slice(head, after.length - tail);
+    el.focus();
+    el.setSelectionRange(head, before.length - tail);
+    let ok: boolean;
+    try {
+        ok = insert ? document.execCommand('insertText', false, insert) : document.execCommand('delete');
+    } catch {
+        ok = false;
+    }
+    return ok && el.value === after;
+}
+
 export default function MarkdownEditor({ id, value, onChange, placeholder, describedBy, textareaClassName = '' }: MarkdownEditorProps) {
     const [mode, setMode] = useState<'write' | 'preview'>('write');
     const ref = useRef<HTMLTextAreaElement>(null);
@@ -64,8 +90,15 @@ export default function MarkdownEditor({ id, value, onChange, placeholder, descr
         const el = ref.current;
         if (!el) return;
         const result = action(value, el.selectionStart, el.selectionEnd);
+        // 글이 그대로면 다시 그려지지 않아 위 레이아웃 이펙트가 돌지 않는다. 그때 걸어 둔 선택은
+        // 다음 입력 때 커서를 옛 자리로 끌어가므로, 바로 걸고 끝낸다.
+        if (result.text === value) {
+            el.focus();
+            el.setSelectionRange(result.selectionStart, result.selectionEnd);
+            return;
+        }
         pendingSelection.current = [result.selectionStart, result.selectionEnd];
-        onChange(result.text);
+        if (!replaceKeepingUndo(el, value, result.text)) onChange(result.text);
     };
 
     const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
