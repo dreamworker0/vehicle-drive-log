@@ -45,7 +45,7 @@ describe('handleCancel — 다일 그룹', () => {
         // 그룹이 이미 전부 닫힌 상태 — "0일간 다일 예약의 일부입니다"를 띄워 확인을
         // 받아 봐야 서버에는 아무것도 쓰지 않는다.
         mockCancelReservationGroup.mockResolvedValue(0);
-        const { deps, showToast, setReservations } = makeDeps([groupRes('day2', '2026-09-02', 'completed')]);
+        const { deps, showToast, setReservations } = makeDeps([groupRes('day2', '2026-09-02', 'cancelled')]);
 
         await handleCancel('day2', deps);
 
@@ -92,5 +92,29 @@ describe('handleCancel — 다일 그룹', () => {
         expect(mockCancelReservationGroup).toHaveBeenCalledWith('g1', 'org1');
         expect(showToast).toHaveBeenCalledWith('다일 예약 2건이 취소되었습니다.');
         expect(setReservations).toHaveBeenCalled();
+    });
+});
+
+describe('handleCancel — 운행을 마친 예약', () => {
+    beforeEach(() => vi.clearAllMocks());
+
+    // 궁동 건의(2026-12-10): 운행을 마친 예약이 취소되면 운행일지는 남고 예약만 사라진다.
+    it.each([
+        ['단건', { id: 'r1', status: 'completed', vehicleId: 'v1', date: '2026-12-09', startTime: '09:00', endTime: '10:00' }],
+        ['다일 묶음의 하루', { ...groupRes('day1', '2026-09-01', 'completed') }],
+        ['반복 예약의 한 회차', { id: 'rc1', status: 'completed', recurringGroupId: 'rg1', vehicleId: 'v1', date: '2026-12-09', startTime: '09:00', endTime: '10:00' }],
+    ])('%s — 확인창도 쓰기도 없이 안내만 한다', async (_label, row) => {
+        const res = row as unknown as Reservation;
+        const { deps, showToast, setReservations } = makeDeps([res]);
+
+        await handleCancel(res.id, deps);
+
+        expect(deps.confirm).not.toHaveBeenCalled();
+        expect(mockCancelReservationGroup).not.toHaveBeenCalled();
+        const firestore = await import('@/lib/firestore');
+        expect(firestore.cancelReservation).not.toHaveBeenCalled();
+        expect(firestore.cancelRecurringGroup).not.toHaveBeenCalled();
+        expect(showToast).toHaveBeenCalledWith('운행을 마친 예약은 취소할 수 없습니다.', 'error');
+        expect(setReservations).not.toHaveBeenCalled();
     });
 });

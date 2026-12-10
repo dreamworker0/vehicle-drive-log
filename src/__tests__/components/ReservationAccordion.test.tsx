@@ -71,6 +71,19 @@ describe('ReservationAccordion', () => {
         expect(onCancel).toHaveBeenCalledWith('r-past');
     });
 
+    it('운행을 마친 예약은 수정만 되고 취소 단추는 없다', () => {
+        // 궁동 건의(2026-12-10) — 취소하면 운행일지만 남고 예약이 사라진다
+        const doneRes = { ...futureRes, id: 'r-done', status: 'completed' } as Reservation;
+        render(
+            <ReservationAccordion
+                reservations={[doneRes]} isExpanded user={adminUser} isAdmin
+                onEdit={vi.fn()} onCancel={vi.fn()}
+            />,
+        );
+        expect(screen.getByText('수정')).toBeInTheDocument();
+        expect(screen.queryByText('취소')).not.toBeInTheDocument();
+    });
+
     it('권한 없는 사용자(비관리자·비소유자)에겐 수정/취소 버튼이 없다', () => {
         render(
             <ReservationAccordion

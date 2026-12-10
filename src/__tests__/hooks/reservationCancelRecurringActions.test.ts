@@ -162,7 +162,7 @@ describe('handleCancel — 반복 예약', () => {
         const done = [rec('d1', '2026-11-20', 'completed'), rec('d2', '2026-11-21', 'cancelled')];
         const { deps, showToast, confirm, setReservations } = makeDeps(done);
 
-        await handleCancel('d1', deps);
+        await handleCancel('d2', deps);
 
         expect(confirm).not.toHaveBeenCalled();
         expect(mockCancelRecurringGroup).not.toHaveBeenCalled();

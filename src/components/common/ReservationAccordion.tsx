@@ -74,7 +74,10 @@ export default function ReservationAccordion({
                                 {(isAdmin || r.reservedByUid === user?.id || r.reservedByUid === user?.uid) && (
                                     <>
                                         <button onClick={() => { onEdit?.(r); setShowForm?.(true); }} className="text-[11px] leading-none py-0.5 text-primary-500 dark:text-primary-400 hover:underline min-w-[48px] min-h-[48px] flex items-center justify-center">수정</button>
-                                        <button onClick={() => onCancel?.(r.id)} className="text-[11px] leading-none py-0.5 text-red-500 dark:text-red-400 hover:underline min-w-[48px] min-h-[48px] flex items-center justify-center">취소</button>
+                                        {/* 운행을 마친 예약은 취소하지 못한다 — 운행일지만 남고 예약이 사라진다 */}
+                                        {r.status !== 'completed' && (
+                                            <button onClick={() => onCancel?.(r.id)} className="text-[11px] leading-none py-0.5 text-red-500 dark:text-red-400 hover:underline min-w-[48px] min-h-[48px] flex items-center justify-center">취소</button>
+                                        )}
                                     </>
                                 )}
                             </div>

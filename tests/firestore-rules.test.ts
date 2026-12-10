@@ -234,6 +234,26 @@ describe('Firestore Security Rules for Multi-Tenant Isolation', () => {
     await assertSucceeds(adminADb.collection('reservations').doc('res_reserved').update({ status: 'reserved', reservedByName: 'x' }));
   });
 
+  it('5-1a. 운행을 마친 예약(completed)은 소유자도 기관 관리자도 취소로 돌리지 못한다 (궁동 건의, 2026-12-10)', async () => {
+    // 취소하면 운행일지는 남고 예약만 사라져 기록이 어긋나고 캘린더 일정까지 지워진다.
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      await context.firestore().collection('reservations').doc('res_done').set({
+        organizationId: 'org-A', vehicleId: 'vehicle_A', reservedByUid: 'user_A', status: 'completed', purpose: '출장',
+      });
+    });
+
+    const ownerDb = setupContext('user_A', { role: 'employee', orgId: 'org-A' }).firestore();
+    const adminADb = setupContext('admin_A', { role: 'admin', orgId: 'org-A' }).firestore();
+    const superDb = setupContext('super_1', { role: 'superAdmin' }).firestore();
+
+    await assertFails(ownerDb.collection('reservations').doc('res_done').update({ status: 'cancelled' }));
+    await assertFails(adminADb.collection('reservations').doc('res_done').update({ status: 'cancelled' }));
+    // 목적·동승자 같은 정보 수정은 그대로 열려 있다
+    await assertSucceeds(ownerDb.collection('reservations').doc('res_done').update({ purpose: '회의' }));
+    // 잘못 연결된 기록을 바로잡는 운영자 경로는 남긴다
+    await assertSucceeds(superDb.collection('reservations').doc('res_done').update({ status: 'cancelled' }));
+  });
+
   // 기대 동작 표 #18b · #18c
   it('5-1b. 예약 소유자는 일정·차량·그룹을 직접 바꾸지 못한다 — 수정 콜러블 전용 (2026-10-03 감사 발견 1)', async () => {
     // 직접 쓰기가 열려 있던 동안은 승인된 예약을 다른 날짜·시간·사용 제한 차량으로 옮겨도

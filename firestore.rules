@@ -460,8 +460,16 @@ service cloud.firestore {
                || !(to in ['reserved', 'in_progress', 'in_use'])
                || from in ['reserved', 'in_progress', 'in_use'];
       }
+      // 운행을 마친 예약은 취소로 돌리지 못한다 — 운행일지는 남고 예약만 취소돼 기록이 어긋나고
+      // 캘린더 일정까지 지워진다(궁동 건의, 2026-12-10). 소유자·기관 관리자 모두 막고,
+      // 잘못 연결된 기록을 바로잡는 일은 운영자(superAdmin)가 한다.
+      // 묶음 취소·정비 차단·조기 반납은 완료된 건을 애초에 건드리지 않으므로 영향이 없다.
+      function completedNotCancelled() {
+        return !(resource.data.get('status', '') == 'completed'
+                 && request.resource.data.get('status', '') == 'cancelled');
+      }
       allow update: if isSuperAdmin()
-                    || (belongsToMyOrg() && reservationStampValid() && (
+                    || (belongsToMyOrg() && reservationStampValid() && completedNotCancelled() && (
                         // 소유자는 취소·운행 시작/종료·정보(목적지·목적·동승자) 수정만 가능.
                         //
                         // 일정·차량·그룹은 직접 바꾸지 못한다 — updateReservationSafe(콜러블) 전용이다.

@@ -14,7 +14,7 @@ export default function CancelReservationHandler() {
     const [reservation, setReservation] = useState<Reservation | null>(null);
     const [loading, setLoading] = useState(!!reservationId);
     const [cancelling, setCancelling] = useState(false);
-    const [result, setResult] = useState<'cancelled' | 'kept' | 'error' | null>(null);
+    const [result, setResult] = useState<'cancelled' | 'kept' | 'completed' | 'error' | null>(null);
 
     const { userData, loading: authLoading } = useAuth();
 
@@ -32,7 +32,10 @@ export default function CancelReservationHandler() {
 
         getReservationByIdAndOrg(reservationId, orgId)
             .then((res) => {
-                if (res) {
+                // 운행을 마친 예약은 취소할 수 없다 — 알림 링크가 늦게 열려도 확인창을 띄우지 않는다
+                if (res?.status === 'completed') {
+                    setResult('completed');
+                } else if (res) {
                     setReservation(res);
                 } else {
                     setResult('error');
@@ -92,16 +95,18 @@ export default function CancelReservationHandler() {
                 {result && (
                     <div className="p-8 text-center">
                         <div className="text-4xl mb-3">
-                            {result === 'cancelled' ? '✅' : result === 'kept' ? '👍' : '⚠️'}
+                            {result === 'cancelled' ? '✅' : result === 'kept' ? '👍' : result === 'completed' ? '🏁' : '⚠️'}
                         </div>
                         <h3 className="text-lg font-bold text-surface-900 dark:text-surface-100 mb-2">
                             {result === 'cancelled' && '예약이 취소되었습니다'}
                             {result === 'kept' && '예약이 유지됩니다'}
+                            {result === 'completed' && '이미 운행이 끝난 예약입니다'}
                             {result === 'error' && '처리할 수 없습니다'}
                         </h3>
                         <p className="text-sm text-surface-500 dark:text-surface-400 mb-6">
                             {result === 'cancelled' && '해당 예약이 성공적으로 취소되었습니다.'}
                             {result === 'kept' && '예약이 그대로 유지됩니다. 운행을 시작해주세요.'}
+                            {result === 'completed' && '운행을 마친 예약은 취소할 수 없습니다.'}
                             {result === 'error' && '예약을 찾을 수 없거나 이미 처리되었습니다.'}
                         </p>
                         <button

@@ -131,6 +131,8 @@ export default memo(function ReservationTabContent({
                                             <p className="font-medium text-sm text-surface-600 dark:text-surface-400">{res.vehicleName}</p>
                                             <span className="text-[10px] px-1.5 py-0.5 badge-success rounded-full font-medium whitespace-nowrap">운행 완료</span>
                                         </div>
+                                        {/* 운행을 마친 예약은 취소할 수 없다 — 운행일지는 남고 예약만 취소돼
+                                            기록이 어긋난다(궁동 건의, 2026-12-10). 목적·동승자를 고치는 수정만 남긴다. */}
                                         {(isAdmin || res.reservedByUid === user?.uid) && (
                                             <div className="flex items-center gap-2 flex-shrink-0 ml-2">
                                                 <button
@@ -138,12 +140,6 @@ export default memo(function ReservationTabContent({
                                                     className="text-xs leading-none py-0.5 text-primary-500 dark:text-primary-400 hover:underline whitespace-nowrap"
                                                 >
                                                     수정
-                                                </button>
-                                                <button
-                                                    onClick={() => onCancel(res.id)}
-                                                    className="text-xs leading-none py-0.5 text-red-500 dark:text-red-400 hover:underline whitespace-nowrap"
-                                                >
-                                                    취소
                                                 </button>
                                             </div>
                                         )}
