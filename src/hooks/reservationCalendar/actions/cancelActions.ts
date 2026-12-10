@@ -27,6 +27,14 @@ export async function handleCancel(id: string, deps: CancelDeps) {
     const { reservations, userData, showToast, confirm, setReservations } = deps;
     const target = reservations.find(r => r.id === id);
 
+    // 운행을 마친 예약은 취소하지 않는다. 운행일지는 남고 예약만 취소돼 기록이 어긋나고,
+    // 연결된 캘린더 일정까지 지워진다(궁동 건의, 2026-12-10). 화면은 단추를 감추고 Rules도 막지만,
+    // 옛 화면이 남은 기기에서 눌러도 확인창부터 띄우지 않도록 여기서 먼저 끊는다.
+    if (target?.status === 'completed') {
+        showToast('운행을 마친 예약은 취소할 수 없습니다.', 'error');
+        return;
+    }
+
     // ── 반복 예약 취소 ──
     if (target?.recurringGroupId) {
         const rGroupId = target.recurringGroupId;
