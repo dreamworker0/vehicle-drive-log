@@ -46,7 +46,7 @@ export const askAI = onCall(
         await checkRateLimitByUid("askAIDailyUser", request.auth!.uid, daily.max, daily.windowSec, "closed");
         const budget = GLOBAL_BUDGETS.askAI;
         if (await checkGlobalBudget("askAI", budget.max, budget.windowSec)) {
-            throw new HttpsError("resource-exhausted", "오늘은 AI 도우미 사용량이 많아 잠시 쉬고 있습니다. 내일 다시 물어봐 주세요.");
+            throw new HttpsError("resource-exhausted", "오늘은 AI 도우미 사용량이 많아 잠시 쉬고 있습니다. 오전 9시 이후에 다시 물어봐 주세요.");
         }
 
         const prompt = buildAskAiPrompt(question);

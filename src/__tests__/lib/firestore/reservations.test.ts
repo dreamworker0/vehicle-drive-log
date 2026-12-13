@@ -422,10 +422,12 @@ describe('firestore/reservations', () => {
                 { id: 'day4', status: 'reserved', date: '2026-09-04' },
             ]) as never);
 
-            await completeReservationGroupSiblings('day1', 'org1');
+            const result = await completeReservationGroupSiblings('day1', 'org1');
 
             expect(update).toHaveBeenCalledTimes(1);
             expect(update).toHaveBeenCalledWith(expect.anything(), { status: 'completed', driveLogReminderSent: true });
+            // 건너뛴 날은 닫은 날 수에 넣지 않는다
+            expect(result).toEqual({ closed: 1, cancelled: 0, skippedOffline: false });
         });
 
         it('나머지 날짜를 완료로 닫으면서 미작성 알림 표시를 함께 심는다', async () => {

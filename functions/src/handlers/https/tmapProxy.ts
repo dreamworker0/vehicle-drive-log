@@ -117,7 +117,7 @@ async function routeAllowed(uid: string, res: Parameters<Parameters<typeof creat
     const limit = await getRateLimits("tmapRouteDailyUser");
     const exceeded = await checkRateLimitBySubject("tmapRouteDailyUser", `uid_${uid}`, limit.max, limit.windowSec);
     if (exceeded) {
-        res.status(429).json({ error: "오늘 경로 계산을 너무 많이 했습니다. 내일 다시 시도해주세요." });
+        res.status(429).json({ error: "오늘 경로 계산을 너무 많이 했습니다. 오전 9시 이후에 다시 시도해주세요." });
         return false;
     }
     return true;

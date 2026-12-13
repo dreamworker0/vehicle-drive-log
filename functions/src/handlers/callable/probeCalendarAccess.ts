@@ -42,7 +42,7 @@
 import { onCall } from "firebase-functions/v2/https";
 import { getFirestore } from "firebase-admin/firestore";
 import { normalizeCalendarId, getCalendarBindingOwner } from "../../services/calendar/calendarBinding";
-import { MAX_FAIL_COUNT, calendarErrorStatus } from "../../services/calendar/calendarFailTracking";
+import { MAX_FAIL_COUNT, calendarErrorStatus, isCalendarQuotaError } from "../../services/calendar/calendarFailTracking";
 import { isReadOnlyAccessRole } from "../../services/calendar/calendarSync";
 import { checkRateLimitByUid } from "../../utils/rateLimit";
 import { getRateLimits } from "../../utils/constants";
@@ -93,26 +93,14 @@ export interface ProbeRow {
     detail?: string;
 }
 
-/** 403 중 "권한 없음"이 아니라 "지금은 못 물어본다"인 사유들 */
-const RATE_LIMIT_REASONS = ["ratelimitexceeded", "userratelimitexceeded", "quotaexceeded"];
-
 /**
  * 403이 유량 제한인지 판별한다. Google Calendar API는 쿼터 초과도 **403**으로 돌려주므로,
  * 가르지 않으면 살아 있는 캘린더가 "기관이 다시 공유해야 함"으로 표시돼 **기관에 헛수고를
  * 시킨다.**
  */
 function isRateLimited(err: unknown): boolean {
-    const e = err as {
-        errors?: Array<{ reason?: string }>;
-        response?: { data?: { error?: { errors?: Array<{ reason?: string }> } } };
-    } | null;
-    const reasons = [
-        ...(e?.errors ?? []),
-        ...(e?.response?.data?.error?.errors ?? []),
-    ].map((x) => (x?.reason || "").toLowerCase());
-    if (reasons.some((r) => RATE_LIMIT_REASONS.includes(r))) return true;
-    const msg = ((err as Error)?.message || "").toLowerCase();
-    return RATE_LIMIT_REASONS.some((r) => msg.includes(r)) || msg.includes("quota exceeded");
+    // 운영 경로(isCalendarAuthError)와 같은 원본을 쓴다 — 둘이 어긋나면 진단이 운영과 다른 말을 한다
+    return isCalendarQuotaError(err);
 }
 
 /** 정해진 동시 실행 수로 작업을 흘려보낸다 (외부 의존 없이). */

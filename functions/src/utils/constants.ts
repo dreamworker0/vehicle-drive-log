@@ -15,6 +15,7 @@ export const DEFAULT_RATE_LIMITS = {
     tmapProxy: { max: 30, windowSec: 60 },         // uid당 분당 30회
     // 경로안내는 하루 무료 한도가 1,000건뿐이라 사람당 하루 상한을 따로 둔다(2026-12-13 보안 점검 보통 1).
     // 한 사람이 하루에 예약·바로 운행을 150번 넘게 잡을 일은 없다.
+    // 창은 UTC 기준이라 한국 시간 오전 9시에 풀린다(안내 문구도 그렇게 쓴다).
     tmapRouteDailyUser: { max: 150, windowSec: 86400 }, // uid당 일일 경로안내
     holidayProxy: { max: 10, windowSec: 3600 },     // uid당 시간당 10회
     ocrDashboard: { max: 5, windowSec: 60 },        // uid당 분당 5회
@@ -54,8 +55,10 @@ export const DEFAULT_RATE_LIMITS = {
     vehicleStatusApi: { max: 60, windowSec: 3600 },           // 기관당 시간당 60회
     // 예약 생성·수정 — 건마다 캘린더 일정을 만들고 고친다(공용 서비스 계정의 Calendar 사용량).
     // 한도가 없던 동안은 한 사람이 연타로 사용량을 넘겨 다른 기관 동기화까지 흔들 수 있었다
-    // (2026-12-13 보안 점검 보통 7). 반복 예약은 한 번에 수백 건을 만들 수 있어 넉넉히 둔다.
-    createReservationSafe: { max: 500, windowSec: 3600 },     // uid당 시간당 500건
+    // (2026-12-13 보안 점검 보통 7). 반복 예약은 날짜마다 한 번씩 부르고 기간 상한이 없다 — 반복 예약
+    // 수정은 기존 그룹을 지운 뒤 다시 만들므로, 도중에 한도에 걸리면 일부 날짜만 남는다. 평일 매일
+    // 3년치(약 780건)도 한 번에 지나가도록 넉넉히 둔다.
+    createReservationSafe: { max: 1500, windowSec: 3600 },    // uid당 시간당 1,500건
     updateReservationSafe: { max: 300, windowSec: 3600 },     // uid당 시간당 300건
     // AI 공급자 설정(시스템관리자) — 정상 사용은 가끔 한 번. 잘못 누른 반복 저장만 막는다.
     setAiSettings: { max: 20, windowSec: 3600 },              // uid당 시간당 20회

@@ -412,6 +412,9 @@ const batchGroupAction = async (
         );
         const batch = writeBatch(db);
         let cancelled = 0;
+        // complete에서 건너뛴(승인되지 않은) 날짜 수 — 아래 total에서 뺀다. 빼지 않으면 완료로
+        // 닫지 않은 날이 closed(= total - cancelled)에 섞인다.
+        let skipped = 0;
         // 이번 일괄 취소의 처리 번호 — 취소 트리거가 이 번호로 묶어 예약자에게 한 번만 알린다
         const editBatchId = crypto.randomUUID();
         // 같은 일괄 처리라도 문서마다 고유 ID가 필요하다 — 트리거가 문서별로 "이번에 새로 찍혔나"를 본다
@@ -439,7 +442,7 @@ const batchGroupAction = async (
                 // 승인되지 않은(대기·반려) 날짜는 완료로 닫지 않는다 — 탄 날이 아니고, Rules도
                 // 소유자의 대기→완료를 막는다(2026-12-13 보안 점검 보통 5). 한 건이 막히면 묶음 쓰기
                 // 전체가 실패해 나머지 날짜까지 열린 채 남는다.
-                if (r.status === 'pending' || r.status === 'rejected') return;
+                if (r.status === 'pending' || r.status === 'rejected') { skipped++; return; }
                 // driveLogReminderSent를 함께 심는다 — 이게 없으면 알림을 없애는 게 아니라 **만든다.**
                 //
                 // reservationReminder의 "운행일지 미작성" 알림은 `status in [completed, in_progress]`인
@@ -453,7 +456,7 @@ const batchGroupAction = async (
             }
         });
         await batch.commit();
-        return { total: active.length, cancelled };
+        return { total: active.length - skipped, cancelled };
     } catch (error) {
         captureError(error, { context, id, orgId });
         throw error;
