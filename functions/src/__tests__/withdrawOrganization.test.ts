@@ -54,6 +54,8 @@ const handler = withdrawOrganization as unknown as (req: Record<string, unknown>
 
 const validData = { organizationId: 'org1', reason: 'no_longer_needed' };
 
+const userDoc = (id: string, role = 'employee') => ({ id, ref: id, data: () => ({ role, organizationId: 'org1' }) });
+
 describe('withdrawOrganization — 기관 서비스 해지', () => {
     beforeEach(() => {
         jest.clearAllMocks();
@@ -104,7 +106,7 @@ describe('withdrawOrganization — 기관 서비스 해지', () => {
     it('정상 처리: 직원 문서를 삭제하고 status=deleted, deletedBy=admin으로 갱신한다', async () => {
         mockCallerGet.mockResolvedValueOnce({ exists: true, data: () => ({ role: 'admin', organizationId: 'org1' }) });
         mockOrgGet.mockResolvedValueOnce({ exists: true, data: () => ({ status: 'approved' }) });
-        mockUsersWhereGet.mockResolvedValueOnce({ docs: [{ id: 'u1', ref: 'u1' }, { id: 'u2', ref: 'u2' }], size: 2 });
+        mockUsersWhereGet.mockResolvedValueOnce({ docs: [userDoc('u1'), userDoc('u2')], size: 2 });
 
         const req = { auth: { uid: 'caller-uid' }, data: validData };
         const result = await handler(req);
@@ -144,13 +146,32 @@ describe('withdrawOrganization — 기관 서비스 해지', () => {
     it('토큰 무효화가 실패해도 해지는 끝난다 — 토큰은 1시간 안에 스스로 만료된다', async () => {
         mockCallerGet.mockResolvedValueOnce({ exists: true, data: () => ({ role: 'admin', organizationId: 'org1' }) });
         mockOrgGet.mockResolvedValueOnce({ exists: true, data: () => ({ status: 'approved' }) });
-        mockUsersWhereGet.mockResolvedValueOnce({ docs: [{ id: 'u1', ref: 'u1' }], size: 1 });
+        mockUsersWhereGet.mockResolvedValueOnce({ docs: [userDoc('u1')], size: 1 });
         mockRevoke.mockRejectedValueOnce(new Error('auth/user-not-found'));
         jest.spyOn(console, 'warn').mockImplementation(() => {});
 
         const result = await handler({ auth: { uid: 'caller-uid' }, data: validData });
 
         expect(result).toEqual({ success: true });
+        expect(mockBatchCommit).toHaveBeenCalled();
+    });
+
+    it('기관에 소속된 운영자(superAdmin) 계정은 지우지 않고 토큰도 그대로 둔다', async () => {
+        mockCallerGet.mockResolvedValueOnce({ exists: true, data: () => ({ role: 'admin', organizationId: 'org1' }) });
+        mockOrgGet.mockResolvedValueOnce({ exists: true, data: () => ({ status: 'approved' }) });
+        mockUsersWhereGet.mockResolvedValueOnce({
+            docs: [userDoc('u1'), userDoc('sa1', 'superAdmin'), userDoc('caller-uid', 'admin')],
+            size: 3,
+        });
+
+        const result = await handler({ auth: { uid: 'caller-uid' }, data: validData });
+
+        expect(result).toEqual({ success: true });
+        expect(mockBatchDelete).toHaveBeenCalledTimes(2);
+        expect(mockBatchDelete).not.toHaveBeenCalledWith('sa1');
+        expect(mockRevoke).toHaveBeenCalledWith('u1');
+        expect(mockRevoke).toHaveBeenCalledWith('caller-uid');
+        expect(mockRevoke).not.toHaveBeenCalledWith('sa1');
         expect(mockBatchCommit).toHaveBeenCalled();
     });
 });

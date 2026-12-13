@@ -2,6 +2,7 @@
  * withdrawOrganization — 기관 자발적 서비스 해지 (관리자용)
  * onCall 함수: 기관 관리자가 직접 서비스를 해지(탈퇴)할 때 호출
  * 소속 직원 user 문서를 일괄 삭제하고 기관을 soft delete(30일 복구 가능) 처리한다.
+ * 단, 기관에 소속된 운영자(superAdmin) 계정 문서는 지우지 않는다.
  * 사유(deletedBy='admin' + withdrawReason)를 기록해 슈퍼관리자가 이탈을 통계로 확인할 수 있게 한다.
  */
 import { onCall, HttpsError } from "firebase-functions/v2/https";
@@ -59,8 +60,13 @@ export const withdrawOrganization = onCall(
                 .where("organizationId", "==", organizationId)
                 .get();
 
+            // 운영자(superAdmin) 계정은 지우지 않는다 — 운영자가 시연·점검용으로 기관에 소속돼 있을 수 있고,
+            // 지우면 운영자 권한이 사라져 복구 화면에도 못 들어간다(deleteUserPermanently와 같은 기준).
+            const targetDocs = usersSnap.docs.filter((userDoc) => userDoc.data()?.role !== "superAdmin");
+            const keptSuperAdmins = usersSnap.size - targetDocs.length;
+
             const batch = db.batch();
-            usersSnap.docs.forEach((userDoc) => batch.delete(userDoc.ref));
+            targetDocs.forEach((userDoc) => batch.delete(userDoc.ref));
 
             const orgUpdate: Record<string, unknown> = {
                 status: "deleted",
@@ -79,15 +85,16 @@ export const withdrawOrganization = onCall(
             // (setCustomClaims), 발급된 ID 토큰은 만료(최대 1시간)까지 옛 기관 권한을 그대로 들고 있다.
             // 실패해도 해지는 진행한다 — 토큰은 1시간 안에 스스로 만료된다.
             const revoked = await Promise.allSettled(
-                usersSnap.docs.map((userDoc) => getAuth().revokeRefreshTokens(userDoc.id)),
+                targetDocs.map((userDoc) => getAuth().revokeRefreshTokens(userDoc.id)),
             );
             const revokeFailed = revoked.filter((r) => r.status === "rejected").length;
             if (revokeFailed > 0) {
-                logger.warn(`기관 해지: 토큰 무효화 ${revokeFailed}/${usersSnap.size}건 실패 (${organizationId})`);
+                logger.warn(`기관 해지: 토큰 무효화 ${revokeFailed}/${targetDocs.length}건 실패 (${organizationId})`);
             }
 
             logger.info(
-                `기관 서비스 해지 완료: ${organizationId} (사유: ${reason}, 호출자: ${request.auth.uid}, 직원 ${usersSnap.size}명 정리)`
+                `기관 서비스 해지 완료: ${organizationId} (사유: ${reason}, 호출자: ${request.auth.uid}, 직원 ${targetDocs.length}명 정리` +
+                    (keptSuperAdmins > 0 ? `, 운영자 ${keptSuperAdmins}명 유지)` : ")")
             );
             return { success: true };
         } catch (err: unknown) {
