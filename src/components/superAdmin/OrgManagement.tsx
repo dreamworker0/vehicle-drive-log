@@ -4,7 +4,7 @@
  * 멤버 데이터는 기관 카드를 펼칠 때 레이지 로딩
  */
 import { useState, useEffect, useCallback, useMemo } from 'react';
-import { getApprovedOrganizations, deleteOrganization, getDeletedOrganizations, restoreOrganization, permanentDeleteOrganization, getOrganizationMembers, updateUser, leaveOrganization, updateOrganization, getOrgMemberCounts } from '../../lib/firestore';
+import { getApprovedOrganizations, attachApplicantContacts, deleteOrganization, getDeletedOrganizations, restoreOrganization, permanentDeleteOrganization, getOrganizationMembers, updateUser, leaveOrganization, updateOrganization, getOrgMemberCounts } from '../../lib/firestore';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { captureError } from '../../lib/sentry';
 import { useToast } from '../../hooks/useToast';
@@ -53,8 +53,13 @@ export default function OrgManagement() {
                     return {};
                 });
 
-                setOrganizations(orgs as Organization[]);
-                setDeletedOrgs(deleted as Organization[]);
+                // 신청자 연락처는 운영자 전용 하위 문서에 있다(보안 점검 11번) — 카드 표시·검색에 쓴다
+                const [orgsWithContact, deletedWithContact] = await Promise.all([
+                    attachApplicantContacts(orgs as Organization[]),
+                    attachApplicantContacts(deleted as Organization[]),
+                ]);
+                setOrganizations(orgsWithContact);
+                setDeletedOrgs(deletedWithContact);
                 setMemberCountMap(counts);
                 break; // 성공 시 루프 탈출
             } catch (err) {

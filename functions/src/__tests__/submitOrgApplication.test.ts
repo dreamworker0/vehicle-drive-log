@@ -25,10 +25,20 @@ jest.mock('firebase-functions/v2/https', () => ({
 const mockOrgSet = jest.fn().mockResolvedValue(undefined);
 const mockFileSave = jest.fn().mockResolvedValue(undefined);
 
+// 신청자 연락처는 기관 문서 아래 private/applicant에 함께(같은 배치로) 저장된다(보안 점검 11번)
+const mockContactSet = jest.fn().mockResolvedValue(undefined);
+const mockBatchCommit = jest.fn().mockResolvedValue(undefined);
 jest.mock('firebase-admin/firestore', () => ({
     getFirestore: () => ({
         collection: () => ({
-            doc: () => ({ id: 'org-test-1', set: mockOrgSet }),
+            doc: () => ({
+                id: 'org-test-1', set: mockOrgSet,
+                collection: () => ({ doc: () => ({ set: mockContactSet }) }),
+            }),
+        }),
+        batch: () => ({
+            set: (ref: { set: (d: unknown) => unknown }, data: unknown) => { ref.set(data); },
+            commit: mockBatchCommit,
         }),
     }),
     FieldValue: {
@@ -175,6 +185,18 @@ describe('submitOrgApplication — MIME 화이트리스트', () => {
         const savedDoc = mockOrgSet.mock.calls[0][0];
         expect(savedDoc.uniqueNumberImagePath).toBe('organizations/org-test-1/uniqueNumberImage.jpg');
         expect(savedDoc).not.toHaveProperty('uniqueNumberImageUrl');
+    });
+
+    it('신청자 연락처는 기관 문서가 아니라 운영자 전용 하위 문서에 저장하고 한 번에 커밋한다(보안 점검 11번)', async () => {
+        await capturedHandler(makeRequest());
+        const savedDoc = mockOrgSet.mock.calls[0][0];
+        expect(savedDoc).not.toHaveProperty('applicantName');
+        expect(savedDoc).not.toHaveProperty('applicantEmail');
+        expect(savedDoc).not.toHaveProperty('applicantPhone');
+        expect(mockContactSet).toHaveBeenCalledWith(expect.objectContaining({
+            applicantName: expect.any(String), applicantEmail: expect.any(String), applicantPhone: expect.any(String),
+        }));
+        expect(mockBatchCommit).toHaveBeenCalledTimes(1);
     });
 
     it('응답에 다운로드 URL을 포함하지 않는다', async () => {

@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { getPendingOrganizations, getRejectedOrganizations, rejectOrganization, deleteOrganization, createNotification, updateOrganization, generateInviteCode, getOrganizationAdmins, approveOrganizationWithAdmins } from '../../lib/firestore';
+import { getPendingOrganizations, getRejectedOrganizations, attachApplicantContacts, rejectOrganization, deleteOrganization, createNotification, updateOrganization, generateInviteCode, getOrganizationAdmins, approveOrganizationWithAdmins } from '../../lib/firestore';
 import { sendApprovalEmail } from '../../lib/emailService';
 import { ocrDocumentVerify } from '../../lib/ocr';
 import { resolveOrgDocumentPath } from '../../lib/orgDocument';
@@ -29,8 +29,13 @@ export default function OrgApplicationList({ onCountChange }: OrgApplicationList
                 getPendingOrganizations(),
                 getRejectedOrganizations()
             ]);
-            setApplications(pending as Organization[]);
-            setRejectedApps(rejected as Organization[]);
+            // 신청자 연락처는 운영자 전용 하위 문서에 있다(보안 점검 11번)
+            const [pendingWithContact, rejectedWithContact] = await Promise.all([
+                attachApplicantContacts(pending as Organization[]),
+                attachApplicantContacts(rejected as Organization[]),
+            ]);
+            setApplications(pendingWithContact);
+            setRejectedApps(rejectedWithContact);
             onCountChange?.();
         } catch (err) {
             console.error('데이터 조회 실패:', err);

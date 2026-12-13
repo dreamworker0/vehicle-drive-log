@@ -72,6 +72,7 @@ import {
     approveOrganization,
     approveOrganizationWithAdmins,
     rejectOrganization,
+    attachApplicantContacts,
 } from '../../../lib/firestore/organizations';
 
 type Constraint = { _type: string; field?: string; op?: string; value?: unknown; n?: number };
@@ -352,5 +353,35 @@ describe('firestore/organizations', () => {
             await expect(approveOrganizationWithAdmins('org-A', 'CODE01', [])).rejects.toThrow('batch fail');
             expect(captureError).toHaveBeenCalledTimes(3);
         });
+    });
+});
+
+describe('attachApplicantContacts — 운영자 화면에 신청자 연락처 붙이기(12-13 보안 점검 11번)', () => {
+    beforeEach(() => vi.clearAllMocks());
+    const org = (over: Record<string, unknown> = {}) => ({ id: 'org-A', name: '가나복지관', status: 'approved', ...over }) as never;
+
+    it('organizations/{id}/private/applicant의 값을 붙이고, 하위 문서가 기관 문서의 옛 값보다 우선한다', async () => {
+        vi.mocked(fs.getDoc).mockResolvedValueOnce({
+            exists: () => true,
+            data: () => ({ applicantName: '홍길동', applicantPhone: '010-0000-0000' }),
+        } as never);
+
+        const [merged] = await attachApplicantContacts([org({ applicantName: '옛이름', applicantEmail: 'old@x.kr' })]);
+
+        expect(vi.mocked(fs.doc)).toHaveBeenCalledWith({}, 'organizations', 'org-A', 'private', 'applicant');
+        expect(merged).toMatchObject({ applicantName: '홍길동', applicantPhone: '010-0000-0000', applicantEmail: 'old@x.kr' });
+    });
+
+    it('하위 문서가 없으면(옮기기 전) 기관 문서 그대로 둔다', async () => {
+        vi.mocked(fs.getDoc).mockResolvedValueOnce({ exists: () => false } as never);
+        const [merged] = await attachApplicantContacts([org({ applicantName: '옛이름' })]);
+        expect(merged).toMatchObject({ applicantName: '옛이름' });
+    });
+
+    it('한 기관을 못 읽어도 목록은 돌려주고 오류만 보고한다', async () => {
+        vi.mocked(fs.getDoc).mockRejectedValueOnce(new Error('denied'));
+        const list = await attachApplicantContacts([org()]);
+        expect(list).toHaveLength(1);
+        expect(captureError).toHaveBeenCalledTimes(1);
     });
 });

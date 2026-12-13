@@ -10,6 +10,7 @@ import { sendReminderAlimtalk } from "../../services/alimtalk/sendAlimtalk";
 import { requireSuperAdmin } from "../../utils/helpers";
 import { ALIMTALK_PROXY_TOKEN } from "../../core/params";
 import * as logger from "firebase-functions/logger";
+import { getApplicantContact } from "../../services/organization/applicantContact";
 
 export const sendBulkReminder = onCall(
     { region: "asia-northeast3", timeoutSeconds: 120, enforceAppCheck: true, secrets: [ALIMTALK_PROXY_TOKEN] },
@@ -40,7 +41,9 @@ export const sendBulkReminder = onCall(
             if (!membersSnap.empty) continue; // 직원이 있으면 건너뛰기
 
             // 전화번호 확인
-            const phone = org.applicantPhone || org.phone;
+            // 신청자 연락처는 운영자 전용 하위 문서에 있다(옛 문서는 기관 문서 필드 — 보안 점검 11번)
+            const contact = await getApplicantContact(orgDoc.id, org);
+            const phone = contact.applicantPhone || org.phone;
             if (!phone) {
                 noPhoneCount++;
                 results.push({ orgName: org.name, phone: "-", success: false, message: "전화번호 없음" });
@@ -48,7 +51,7 @@ export const sendBulkReminder = onCall(
             }
 
             // 알림톡 발송
-            const name = org.applicantName || org.name;
+            const name = contact.applicantName || org.name;
             const inviteCode = org.inviteCode || "";
 
             if (!inviteCode) {

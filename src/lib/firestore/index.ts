@@ -34,6 +34,7 @@ export {
     permanentDeleteOrganization,
     restoreOrganization,
     getPendingOrganizations,
+    attachApplicantContacts,
     getRejectedOrganizations,
     getDeletedOrganizations,
     getApprovedOrganizations,

@@ -20,6 +20,13 @@ jest.mock('../core/mailer', () => ({
     createGmailTransporter: () => ({ sendMail: mockSendMail }),
     systemMailFrom: () => '"차량운행일지" <noreply@example.com>',
 }));
+// 신청자 연락처는 운영자 전용 하위 문서에서 읽는다(보안 점검 11번). 이 테스트들은 기관 문서 값만 주므로
+// 옛 문서 폴백(기관 문서 필드)만 흉내 낸다 — 하위 문서 우선 규칙은 applicantContact.test.ts가 본다.
+const mockGetApplicantContact = jest.fn((_orgId: string, data?: Record<string, unknown> | null) =>
+    Promise.resolve(jest.requireActual('../services/organization/applicantContact').pickApplicantContact(data)));
+jest.mock('../services/organization/applicantContact', () => ({
+    getApplicantContact: (...a: [string, Record<string, unknown> | null | undefined]) => mockGetApplicantContact(...a),
+}));
 jest.mock('../core/params', () => ({ GMAIL_APP_PASSWORD: {} }));
 jest.mock('../core/sentry', () => ({ captureError: jest.fn(), flushSentry: jest.fn() }));
 jest.mock('firebase-admin/auth', () => ({ getAuth: jest.fn() }));
@@ -56,6 +63,24 @@ describe('notifyNewApplication', () => {
     afterEach(() => {
         process.env = { ...env };
         jest.restoreAllMocks();
+    });
+
+    describe('신청자 연락처 위치(보안 점검 11번)', () => {
+        it('상태가 그대로인 기관 문서 변경에는 연락처를 읽지 않는다', async () => {
+            await run({ name: '행복복지관', status: 'approved' }, { name: '행복복지관', status: 'approved', settings: {} });
+
+            expect(mockGetApplicantContact).not.toHaveBeenCalled();
+            expect(mockSendDiscordAlert).not.toHaveBeenCalled();
+        });
+
+        it('기관 문서에 연락처가 없어도 운영자 전용 하위 문서의 값으로 알린다', async () => {
+            mockGetApplicantContact.mockResolvedValueOnce({ applicantName: '김신청', applicantEmail: 'k@x.kr', applicantPhone: '010-1111-2222' });
+
+            await run(null, { name: '행복복지관', status: 'pending' });
+
+            expect(mockGetApplicantContact).toHaveBeenCalledWith('org1', expect.objectContaining({ name: '행복복지관' }));
+            expect(mockSendDiscordAlert.mock.calls[0][0].description).toContain('김신청');
+        });
     });
 
     describe('상태 변화 판정', () => {

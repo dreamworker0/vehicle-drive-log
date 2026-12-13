@@ -6,6 +6,7 @@ import { recordHeartbeat } from "../../utils/helpers";
 import { toKSTDate } from "../../utils/kstDate";
 import { ALIMTALK_PROXY_TOKEN } from "../../core/params";
 import * as logger from "firebase-functions/logger";
+import { getApplicantContact } from "../../services/organization/applicantContact";
 
 /**
  * 디스코드 브리핑: 비활성 기관 알림 + 월요일 주간 리포트
@@ -199,14 +200,16 @@ export const sendInactiveOrgAlimtalkScheduled = onSchedule(
 
             if (!membersSnap.empty) continue; 
 
-            const phone = org.applicantPhone || org.phone;
+            // 신청자 연락처는 운영자 전용 하위 문서에 있다(옛 문서는 기관 문서 필드 — 보안 점검 11번)
+            const contact = await getApplicantContact(orgDoc.id, org);
+            const phone = contact.applicantPhone || org.phone;
             if (!phone) {
                 noPhoneCount++;
                 results.push({ orgName: org.name, phone: "-", success: false, message: "전화번호 없음" });
                 continue;
             }
 
-            const name = org.applicantName || org.name;
+            const name = contact.applicantName || org.name;
             const inviteCode = org.inviteCode || "";
 
             if (!inviteCode) {
