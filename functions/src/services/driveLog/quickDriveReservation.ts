@@ -64,6 +64,24 @@ const FROZEN_STATUSES = new Set(["cancelled", "rejected", "pending"]);
 /** 일지가 저장됐는데 아직 끝나지 않은 것으로 남은 상태 — 옮기면서 완료로 닫는다 */
 const OPEN_STATUSES = new Set(["in_progress", "in_use", "reserved"]);
 
+/**
+ * 이 일지를 쓴 사람이 그 예약을 옮겨도 되는가 — 예약자 본인, 또는 같은 기관 관리자.
+ *
+ * 일지의 reservationId는 클라이언트가 적는다. 예약자를 보지 않던 동안은 같은 기관 직원이 동료의
+ * 바로 운행 예약 번호를 넣은 일지 한 건으로 그 예약을 원하는 날짜·시간으로 옮기고 완료로 닫을 수
+ * 있었다 — 직원이 예약 일정을 직접 못 바꾸게 한 Rules 잠금(2026-10-03 감사 발견 1)을 돌아가는 길이었고,
+ * 서버 쓰기라 감사기록에도 '알 수 없음'으로 남았다(2026-12-13 보안 점검 보통 4).
+ * driverUid는 작성자가 남으로 지정할 수 있는 값이라 기준으로 쓰지 않는다.
+ */
+async function mayMoveReservation(r: Record<string, unknown>, data: Record<string, unknown>): Promise<boolean> {
+    const author = data.createdByUid;
+    if (typeof author !== "string" || !author) return false;
+    if (r.reservedByUid === author) return true;
+    const user = await getFirestore().collection("users").doc(author).get();
+    const u = user.exists ? (user.data() ?? {}) : {};
+    return u.role === "admin" && u.organizationId === r.organizationId;
+}
+
 export async function alignQuickDriveReservation(
     context: string,
     logId: string,
@@ -87,6 +105,12 @@ export async function alignQuickDriveReservation(
         // 바로 운행은 다일 그룹을 만들지 않는다. 혹시 붙어 있으면 형제 날짜가 어긋나므로 두고 본다.
         if (r.groupId || r.recurringGroupId) return "skipped";
         if (r.date === slot.date && r.startTime === slot.startTime && r.endTime === slot.endTime) return "skipped";
+        if (!await mayMoveReservation(r, data)) {
+            log("WARNING", context, "남의 바로 운행 예약을 가리키는 일지 — 예약을 옮기지 않음", {
+                logId, reservationId, author: data.createdByUid,
+            });
+            return "skipped";
+        }
 
         // 아직 '운행 중'이면 함께 완료로 닫는다. 일지가 있으니 운행은 끝났다(화면의 자가 치유
         // useTodayDashboard와 같은 판단). 완료 쓰기가 실패했거나 아직 닿지 않은 채 날짜만 지난날로

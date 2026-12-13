@@ -25,7 +25,35 @@ export const MAX_FAIL_COUNT = 10; // 10회 이상 실패 시 영구 제외 (수�
  */
 export function isCalendarAuthError(err: unknown): boolean {
     const status = calendarErrorStatus(err);
+    if (status === 403 && isCalendarQuotaError(err)) return false;
     return status === 403 || status === 404;
+}
+
+/** 구글이 '사용량 초과'를 알릴 때 쓰는 사유 코드 — 403으로 오지만 그 캘린더의 권한 문제가 아니다 */
+const QUOTA_REASONS = new Set([
+    "rateLimitExceeded", "userRateLimitExceeded", "quotaExceeded", "usageLimits", "dailyLimitExceeded",
+]);
+const QUOTA_MESSAGE = /rate limit exceeded|usage limits exceeded|quota exceeded|daily limit exceeded/i;
+
+/**
+ * 사용량 초과(403 rateLimitExceeded 등)인가.
+ *
+ * 구글은 사용량을 넘겨도 403을 돌려준다. 이것을 권한 실패로 세면, 공용 서비스 계정의 사용량이
+ * 잠깐 넘친 순간 동기화하던 **모든 기관 차량**의 실패 횟수가 오르고 3번이면 24시간, 10번이면 영구
+ * 중단된다 — 한 기관이 예약을 연타해 남의 기관 동기화를 멈출 수 있었다(2026-12-13 보안 점검 보통 7).
+ * 사유 코드(errors[].reason)를 먼저 보고, 없으면 메시지를 본다.
+ */
+export function isCalendarQuotaError(err: unknown): boolean {
+    const e = err as {
+        errors?: { reason?: unknown }[];
+        response?: { data?: { error?: { errors?: { reason?: unknown }[] } } };
+        message?: unknown;
+    } | null;
+    const reasons = [...(e?.errors ?? []), ...(e?.response?.data?.error?.errors ?? [])]
+        .map((x) => x?.reason)
+        .filter((r): r is string => typeof r === "string");
+    if (reasons.some((r) => QUOTA_REASONS.has(r))) return true;
+    return typeof e?.message === "string" && QUOTA_MESSAGE.test(e.message);
 }
 
 /**

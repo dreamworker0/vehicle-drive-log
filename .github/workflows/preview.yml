@@ -24,8 +24,12 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # TMAP·공휴일 키는 빼고 쓴다 — 운영 번들에는 들어가지 않는 개발용 값인데, 개발 서버 E2E는 VITE_ 값을
+      # 소스에 그대로 박고, 실패 trace·리포트가 공개 아티팩트로 올라간다(공개 저장소). 2026-12-13 보안 점검 보통 6.
       - name: Create .env file
-        run: echo "${{ secrets.ENV_FILE }}" > .env
+        env:
+          ENV_FILE: ${{ secrets.ENV_FILE }}
+        run: printf '%s\n' "$ENV_FILE" | grep -vE '^(VITE_TMAP_API_KEY|VITE_HOLIDAY_API_KEY)=' > .env || true
 
       - name: Build
         run: npm run build

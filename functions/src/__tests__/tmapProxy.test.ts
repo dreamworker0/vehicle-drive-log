@@ -25,12 +25,14 @@ jest.mock('firebase-functions/params', () => ({
 const mockLog = jest.fn();
 jest.mock('../utils/helpers', () => ({
     wrapHttps: (_name: string, handler: unknown) => handler,
-    verifyAuthToken: async () => 'uid_test',
+    verifyAuthCaller: async () => ({ uid: 'uid_test', orgId: 'org_test', role: 'employee' }),
     log: (...args: unknown[]) => mockLog(...args),
 }));
 
+// 분당 한도(공통 관문)와 사람당 하루 경로 한도가 같은 함수를 쓴다 — 키(첫 인자)로 가른다
+const mockRateLimit = jest.fn(async (..._a: unknown[]) => false);
 jest.mock('../utils/rateLimit', () => ({
-    checkRateLimitBySubject: async () => false,
+    checkRateLimitBySubject: (...a: unknown[]) => mockRateLimit(...a),
 }));
 
 jest.mock('../utils/constants', () => ({
@@ -38,8 +40,12 @@ jest.mock('../utils/constants', () => ({
 }));
 // 하루 호출 수 세기(한도 알림) — 세기 자체는 tmapUsageCounter.test가 본다. 여기서는 무엇을 어떤 출처로 세는지만
 const mockRecordTmapCall = jest.fn().mockResolvedValue(undefined);
+// 오늘 경로안내 사용량 — 앱 몫(APP_ROUTE_DAILY_CAP)에 닿으면 앱 요청을 끊는다
+const mockGetTmapUsage = jest.fn(async () => ({ route: 0, poi: 0, geocode: 0 }));
 jest.mock('../services/tmap/usageCounter', () => ({
     recordTmapCallSafe: (...a: unknown[]) => mockRecordTmapCall(...a),
+    getTmapUsage: () => mockGetTmapUsage(),
+    APP_ROUTE_DAILY_CAP: 900,
 }));
 
 import { tmapProxy } from '../handlers/https/tmapProxy';
@@ -238,5 +244,45 @@ describe('tmapProxy — 하루 호출 수 세기', () => {
     it('잘못된 요청(TMAP을 부르지 않음)은 세지 않는다', async () => {
         await proxy({ ...geocodeReq, query: { action: 'geocode', address: '' } }, makeRes());
         expect(mockRecordTmapCall).not.toHaveBeenCalled();
+    });
+});
+
+// 2026-12-13 보안 점검 보통 1 — 경로안내 무료 한도(하루 1,000건)를 한 계정이 다 쓰지 못하게
+describe('tmapProxy — 경로 계산 하루 한도', () => {
+    beforeEach(() => {
+        mockRecordTmapCall.mockClear();
+        mockRateLimit.mockReset().mockImplementation(async () => false);
+        mockGetTmapUsage.mockReset().mockImplementation(async () => ({ route: 0, poi: 0, geocode: 0 }));
+        global.fetch = jest.fn().mockResolvedValue({ status: 200, text: async () => '{}' }) as unknown as typeof fetch;
+    });
+
+    it('오늘 앱 몫을 다 쓰면 429로 끊고 TMAP을 부르지 않는다', async () => {
+        mockGetTmapUsage.mockImplementation(async () => ({ route: 900, poi: 0, geocode: 0 }));
+        const res = makeRes();
+        await proxy(routeReq, res);
+        expect(res.status).toHaveBeenCalledWith(429);
+        expect(global.fetch).not.toHaveBeenCalled();
+        expect(mockRecordTmapCall).not.toHaveBeenCalled();
+    });
+
+    it('한 사람이 하루 한도를 넘기면 429 — 키는 uid다', async () => {
+        mockRateLimit.mockImplementation(async (...a: unknown[]) => a[0] === 'tmapRouteDailyUser');
+        const res = makeRes();
+        await proxy(routeReq, res);
+        expect(res.status).toHaveBeenCalledWith(429);
+        expect(mockRateLimit).toHaveBeenCalledWith('tmapRouteDailyUser', 'uid_uid_test', 30, 60);
+        expect(global.fetch).not.toHaveBeenCalled();
+    });
+
+    it('사용량을 읽지 못해도 경로 계산은 막지 않는다', async () => {
+        mockGetTmapUsage.mockImplementation(async () => { throw new Error('firestore down'); });
+        await proxy(routeReq, makeRes());
+        expect(global.fetch).toHaveBeenCalledTimes(1);
+    });
+
+    it('주소 검색에는 하루 경로 한도를 걸지 않는다', async () => {
+        await proxy(geocodeReq, makeRes());
+        expect(mockGetTmapUsage).not.toHaveBeenCalled();
+        expect(mockRateLimit.mock.calls.some((c) => c[0] === 'tmapRouteDailyUser')).toBe(false);
     });
 });

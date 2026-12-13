@@ -411,6 +411,23 @@ describe('firestore/reservations', () => {
             return { update, del, commit };
         };
 
+        it('승인되지 않은(대기·반려) 날짜는 완료로 닫지 않는다', async () => {
+            // Rules가 소유자의 대기→완료를 막는다(2026-12-13 보안 점검 보통 5) — 섞여 있으면 묶음 쓰기 전체가 실패한다
+            const { update } = batchMock();
+            vi.mocked(fs.getDoc).mockResolvedValue({ exists: () => true, data: () => ({ groupId: 'g1' }) } as never);
+            vi.mocked(fs.getDocs).mockResolvedValue(docsSnap([
+                { id: 'day1', status: 'in_progress', date: '2026-09-01' },
+                { id: 'day2', status: 'pending', date: '2026-09-02' },
+                { id: 'day3', status: 'rejected', date: '2026-09-03' },
+                { id: 'day4', status: 'reserved', date: '2026-09-04' },
+            ]) as never);
+
+            await completeReservationGroupSiblings('day1', 'org1');
+
+            expect(update).toHaveBeenCalledTimes(1);
+            expect(update).toHaveBeenCalledWith(expect.anything(), { status: 'completed', driveLogReminderSent: true });
+        });
+
         it('나머지 날짜를 완료로 닫으면서 미작성 알림 표시를 함께 심는다', async () => {
             // driveLogReminderSent가 빠지면 알림을 없애는 게 아니라 **만든다.** 스케줄러는
             // completed인데 자기를 가리키는 운행일지가 없는 예약을 알림 대상으로 집어내는데,

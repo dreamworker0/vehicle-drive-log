@@ -254,6 +254,30 @@ describe('Firestore Security Rules for Multi-Tenant Isolation', () => {
     await assertSucceeds(superDb.collection('reservations').doc('res_done').update({ status: 'cancelled' }));
   });
 
+  it('5-1c. 소유자는 승인 대기·취소·반려 예약을 스스로 완료로 올리지 못한다 (2026-12-13 보안 점검 보통 5)', async () => {
+    // 완료 예약은 겹침 검사에서 실제 시각으로 본다 — 대기 예약을 '완료, 00:00~23:59'로 올리면
+    // 승인 없이 그날 차량을 종일 막을 수 있었다. 운행 종료(예약됨·운행 중 → 완료)는 그대로 열어 둔다.
+    const base = { organizationId: 'org-A', vehicleId: 'vehicle_A', reservedByUid: 'user_A' };
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      const db = context.firestore();
+      for (const status of ['pending', 'cancelled', 'rejected', 'reserved', 'in_progress']) {
+        await db.collection('reservations').doc(`res_${status}`).set({ ...base, status });
+      }
+    });
+
+    const ownerDb = setupContext('user_A', { role: 'employee', orgId: 'org-A' }).firestore();
+    const toCompleted = { status: 'completed', actualStartTime: '00:00', actualEndTime: '23:59' };
+    for (const status of ['pending', 'cancelled', 'rejected']) {
+      await assertFails(ownerDb.collection('reservations').doc(`res_${status}`).update(toCompleted));
+    }
+    for (const status of ['reserved', 'in_progress']) {
+      await assertSucceeds(ownerDb.collection('reservations').doc(`res_${status}`).update(toCompleted));
+    }
+    // 관리자는 지금처럼 바꿀 수 있다
+    const adminADb = setupContext('admin_A', { role: 'admin', orgId: 'org-A' }).firestore();
+    await assertSucceeds(adminADb.collection('reservations').doc('res_pending').update({ status: 'completed' }));
+  });
+
   // 기대 동작 표 #18b · #18c
   it('5-1b. 예약 소유자는 일정·차량·그룹을 직접 바꾸지 못한다 — 수정 콜러블 전용 (2026-10-03 감사 발견 1)', async () => {
     // 직접 쓰기가 열려 있던 동안은 승인된 예약을 다른 날짜·시간·사용 제한 차량으로 옮겨도

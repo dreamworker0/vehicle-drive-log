@@ -9,6 +9,8 @@
 const mockGenerateAiContent = jest.fn();
 const mockCheckRateLimitByUid = jest.fn().mockResolvedValue(undefined);
 const mockCheckDailyOcrQuota = jest.fn().mockResolvedValue(undefined);
+// 서비스 전체 하루 예산(askAI) — true면 초과. 기본은 여유
+const mockCheckGlobalBudget = jest.fn().mockResolvedValue(false);
 
 jest.mock('../core/gemini', () => ({
     generateAiContent: (...args: unknown[]) => mockGenerateAiContent(...args),
@@ -22,6 +24,7 @@ jest.mock('../core/claude', () => ({ tryClaude: (...args: unknown[]) => mockTryC
 jest.mock('../utils/rateLimit', () => ({
     checkRateLimitByUid: (...args: unknown[]) => mockCheckRateLimitByUid(...args),
     checkDailyOcrQuota: (...args: unknown[]) => mockCheckDailyOcrQuota(...args),
+    checkGlobalBudget: (...args: unknown[]) => mockCheckGlobalBudget(...args),
 }));
 jest.mock('../utils/constants', () => ({
     ...jest.requireActual('../utils/constants'),
@@ -76,6 +79,28 @@ describe('askAI', () => {
         mockCheckRateLimitByUid.mockRejectedValueOnce(exhausted());
         await expect(ask({ auth: employee, data: { question: '설치?' } })).rejects.toMatchObject({ code: 'resource-exhausted' });
         expect(mockCheckRateLimitByUid).toHaveBeenCalledWith('askAI', 'u1', 5, 60, 'closed');
+        expect(mockGenerateAiContent).not.toHaveBeenCalled();
+    });
+
+    // 2026-12-13 보안 점검 보통 2 — 하루 한도가 없어 한 계정이 분당 한도로 종일 돌릴 수 있었다
+    it('기관 소속이 없는 계정은 거부한다 — 시스템 관리자는 예외', async () => {
+        await expect(ask({ auth: { uid: 'x', token: {} }, data: { question: '설치?' } })).rejects.toMatchObject({ code: 'permission-denied' });
+        expect(mockGenerateAiContent).not.toHaveBeenCalled();
+
+        mockGenerateAiContent.mockResolvedValueOnce('답');
+        await expect(ask({ auth: { uid: 'root', token: { role: 'superAdmin' } }, data: { question: '설치?' } })).resolves.toEqual({ answer: '답' });
+    });
+
+    it('사람당 하루 상한을 fail-closed로 건다', async () => {
+        mockGenerateAiContent.mockResolvedValueOnce('답');
+        await ask({ auth: employee, data: { question: '설치?' } });
+        expect(mockCheckRateLimitByUid).toHaveBeenCalledWith('askAIDailyUser', 'u1', 5, 60, 'closed');
+    });
+
+    it('서비스 전체 하루 예산을 넘으면 resource-exhausted — Gemini를 부르지 않는다', async () => {
+        mockCheckGlobalBudget.mockResolvedValueOnce(true);
+        await expect(ask({ auth: employee, data: { question: '설치?' } })).rejects.toMatchObject({ code: 'resource-exhausted' });
+        expect(mockCheckGlobalBudget).toHaveBeenCalledWith('askAI', 1000, 86400);
         expect(mockGenerateAiContent).not.toHaveBeenCalled();
     });
 

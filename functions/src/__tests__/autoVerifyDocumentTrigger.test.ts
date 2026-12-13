@@ -159,7 +159,7 @@ describe('판독', () => {
     });
 
     it('가운데 80 사업자등록증(지역아동센터 아님)은 대기로 남기고 수동 심사 사유를 적는다', async () => {
-        gemini({ documentType: '사업자등록증(비영리)', uniqueNumber: '123-80-00001', extractedName: '행복쉼터' });
+        gemini({ documentType: '사업자등록증(비영리)', uniqueNumber: '123-80-00001', extractedName: '행복쉼터', nameMatch: true });
         await run(null, applied());
 
         const update = lastUpdate();
@@ -171,12 +171,24 @@ describe('판독', () => {
     });
 
     it('가운데 80 사업자등록증이라도 지역아동센터면 자동 승인하고 사유를 남기지 않는다', async () => {
-        gemini({ documentType: '사업자등록증(비영리)', uniqueNumber: '123-80-00001', extractedName: '행복지역아동센터' });
+        gemini({ documentType: '사업자등록증(비영리)', uniqueNumber: '123-80-00001', extractedName: '행복지역아동센터', nameMatch: true });
         await run(null, applied());
 
         const update = lastUpdate();
         expect(update).toMatchObject({ aiVerified: true, status: 'approved' });
         expect(update.aiVerifyDetail).not.toHaveProperty('reviewReason');
+    });
+
+    // 2026-12-13 보안 점검 보통 3 — 다른 단체의 진짜 서류로 자동 승인받아 기관 관리자가 되던 구멍
+    it('서류 단체명이 신청 기관명과 다르면(nameMatch false) 자동 승인하지 않고 메일도 보내지 않는다', async () => {
+        gemini({ documentType: '고유번호증', uniqueNumber: '123-82-00001', extractedName: '다른복지관', nameMatch: false });
+        await run(null, applied());
+
+        const update = lastUpdate();
+        expect(update.aiVerified).toBe(false);
+        expect(update.status).toBeUndefined();
+        expect((update.aiVerifyDetail as { reviewReason: string }).reviewReason).toContain('단체명');
+        expect(mockApprovalEmail).not.toHaveBeenCalled();
     });
 
     it('영리 사업자등록증은 거절하고 사유를 메일로 보낸다(중복 확인 안 함)', async () => {

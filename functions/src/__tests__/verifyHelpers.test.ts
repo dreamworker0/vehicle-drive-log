@@ -297,7 +297,7 @@ describe('verifyHelpers', () => {
     });
 
     describe('sendRejectionEmail', () => {
-        it('시스템 발신자로 기관명이 든 제목의 메일을 보낸다', async () => {
+        it('시스템 발신자로 보내고, 제목에는 신청자가 적은 기관명을 넣지 않는다', async () => {
             mockSendMail.mockResolvedValue({ messageId: 'm1' });
 
             await expect(sendRejectionEmail('a@org.kr', '행복복지관', '서류 불일치')).resolves.toBe(true);
@@ -305,7 +305,7 @@ describe('verifyHelpers', () => {
             const opts = mockSendMail.mock.calls[0][0];
             expect(opts.from).toBe('"차량운행일지" <noreply@test.local>');
             expect(opts.to).toBe('a@org.kr');
-            expect(opts.subject).toBe('[차량운행일지] 기관 신청 결과 안내: 행복복지관');
+            expect(opts.subject).toBe('[차량운행일지] 기관 신청 결과 안내');
             expect(opts.html).toContain('서류 불일치');
         });
 

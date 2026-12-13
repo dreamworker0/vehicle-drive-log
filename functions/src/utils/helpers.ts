@@ -30,6 +30,35 @@ export async function verifyAuthToken(req: Request): Promise<string | null> {
     }
 }
 
+/** 프록시 호출자 — uid와 함께 소속·역할 클레임을 넘긴다 */
+export interface AuthCaller {
+    uid: string;
+    orgId: string | null;
+    role: string | null;
+}
+
+/**
+ * ID 토큰을 검증하고 호출자의 uid·기관·역할을 돌려준다. 실패하면 null.
+ *
+ * verifyAuthToken은 uid만 주어서, 프록시가 "기관에 속한 사람인가"를 볼 수 없었다 —
+ * 아무 구글 계정으로 로그인만 하면 TMAP 무료 한도를 소진시킬 수 있었다(2026-12-13 보안 점검 보통 1).
+ */
+export async function verifyAuthCaller(req: Request): Promise<AuthCaller | null> {
+    const authHeader = req.headers.authorization;
+    if (!authHeader?.startsWith("Bearer ")) return null;
+    const idToken = authHeader.slice(7);
+    try {
+        const decoded = await getAuth().verifyIdToken(idToken);
+        return {
+            uid: decoded.uid,
+            orgId: typeof decoded.orgId === "string" && decoded.orgId ? decoded.orgId : null,
+            role: typeof decoded.role === "string" ? decoded.role : null,
+        };
+    } catch {
+        return null;
+    }
+}
+
 /**
  * 구조화 로깅 — Cloud Logging에서 severity 기반 필터링 가능
  *

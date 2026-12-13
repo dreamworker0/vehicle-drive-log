@@ -436,6 +436,10 @@ const batchGroupAction = async (
                     cancelled++;
                     return;
                 }
+                // 승인되지 않은(대기·반려) 날짜는 완료로 닫지 않는다 — 탄 날이 아니고, Rules도
+                // 소유자의 대기→완료를 막는다(2026-12-13 보안 점검 보통 5). 한 건이 막히면 묶음 쓰기
+                // 전체가 실패해 나머지 날짜까지 열린 채 남는다.
+                if (r.status === 'pending' || r.status === 'rejected') return;
                 // driveLogReminderSent를 함께 심는다 — 이게 없으면 알림을 없애는 게 아니라 **만든다.**
                 //
                 // reservationReminder의 "운행일지 미작성" 알림은 `status in [completed, in_progress]`인

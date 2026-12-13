@@ -10,6 +10,10 @@ const mockUpdateReservationTx = jest.fn();
 jest.mock('../services/reservation/updateReservationCore', () => ({
     updateReservationTx: (...args: unknown[]) => mockUpdateReservationTx(...args),
 }));
+// 사람당 시간 한도(2026-12-13 보안 점검 보통 7) — 카운터는 따로 테스트한다(rateLimit.test)
+const mockCheckRateLimitByUid = jest.fn(async (..._a: unknown[]) => undefined);
+jest.mock('../utils/rateLimit', () => ({ checkRateLimitByUid: (...a: unknown[]) => mockCheckRateLimitByUid(...a) }));
+jest.mock('../utils/constants', () => ({ getRateLimits: async () => ({ max: 500, windowSec: 3600 }) }));
 jest.mock('firebase-functions/v2/https', () => ({
     onCall: (_opts: unknown, handler: (req: unknown) => unknown) => handler,
     HttpsError: class HttpsError extends Error {
@@ -51,6 +55,13 @@ describe('updateReservationSafe', () => {
         expect(mockUpdateReservationTx).toHaveBeenCalledWith({
             ...fields, detachRecurring: true, actorUid: 'u1', actorOrgId: 'org1', actorRole: 'employee',
         });
+    });
+
+    it('사람당 시간 한도를 uid로 센다 — 넘으면 코어를 부르지 않는다', async () => {
+        mockCheckRateLimitByUid.mockRejectedValueOnce(Object.assign(new Error('많음'), { code: 'resource-exhausted' }));
+        await expect(handler({ auth: employee, data: fields })).rejects.toMatchObject({ code: 'resource-exhausted' });
+        expect(mockCheckRateLimitByUid).toHaveBeenCalledWith('updateReservationSafe', 'u1', 500, 3600);
+        expect(mockUpdateReservationTx).not.toHaveBeenCalled();
     });
 
     it('화면이 보낸 행위자·기관·상태 값은 무시한다 — 권한 상승과 다른 기관 쓰기를 막는다', async () => {

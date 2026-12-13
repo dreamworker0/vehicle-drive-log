@@ -13,7 +13,7 @@ jest.mock('@google/genai', () => ({ GoogleGenAI: jest.fn() }));
 import {
     parseScreenResponse, getScreenRejection, isNonProfitDocument,
     normalizeStoredScreen, buildOcrPrompt, classifyByBizNumber,
-    needsManualReview, isAutoApprovable, manualReviewReason,
+    needsManualReview, isAutoApprovable, manualReviewReason, isWellFormedUniqueNumber,
 } from '../services/driveLog/documentScreen';
 
 const ocrJson = (fields: Record<string, unknown>) => JSON.stringify({
@@ -138,7 +138,7 @@ describe('classifyByBizNumber() — 이관 후에도 기존 점수 규칙 유지
 
 describe('가운데 80 서류 — 지역아동센터는 자동 승인, 나머지는 수동 심사', () => {
     const screen80 = (documentType: string, extractedName: string | null) =>
-        parseScreenResponse(ocrJson({ documentType, uniqueNumber: '123-80-12345', extractedName }));
+        parseScreenResponse(ocrJson({ documentType, uniqueNumber: '123-80-12345', extractedName, nameMatch: true }));
 
     it('80 사업자등록증(비영리) + 지역아동센터 → 접수·자동 승인', () => {
         const r = screen80('사업자등록증(비영리)', '행복 지역아동센터');
@@ -189,5 +189,38 @@ describe('가운데 80 서류 — 지역아동센터는 자동 승인, 나머지
             documentType: '사업자등록증(영리)', uniqueNumber: '123-81-12345', extractedName: '행복지역아동센터',
         }));
         expect(getScreenRejection(r.documentType)).toMatchObject({ code: 'forProfit' });
+    });
+});
+
+// 2026-12-13 보안 점검 보통 3 — 남의 고유번호증 한 장으로 가짜 기관이 자동 승인되던 구멍
+describe('자동 승인 — 기관명 일치와 번호 형식', () => {
+    const screen = (fields: Record<string, unknown>) => parseScreenResponse(ocrJson({
+        documentType: '고유번호증', uniqueNumber: '123-82-12345', extractedName: '행복복지관', nameMatch: true, ...fields,
+    }));
+
+    it('기관명이 서류와 맞고 번호가 10자리면 자동 승인한다', () => {
+        expect(isAutoApprovable(screen({}))).toBe(true);
+        expect(manualReviewReason(screen({}))).toBeNull();
+    });
+
+    it('기관명이 서류와 맞지 않으면 거절하지 않고 수동 심사로 남긴다', () => {
+        const r = screen({ nameMatch: false });
+        expect(isAutoApprovable(r)).toBe(false);
+        expect(getScreenRejection(r.documentType)).toBeNull();
+        expect(manualReviewReason(r)).toContain('기관명');
+    });
+
+    it('번호가 10자리 숫자가 아니면 수동 심사', () => {
+        const r = screen({ uniqueNumber: '확인 불가' });
+        expect(isAutoApprovable(r)).toBe(false);
+        expect(manualReviewReason(r)).toContain('10자리');
+    });
+
+    it('번호 형식은 하이픈·공백을 무시하고 본다', () => {
+        expect(isWellFormedUniqueNumber('123-82-12345')).toBe(true);
+        expect(isWellFormedUniqueNumber('1238212345')).toBe(true);
+        expect(isWellFormedUniqueNumber('123 82 12345')).toBe(true);
+        expect(isWellFormedUniqueNumber('123-82-1234')).toBe(false);
+        expect(isWellFormedUniqueNumber(null)).toBe(false);
     });
 });

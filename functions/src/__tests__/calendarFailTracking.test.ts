@@ -149,6 +149,16 @@ describe('calendarFailTracking', () => {
             expect(isCalendarAuthError({ response: { status: 404 }, message: '' })).toBe(true);
         });
 
+        // 2026-12-13 보안 점검 보통 7 — 사용량 초과 403이 멀쩡한 차량의 실패 횟수를 올리던 문제
+        it('사용량 초과(403 rateLimitExceeded 등)는 설정 오류로 세지 않는다', () => {
+            expect(isCalendarAuthError({ code: 403, errors: [{ reason: 'rateLimitExceeded' }], message: 'Rate Limit Exceeded' })).toBe(false);
+            expect(isCalendarAuthError({ code: 403, errors: [{ reason: 'usageLimits' }], message: '' })).toBe(false);
+            expect(isCalendarAuthError({ response: { status: 403, data: { error: { errors: [{ reason: 'userRateLimitExceeded' }] } } }, message: '' })).toBe(false);
+            expect(isCalendarAuthError(new Error('Calendar usage limits exceeded.'))).toBe(false);
+            // 권한 문제 403은 그대로 센다
+            expect(isCalendarAuthError({ code: 403, errors: [{ reason: 'forbidden' }], message: 'Forbidden' })).toBe(true);
+        });
+
         it('문자열 상태 코드도 인식한다', () => {
             expect(isCalendarAuthError({ code: '403', message: 'Request failed' })).toBe(true);
         });

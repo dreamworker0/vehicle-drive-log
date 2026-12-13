@@ -265,9 +265,13 @@ export const autoVerifyDocument = onDocumentWritten(
                     if (applicantEmail) {
                         // 거절 사유만 보내면 신청자는 "떨어졌다"고만 안다. 이미 승인된 기관이면
                         // 초대 코드로 가입하는 길을, 심사 중이면 기다리라는 안내를 함께 보낸다.
+                        //
+                        // 메일에는 기존 신청자 정보(가린 이름·이메일)를 싣지 않는다 — 신청서는 누구나 낼 수
+                        // 있고 이메일 소유도 확인하지 않아, 공개된 서류 한 장이면 그 기관 담당자 정보를
+                        // 받아 볼 수 있었다(2026-12-13 보안 점검 보통 3). 운영자 화면용 사유(위)에는 그대로 둔다.
                         await sendRejectionEmail(
                             applicantEmail, orgName,
-                            (updateData.aiVerifyDetail as Record<string, unknown>).reason as string,
+                            `동일한 고유번호(${result.uniqueNumber})로 이미 ${existingStatus} 기관이 있습니다.`,
                             existingOrg.status === "approved" ? DUPLICATE_APPROVED_EMAIL : DUPLICATE_PENDING_EMAIL
                         );
                     }

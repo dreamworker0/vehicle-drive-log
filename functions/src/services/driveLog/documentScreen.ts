@@ -120,15 +120,30 @@ export function needsManualReview(
 }
 
 /**
+ * 고유번호(사업자번호)가 10자리 숫자인가 — 하이픈·공백은 무시한다.
+ * AI가 번호 칸에 엉뚱한 글자를 적어도 '번호가 있다'로 통과하던 것을 막는다(2026-12-13 보안 점검 보통 3).
+ */
+export function isWellFormedUniqueNumber(n: string | null): boolean {
+    if (!n) return false;
+    return /^\d{10}$/.test(n.replace(/[\s-]/g, ""));
+}
+
+/**
  * 비영리 증빙인데 자동 승인하지 않은 이유 — 시스템관리자 신청 카드에 그대로 보여준다.
  * 비영리 증빙이 아니거나(접수 차단·거절 대상) 자동 승인되는 서류면 null.
  */
 export function manualReviewReason(
-    result: Pick<ScreenResult, "documentType" | "uniqueNumber" | "extractedName">
+    result: Pick<ScreenResult, "documentType" | "uniqueNumber" | "extractedName" | "nameMatch">
 ): string | null {
     if (!isNonProfitDocument(result.documentType)) return null;
     if (result.uniqueNumber == null) {
         return "서류에서 고유번호(사업자번호)를 읽지 못해 자동 승인하지 않았습니다. 서류 원본에서 번호를 확인해 주세요.";
+    }
+    if (!isWellFormedUniqueNumber(result.uniqueNumber)) {
+        return "서류에서 읽은 고유번호가 10자리 숫자가 아니라 자동 승인하지 않았습니다. 서류 원본에서 번호를 확인해 주세요.";
+    }
+    if (result.nameMatch !== true) {
+        return "신청한 기관명과 서류의 단체명이 같은지 AI가 확인하지 못해 자동 승인하지 않았습니다. 다른 단체의 서류가 아닌지 확인해 주세요.";
     }
     if (needsManualReview(result)) {
         return "사업자번호 가운데 자리가 80인 사업자등록증입니다. 법인 아닌 단체와 다단계판매원·아파트관리사무소 등이 함께 쓰는 번호라 자동 승인하지 않았습니다. 단체명과 시설 성격을 확인해 주세요.";
@@ -136,12 +151,20 @@ export function manualReviewReason(
     return null;
 }
 
-/** 자동 승인 조건 — 자동 검증 트리거와 [AI 재분석]이 같이 쓴다 */
+/**
+ * 자동 승인 조건 — 자동 검증 트리거와 [AI 재분석]이 같이 쓴다.
+ *
+ * 신청 기관명과 서류의 단체명이 같아야 한다(nameMatch). 예전에는 AI가 이 값을 판정해 두고도
+ * 승인 조건에 쓰지 않아, 아직 등록되지 않은 남의 고유번호증 사진 한 장으로 가짜 기관이
+ * 자동 승인됐다 — 그 기관의 관리자 권한과, 신청서에 적힌 아무 연락처로 나가는 승인 메일·알림톡까지
+ * 함께 열렸다(2026-12-13 보안 점검 보통 3). 맞지 않으면 거절이 아니라 수동 심사로 남긴다.
+ */
 export function isAutoApprovable(
-    result: Pick<ScreenResult, "documentType" | "uniqueNumber" | "extractedName">
+    result: Pick<ScreenResult, "documentType" | "uniqueNumber" | "extractedName" | "nameMatch">
 ): boolean {
     return isNonProfitDocument(result.documentType)
-        && result.uniqueNumber != null
+        && isWellFormedUniqueNumber(result.uniqueNumber)
+        && result.nameMatch === true
         && !needsManualReview(result);
 }
 
