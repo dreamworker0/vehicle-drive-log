@@ -115,6 +115,8 @@ describe("tmapProxy — 에뮬레이터 통합 테스트 (실물 핸들러)", ()
         await clearAuthUsers();
 
         await auth.createUser({ uid: UID, email: "tmap@example.com" });
+        // 기관 소속 클레임 — 프록시는 기관에 가입한 계정만 받는다(2026-12-13 보안 점검 보통 1)
+        await auth.setCustomUserClaims(UID, { orgId: "org_emulator", role: "employee" });
         const customToken = await auth.createCustomToken(UID);
 
         // 에뮬레이터 REST API로 ID 토큰 교환 (티맵이 아닌 URL이라 원본 fetch로 나간다)
