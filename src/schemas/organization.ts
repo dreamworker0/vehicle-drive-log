@@ -11,6 +11,11 @@ export const organizationSchema = z.object({
     representativeName: z.string().optional().catch(undefined),
     adminEmail: z.string().optional().catch(undefined),
     applicantUid: z.string().catch(''),
+    /**
+     * 신청자 연락처 세 칸(applicantEmail·applicantName·applicantPhone)은 **기관 문서에 저장하지 않는다** —
+     * organizations/{orgId}/private/applicant(운영자·서버 전용)에 있다(2026-12-13 보안 점검 11번).
+     * 운영자 화면은 attachApplicantContacts로 이 칸을 채워 쓴다. 옛 문서 호환을 위해 칸은 남겨 둔다.
+     */
     applicantEmail: z.string().optional().catch(undefined),
     applicantName: z.string().optional().catch(undefined),
     applicantPhone: z.string().optional().catch(undefined),

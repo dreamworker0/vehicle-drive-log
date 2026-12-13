@@ -9,6 +9,7 @@ import { GLOBAL_BUDGETS } from "../../utils/constants";
 import { maskEmail } from "../../utils/mask";
 import { screenDocument, getScreenRejection, ScreenResult, ScreenRejection } from "../../services/driveLog/documentScreen";
 import { sendDiscordAlert, escapeDiscordMarkdown } from "../../core/discord";
+import { applicantContactRef } from "../../services/organization/applicantContact";
 import * as logger from "firebase-functions/logger";
 
 /**
@@ -216,12 +217,19 @@ export const submitOrgApplication = onCall(
             });
 
             // 5. Firestore 문서 생성 — 토큰 URL이 아닌 Storage 경로만 저장한다.
+            // 신청자 연락처는 기관 문서가 아니라 운영자·서버 전용 하위 문서에 둔다 — 기관 문서는 승인 뒤
+            // 그 기관 직원 누구나 읽는다(2026-12-13 보안 점검 11번). 한 번에 커밋해 기관 문서 트리거
+            // (notifyNewApplication·autoVerifyDocument)가 발동할 때 연락처가 이미 있게 한다.
             const now = FieldValue.serverTimestamp();
-            await orgRef.set({
-                name: payload.orgName.trim(),
+            const batch = db.batch();
+            batch.set(applicantContactRef(orgId), {
                 applicantName: payload.applicantName.trim(),
                 applicantEmail: email,
                 applicantPhone: payload.applicantPhone.trim(),
+                createdAt: now,
+            });
+            batch.set(orgRef, {
+                name: payload.orgName.trim(),
                 applicantUid: "anonymous-app", // 익명 로그인 대체 플래그
                 message: payload.message ? payload.message.trim() : "",
                 status: "pending",
@@ -243,6 +251,7 @@ export const submitOrgApplication = onCall(
                 createdAt: now,
                 updatedAt: now,
             });
+            await batch.commit();
 
             log("INFO", "submitOrgApplication", "신청 완료", { orgId, email: maskEmail(email) });
 

@@ -6,6 +6,7 @@
  */
 import { getFirestore } from "firebase-admin/firestore";
 import { HttpsError } from "firebase-functions/v2/https";
+import { getApplicantContact } from "../organization/applicantContact";
 
 export interface ManualAlimtalkOrg {
     /** 기관 문서 원본 데이터 */
@@ -31,10 +32,12 @@ export async function loadOrgForManualAlimtalk(orgId: string | undefined): Promi
     }
 
     const org = orgDoc.data()!;
+    // 신청자 연락처는 운영자 전용 하위 문서에 있다(옛 문서는 기관 문서 필드 — 보안 점검 11번)
+    const contact = await getApplicantContact(orgId, org);
     return {
         org,
-        phone: (org.applicantPhone as string | undefined) || null,
-        name: (org.applicantName as string | undefined) || (org.name as string),
+        phone: contact.applicantPhone || null,
+        name: contact.applicantName || (org.name as string),
         orgName: org.name as string,
     };
 }

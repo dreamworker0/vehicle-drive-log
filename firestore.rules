@@ -313,6 +313,13 @@ service cloud.firestore {
         allow write: if isOrgAdmin(orgId) || isSuperAdmin();
       }
 
+      // 신청자 연락처(이름·이메일·전화번호) — 운영자만 읽는다. 기관 문서는 그 기관 직원 누구나 읽으므로
+      // 연락처를 여기로 떼어 냈다(2026-12-13 보안 점검 11번). 쓰기는 서버(submitOrgApplication, Admin SDK)만.
+      match /private/{docId} {
+        allow read: if isSuperAdmin();
+        allow write: if false;
+      }
+
       // 직원 사전 등록 (서브컬렉션)
       // 아직 가입하지 않은 사람의 이름·이메일 명단이라 관리자만 읽는다 — 읽는 화면도 관리자 직원 관리뿐이고,
       // 가입 때 대조는 joinOrganization(Admin SDK)이 한다(2026-12-13 보안 점검 12번).

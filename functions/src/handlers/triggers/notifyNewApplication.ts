@@ -7,6 +7,7 @@ import { createGmailTransporter, isGmailConfigured, systemMailFrom } from "../..
 import { escapeHtml } from "../../utils/helpers";
 import { GMAIL_APP_PASSWORD } from "../../core/params";
 import * as logger from "firebase-functions/logger";
+import { getApplicantContact, pickApplicantContact } from "../../services/organization/applicantContact";
 
 export const notifyNewApplication = onDocumentWritten(
     // cloud-functions.md §3.2의 기본값(256MiB). 문서 1건만 처리한다.
@@ -19,13 +20,21 @@ export const notifyNewApplication = onDocumentWritten(
 
         const orgId = event.params.orgId;
         const orgName = (after.name as string) || "이름 없음";
-        const applicantName = (after.applicantName as string) || "이름 없음";
-        const orgEmail = (after.applicantEmail as string) || "이메일 없음";
-        const orgPhone = (after.applicantPhone as string) || "전화번호 없음";
-
         const isNewApplication = (!before && after.status === "pending") || (before?.status !== "pending" && after.status === "pending");
         const isRejected = before?.status !== "rejected" && after.status === "rejected";
         const isApproved = before?.status !== "approved" && after.status === "approved";
+        // 기관 문서는 설정 변경 등으로 자주 바뀐다 — 알릴 일이 없으면 연락처를 읽지 않는다
+        if (!isNewApplication && !isRejected && !isApproved) return;
+
+        // 신청자 연락처는 운영자 전용 하위 문서에 있다(옛 문서는 기관 문서 필드 — 보안 점검 11번)
+        // 읽기가 실패해도 알림은 보낸다 — 연락처 없이(옛 필드 또는 '이름 없음') 알리는 편이 알림 누락보다 낫다
+        const contact = await getApplicantContact(orgId, after).catch((err: unknown) => {
+            logger.warn(`신청자 연락처 읽기 실패: org=${orgId}`, err);
+            return pickApplicantContact(after);
+        });
+        const applicantName = contact.applicantName || "이름 없음";
+        const orgEmail = contact.applicantEmail || "이메일 없음";
+        const orgPhone = contact.applicantPhone || "전화번호 없음";
 
         // 1. 신규 기관 신청
         if (isNewApplication) {

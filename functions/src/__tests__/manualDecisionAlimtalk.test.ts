@@ -15,6 +15,13 @@ jest.mock('../services/alimtalk/sendAlimtalk', () => ({
     sendApprovalAlimtalk: (...args: unknown[]) => mockSendApprovalAlimtalk(...args),
     sendRejectionAlimtalk: (...args: unknown[]) => mockSendRejectionAlimtalk(...args),
 }));
+// 신청자 연락처는 운영자 전용 하위 문서에서 읽는다(보안 점검 11번). 이 테스트들은 기관 문서 값만 주므로
+// 옛 문서 폴백(기관 문서 필드)만 흉내 낸다 — 하위 문서 우선 규칙은 applicantContact.test.ts가 본다.
+const mockGetApplicantContact = jest.fn((_orgId: string, data?: Record<string, unknown> | null) =>
+    Promise.resolve(jest.requireActual('../services/organization/applicantContact').pickApplicantContact(data)));
+jest.mock('../services/organization/applicantContact', () => ({
+    getApplicantContact: (...a: [string, Record<string, unknown> | null | undefined]) => mockGetApplicantContact(...a),
+}));
 jest.mock('../core/params', () => ({ ALIMTALK_PROXY_TOKEN: {} }));
 jest.mock('../core/sentry', () => ({ captureError: jest.fn(), flushSentry: jest.fn() }));
 jest.mock('firebase-admin/auth', () => ({ getAuth: jest.fn() }));

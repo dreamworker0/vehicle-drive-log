@@ -18,6 +18,7 @@ import {
     ScreenResult, isAutoApprovable, manualReviewReason, normalizeStoredScreen, parseScreenResponse, readDocumentText,
 } from "../../services/driveLog/documentScreen";
 import * as logger from "firebase-functions/logger";
+import { getApplicantContact } from "../../services/organization/applicantContact";
 
 const tmapApiKey = defineString("TMAP_API_KEY");
 
@@ -75,9 +76,8 @@ export const autoVerifyDocument = onDocumentWritten(
         // 사용자 입력 기관명은 프롬프트에 보간되므로 위생 처리한다 (따옴표·개행 제거 + 60자 절단).
         // 화이트/블랙리스트 매칭·Tmap 검색·사업자번호 보정에도 동일하게 위생값을 사용한다.
         const orgName = sanitizePromptValue(after.name, 60);
-        const applicantEmail = after.applicantEmail as string | undefined;
-        const applicantName = after.applicantName as string | undefined;
-        const applicantPhone = after.applicantPhone as string | undefined;
+        // 신청자 연락처는 운영자 전용 하위 문서에 있다(옛 문서는 기관 문서 필드 — 보안 점검 11번)
+        const { applicantEmail, applicantName, applicantPhone } = await getApplicantContact(orgId, after);
 
         // ── 화이트리스트 예외 처리 (테스트용) ──
         const whitelistMatch = process.env.ALLOW_TEST_WHITELIST === "true"
@@ -248,9 +248,10 @@ export const autoVerifyDocument = onDocumentWritten(
                 const realDuplicates = duplicateSnapshot.docs.filter((d) => d.id !== orgId);
                 if (realDuplicates.length > 0) {
                     const existingOrg = realDuplicates[0].data();
+                    const existingContact = await getApplicantContact(realDuplicates[0].id, existingOrg);
                     const existingStatus = existingOrg.status === "approved" ? "승인된" : "대기 중인";
-                    const existingApplicant = maskName(existingOrg.applicantName as string);
-                    const existingEmail = maskEmail(existingOrg.applicantEmail as string);
+                    const existingApplicant = maskName(existingContact.applicantName);
+                    const existingEmail = maskEmail(existingContact.applicantEmail);
                     updateData.status = "rejected";
                     updateData.rejectedAt = new Date();
                     updateData.aiVerified = false;

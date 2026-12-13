@@ -303,6 +303,37 @@ export const getApprovedOrganizations = async () => {
     }
 };
 
+/** 신청자 연락처 칸 — 기관 문서가 아니라 organizations/{orgId}/private/applicant에 있다 */
+const APPLICANT_FIELDS = ['applicantName', 'applicantEmail', 'applicantPhone'] as const;
+
+/**
+ * 운영자 화면용 — 기관 목록에 신청자 연락처(이름·이메일·전화번호)를 붙인다.
+ *
+ * 연락처는 기관 직원 누구나 읽는 기관 문서에서 떼어 운영자만 읽는 하위 문서로 옮겼다
+ * (2026-12-13 보안 점검 11번). 화면은 종전처럼 `org.applicantName` 등을 그대로 쓴다.
+ * 하위 문서 값이 우선이고, 아직 옮기지 않은 옛 문서는 기관 문서의 값이 남는다.
+ * 기관마다 문서 1건을 더 읽으므로 연락처를 보여 주는 화면(신청 목록·기관 관리)에서만 부른다.
+ */
+export const attachApplicantContacts = async (orgs: Organization[]): Promise<Organization[]> => {
+    return Promise.all(orgs.map(async (org) => {
+        try {
+            const snap = await getDoc(doc(db, 'organizations', org.id, 'private', 'applicant'));
+            if (!snap.exists()) return org;
+            const data = snap.data();
+            const merged: Organization = { ...org };
+            for (const key of APPLICANT_FIELDS) {
+                const v = data[key];
+                if (typeof v === 'string' && v) merged[key] = v;
+            }
+            return merged;
+        } catch (error) {
+            // 한 기관의 연락처를 못 읽어도 목록은 보여 준다
+            captureError(error, { context: 'attachApplicantContacts', orgId: org.id });
+            return org;
+        }
+    }));
+};
+
 // ========================
 // 기관 승인 / 거절
 // ========================

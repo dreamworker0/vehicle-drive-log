@@ -1330,6 +1330,26 @@ describe('Firestore Security Rules for Multi-Tenant Isolation', () => {
     await assertFails(sub(orgAdmin, 'stats', 's1').update({ totalLogs: 999 }));
   });
 
+  it('24-1. organizations/{orgId}/private — 신청자 연락처는 운영자만 읽고 아무도 쓰지 못한다(12-13 보안 점검 11번)', async () => {
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      const db = context.firestore();
+      await db.collection('organizations').doc('org-A').set({ name: '가나복지관', status: 'approved' });
+      await db.collection('organizations').doc('org-A').collection('private').doc('applicant')
+        .set({ applicantName: '홍길동', applicantPhone: '010-0000-0000' });
+    });
+
+    const employee = setupContext('uid_emp', { orgId: 'org-A', role: 'employee' }).firestore();
+    const orgAdmin = setupContext('uid_adm', { orgId: 'org-A', role: 'admin' }).firestore();
+    const superAdmin = setupContext('uid_root', { role: 'superAdmin' }).firestore();
+    const ref = (db: typeof employee) => db.collection('organizations').doc('org-A').collection('private').doc('applicant');
+
+    await assertFails(ref(employee).get());
+    await assertFails(ref(orgAdmin).get());
+    await assertSucceeds(ref(superAdmin).get());
+    await assertFails(ref(orgAdmin).set({ applicantPhone: '010-1111-1111' }));
+    await assertFails(ref(superAdmin).set({ applicantPhone: '010-1111-1111' }));
+  });
+
   it('25. 즐겨찾기·월별 집계·시스템 문서 — 소유자/멤버 경계와 서버 전용 쓰기', async () => {
     await testEnv.withSecurityRulesDisabled(async (context) => {
       const db = context.firestore();
