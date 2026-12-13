@@ -13,9 +13,15 @@
 const mockGet = jest.fn();
 const mockUpdate = jest.fn(async (_d: unknown) => undefined);
 const mockDoc = jest.fn((_id: string) => ({ get: mockGet, update: mockUpdate }));
+/** 일지 작성자의 users 문서 — 예약자가 아닌 사람이 옮기려 할 때만 읽는다 */
+const mockUserGet = jest.fn();
 
 jest.mock('firebase-admin/firestore', () => ({
-    getFirestore: () => ({ collection: () => ({ doc: (id: string) => mockDoc(id) }) }),
+    getFirestore: () => ({
+        collection: (name: string) => ({
+            doc: (id: string) => (name === 'users' ? { get: () => mockUserGet(id) } : mockDoc(id)),
+        }),
+    }),
 }));
 const mockCapture = jest.fn();
 jest.mock('../core/sentry', () => ({ captureError: (...a: unknown[]) => mockCapture(...a) }));
@@ -31,6 +37,7 @@ const log = (over: Record<string, unknown> = {}) => ({
     organizationId: 'org1',
     vehicleId: 'v1',
     reservationId: 'r1',
+    createdByUid: 'u1',
     timestamp: { toDate: () => kst('2026-12-08 18:00') },
     startTime: '11:00',
     endTime: '18:00',
@@ -41,6 +48,7 @@ const reservation = (over: Record<string, unknown> = {}) => ({
     organizationId: 'org1',
     vehicleId: 'v1',
     isQuickDrive: true,
+    reservedByUid: 'u1',
     status: 'completed',
     date: '2026-12-09',
     startTime: '07:32',
@@ -56,6 +64,7 @@ beforeEach(() => {
     mockUpdate.mockClear();
     mockDoc.mockClear();
     mockCapture.mockClear();
+    mockUserGet.mockReset();
 });
 
 describe('actualDriveSlot', () => {
@@ -119,6 +128,32 @@ describe('alignQuickDriveReservation', () => {
         withReservation(reservation(over));
         await expect(alignQuickDriveReservation('t', 'log1', log())).resolves.toBe('skipped');
         expect(mockUpdate).not.toHaveBeenCalled();
+    });
+
+    // 2026-12-13 보안 점검 보통 4 — 동료의 바로 운행 예약 번호를 넣은 일지로 그 예약을 옮기던 구멍
+    it('남의 바로 운행 예약은 옮기지 않는다', async () => {
+        withReservation(reservation({ reservedByUid: 'victim' }));
+        mockUserGet.mockResolvedValue({ exists: true, data: () => ({ role: 'employee', organizationId: 'org1' }) });
+        await expect(alignQuickDriveReservation('t', 'log1', log({ createdByUid: 'attacker', driverUid: 'victim' }))).resolves.toBe('skipped');
+        expect(mockUpdate).not.toHaveBeenCalled();
+    });
+
+    it('작성자가 없는 일지는 옮기지 않는다', async () => {
+        withReservation(reservation());
+        await expect(alignQuickDriveReservation('t', 'log1', log({ createdByUid: undefined }))).resolves.toBe('skipped');
+        expect(mockUpdate).not.toHaveBeenCalled();
+    });
+
+    it('같은 기관 관리자가 쓴 일지는 직원의 예약도 옮긴다', async () => {
+        withReservation(reservation({ reservedByUid: 'staff' }));
+        mockUserGet.mockResolvedValue({ exists: true, data: () => ({ role: 'admin', organizationId: 'org1' }) });
+        await expect(alignQuickDriveReservation('t', 'log1', log({ createdByUid: 'boss' }))).resolves.toBe('moved');
+    });
+
+    it('다른 기관 관리자는 옮기지 못한다', async () => {
+        withReservation(reservation({ reservedByUid: 'staff' }));
+        mockUserGet.mockResolvedValue({ exists: true, data: () => ({ role: 'admin', organizationId: 'org2' }) });
+        await expect(alignQuickDriveReservation('t', 'log1', log({ createdByUid: 'boss' }))).resolves.toBe('skipped');
     });
 
     it('예약이 없는 일지는 예약을 읽지도 않는다', async () => {

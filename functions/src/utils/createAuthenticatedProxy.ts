@@ -2,13 +2,13 @@
  * createAuthenticatedProxy — 인증된 HTTP 프록시 팩토리
  *
  * 모든 외부 API 프록시 함수의 공통 보일러플레이트를 제거한다.
- * 자동 처리: region, CORS, wrapHttps, Firebase Auth 인증, IP Rate Limit
+ * 자동 처리: region, CORS, wrapHttps, Firebase Auth 인증, 기관 소속 확인, uid Rate Limit
  * Rate Limit 값은 Remote Config에서 실시간 조회 (fallback: 기본값)
  */
 import type { Response } from "express";
 import type { Request } from "firebase-functions/v2/https";
 import { onRequest } from "firebase-functions/v2/https";
-import { wrapHttps, verifyAuthToken } from "../utils/helpers";
+import { wrapHttps, verifyAuthCaller, type AuthCaller } from "../utils/helpers";
 import { checkRateLimitBySubject } from "../utils/rateLimit";
 import { getRateLimits, type RateLimitKey } from "../utils/constants";
 
@@ -16,7 +16,8 @@ import { getRateLimits, type RateLimitKey } from "../utils/constants";
 type AuthenticatedHandler = (
     req: Request,
     res: Response,
-    uid: string
+    uid: string,
+    caller: AuthCaller
 ) => Promise<void>;
 
 const CORS_ORIGINS = [
@@ -42,9 +43,18 @@ export function createAuthenticatedProxy(
         },
         wrapHttps(name, async (req: Request, res: Response) => {
             // 1. Firebase Auth 인증 검증
-            const uid = await verifyAuthToken(req);
-            if (!uid) {
+            const caller = await verifyAuthCaller(req);
+            if (!caller) {
                 res.status(401).json({ error: "인증이 필요합니다." });
+                return;
+            }
+            const { uid } = caller;
+
+            // 1-1. 기관 소속 확인 — 지도·공휴일은 기관 화면(예약·바로 운행·달력)에서만 쓴다.
+            // 로그인만 보던 동안은 기관과 상관없는 구글 계정도 TMAP 하루 무료 한도를 소진시킬 수
+            // 있었다(2026-12-13 보안 점검 보통 1). 운영자(superAdmin)는 기관 클레임이 없을 수 있어 연다.
+            if (!caller.orgId && caller.role !== "superAdmin") {
+                res.status(403).json({ error: "기관에 가입한 뒤 사용할 수 있습니다." });
                 return;
             }
 
@@ -69,7 +79,7 @@ export function createAuthenticatedProxy(
             }
 
             // 3. 비즈니스 로직 실행
-            await handler(req, res, uid);
+            await handler(req, res, uid, caller);
         })
     );
 }

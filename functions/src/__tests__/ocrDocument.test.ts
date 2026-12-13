@@ -159,8 +159,10 @@ describe('ocrDocument — 판별 결과(화면이 저장하는 모양)', () => {
     });
 
     it.each([
-        ['고유번호증 + 번호', { documentType: '고유번호증', uniqueNumber: '123-82-45678' }, '고유번호증', true],
-        ['비영리 사업자등록증 + 번호', { documentType: '사업자등록증(비영리)', uniqueNumber: '123-82-45678' }, '사업자등록증(비영리)', true],
+        ['고유번호증 + 번호', { documentType: '고유번호증', uniqueNumber: '123-82-45678', nameMatch: true }, '고유번호증', true],
+        ['비영리 사업자등록증 + 번호', { documentType: '사업자등록증(비영리)', uniqueNumber: '123-82-45678', nameMatch: true }, '사업자등록증(비영리)', true],
+        // 2026-12-13 보안 점검 보통 3 — 남의 기관 서류로 자동 승인받던 구멍
+        ['고유번호증이지만 기관명 불일치', { documentType: '고유번호증', uniqueNumber: '123-82-45678', nameMatch: false }, '고유번호증', false],
         ['고유번호증인데 번호를 못 읽음', { documentType: '고유번호증', uniqueNumber: null }, '고유번호증', false],
         ['영리 사업자등록증', { documentType: '사업자등록증(영리)', uniqueNumber: '123-81-45678' }, '사업자등록증(영리)', false],
         ['판독불가', { documentType: '판독불가', uniqueNumber: '123-82-45678' }, '판독불가', false],

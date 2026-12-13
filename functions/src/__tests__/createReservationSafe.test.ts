@@ -16,6 +16,10 @@ jest.mock('firebase-functions/v2/https', () => ({
     HttpsError: MockHttpsError,
 }));
 
+// 사람당 시간 한도(2026-12-13 보안 점검 보통 7) — 카운터는 따로 테스트한다(rateLimit.test)
+const mockCheckRateLimitByUid = jest.fn(async (..._a: unknown[]) => undefined);
+jest.mock('../utils/rateLimit', () => ({ checkRateLimitByUid: (...a: unknown[]) => mockCheckRateLimitByUid(...a) }));
+jest.mock('../utils/constants', () => ({ getRateLimits: async () => ({ max: 500, windowSec: 3600 }) }));
 // ── Firestore Mock ──
 const mockTransactionGet = jest.fn();
 const mockTransactionSet = jest.fn();

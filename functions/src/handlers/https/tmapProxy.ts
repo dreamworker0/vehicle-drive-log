@@ -4,8 +4,10 @@
 import { defineString } from "firebase-functions/params";
 import { createAuthenticatedProxy } from "../../utils/createAuthenticatedProxy";
 import { log } from "../../utils/helpers";
+import { checkRateLimitBySubject } from "../../utils/rateLimit";
+import { getRateLimits } from "../../utils/constants";
 import { describeFetchFailure } from "../../utils/fetchFailure";
-import { recordTmapCallSafe } from "../../services/tmap/usageCounter";
+import { APP_ROUTE_DAILY_CAP, getTmapUsage, recordTmapCallSafe } from "../../services/tmap/usageCounter";
 
 const TMAP_API_KEY = defineString("TMAP_API_KEY");
 
@@ -92,7 +94,36 @@ function sendResult(
     }
 }
 
-export const tmapProxy = createAuthenticatedProxy("tmapProxy", async (req, res) => {
+/**
+ * 경로안내를 불러도 되는가 — 안 되면 응답까지 보내고 false.
+ *
+ * 경로안내는 무료 한도가 하루 1,000건뿐이고, 넘으면 TMAP이 그날 전체를 막는다.
+ * 분당 한도만 있던 동안은 한 사람이 30여 분 만에 하루치를 다 쓸 수 있었다(2026-12-13 보안 점검 보통 1).
+ * - 오늘(KST) 경로안내가 앱 몫(APP_ROUTE_DAILY_CAP)에 닿았으면 앱 요청을 끊는다 — 서버 몫을 남긴다.
+ * - 사람당 하루 상한(tmapRouteDailyUser)을 둔다.
+ * 사용량을 못 읽으면 막지 않는다 — 세기 장애로 지도 기능을 멈추지 않는다는 usageCounter의 원칙과 같다.
+ */
+async function routeAllowed(uid: string, res: Parameters<Parameters<typeof createAuthenticatedProxy>[1]>[1]): Promise<boolean> {
+    try {
+        const usage = await getTmapUsage();
+        if (usage.route >= APP_ROUTE_DAILY_CAP) {
+            log("WARNING", "tmapProxy", "오늘 앱 경로안내 몫을 다 써서 거절", { route: usage.route, cap: APP_ROUTE_DAILY_CAP });
+            res.status(429).json({ error: "오늘 경로 계산 한도에 닿았습니다. 내일 다시 시도해주세요." });
+            return false;
+        }
+    } catch (err) {
+        log("WARNING", "tmapProxy", "경로안내 사용량을 읽지 못함 — 막지 않고 진행", { error: (err as Error).message });
+    }
+    const limit = await getRateLimits("tmapRouteDailyUser");
+    const exceeded = await checkRateLimitBySubject("tmapRouteDailyUser", `uid_${uid}`, limit.max, limit.windowSec);
+    if (exceeded) {
+        res.status(429).json({ error: "오늘 경로 계산을 너무 많이 했습니다. 오전 9시 이후에 다시 시도해주세요." });
+        return false;
+    }
+    return true;
+}
+
+export const tmapProxy = createAuthenticatedProxy("tmapProxy", async (req, res, uid) => {
     const apiKey = TMAP_API_KEY.value();
     if (!apiKey) {
         res.status(500).json({ error: "TMAP_API_KEY not configured" });
@@ -140,6 +171,7 @@ export const tmapProxy = createAuthenticatedProxy("tmapProxy", async (req, res) 
             res.status(400).json({ error: "startX, startY, endX, endY are required" });
             return;
         }
+        if (!await routeAllowed(uid, res)) return;
         const url = `https://apis.openapi.sk.com/tmap/routes?version=1&format=json`;
         const [result] = await Promise.all([
             fetchTmapJson(
@@ -190,7 +222,8 @@ export const tmapProxy = createAuthenticatedProxy("tmapProxy", async (req, res) 
             searchKeyword: searchKeyword as string,
             resCoordType: (req.query.resCoordType as string) || "WGS84GEO",
             reqCoordType: (req.query.reqCoordType as string) || "WGS84GEO",
-            count: (req.query.count as string) || "1",
+            // 신버전(action=poi)과 같이 1~10건으로 묶는다 — 그대로 넘기면 한 번에 큰 응답을 받아 갈 수 있었다
+            count: String(Math.min(Math.max(parseInt((req.query.count as string) || "1", 10) || 1, 1), 10)),
         });
         const url = `https://apis.openapi.sk.com/tmap/pois?${params.toString()}`;
         const legacyCount = parseInt(params.get("count") || "1", 10);
@@ -208,6 +241,7 @@ export const tmapProxy = createAuthenticatedProxy("tmapProxy", async (req, res) 
             res.status(400).json({ error: "startX, startY, endX, endY are required" });
             return;
         }
+        if (!await routeAllowed(uid, res)) return;
         const url = `https://apis.openapi.sk.com/tmap/routes?version=1&format=json`;
         const [result] = await Promise.all([
             fetchTmapJson(

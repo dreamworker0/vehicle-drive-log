@@ -32,6 +32,15 @@ export type TmapSource = "autocomplete" | "lookup" | "app" | "server";
 
 export const TMAP_DAILY_LIMITS: Record<TmapApi, number> = { poi: 20_000, geocode: 20_000, route: 1_000 };
 
+/**
+ * 앱 화면이 하루에 쓸 수 있는 경로안내 상한 — 넘으면 프록시가 앱 요청을 거절한다.
+ *
+ * 무료 한도(1,000)를 넘으면 TMAP이 그날 전체를 차단해 서버 출처(메신저 도우미·예약 종료 시각
+ * 계산)까지 멈춘다. 앱 몫을 900에서 끊어 서버 몫 100을 남긴다. 11월 실측 최대일은 350건이다
+ * (2026-12-13 보안 점검 보통 1 — 기관 가입자가 마음먹고 소진시키는 경우의 마지막 상한).
+ */
+export const APP_ROUTE_DAILY_CAP = 900;
+
 /** 알림 비율 — 경로안내만 본다(나머지는 한도 대비 1~4%라 알림이 울릴 일이 없다) */
 export const ROUTE_ALERT_RATIOS = [0.7, 0.9] as const;
 

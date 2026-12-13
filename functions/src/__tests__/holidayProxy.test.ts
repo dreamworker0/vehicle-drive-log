@@ -27,7 +27,7 @@ const mockLog = jest.fn();
 jest.mock('../utils/helpers', () => ({
     // wrapHttps는 에러 래핑만 하므로 통과시킨다 (에러 경로는 helpers 자체 테스트가 덮는다)
     wrapHttps: (_name: string, handler: unknown) => handler,
-    verifyAuthToken: async () => 'uid_test',
+    verifyAuthCaller: async () => ({ uid: 'uid_test', orgId: 'org_test', role: 'employee' }),
     log: (...args: unknown[]) => mockLog(...args),
 }));
 

@@ -5,6 +5,8 @@
  * 이 콜러블은 인증 확인과 actorUid/actorOrgId 주입만 담당하는 얇은 래퍼다.
  */
 import { onCall, HttpsError } from "firebase-functions/v2/https";
+import { checkRateLimitByUid } from "../../utils/rateLimit";
+import { getRateLimits } from "../../utils/constants";
 import { createReservationTx } from "../../services/reservation/createReservationCore";
 import * as logger from "firebase-functions/logger";
 
@@ -14,6 +16,10 @@ export const createReservationSafe = onCall(
         if (!request.auth) {
             throw new HttpsError("unauthenticated", "로그인이 필요합니다.");
         }
+        // 사람당 시간 한도 — 캘린더 사용량을 지키는 상한이다(2026-12-13 보안 점검 보통 7).
+        // 카운터 장애로 예약을 막지는 않는다(fail-open).
+        const limit = await getRateLimits("createReservationSafe");
+        await checkRateLimitByUid("createReservationSafe", request.auth.uid, limit.max, limit.windowSec);
 
         const {
             organizationId,

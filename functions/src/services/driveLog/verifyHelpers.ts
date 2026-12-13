@@ -228,7 +228,9 @@ export async function sendRejectionEmail(
         const mailOptions = {
             from: systemMailFrom(),
             to: recipientEmail,
-            subject: `[차량운행일지] 기관 신청 결과 안내: ${orgName}`,
+            // 제목에 신청자가 적은 기관명을 넣지 않는다 — 신청서는 로그인 없이 누구나 낼 수 있어,
+            // 기관명 칸에 쓴 문구가 우리 발신 주소의 메일 제목으로 아무에게나 나갔다(2026-12-13 보안 점검 보통 3).
+            subject: "[차량운행일지] 기관 신청 결과 안내",
             html: `
                 <div style="font-family: 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
                     <div style="background: linear-gradient(135deg, #EF4444, #DC2626); color: white; padding: 24px; border-radius: 12px 12px 0 0;">

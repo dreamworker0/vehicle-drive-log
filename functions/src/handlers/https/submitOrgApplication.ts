@@ -91,6 +91,14 @@ export const submitOrgApplication = onCall(
             || payload.applicantPhone.length > 30 || (payload.message?.length ?? 0) > 2000) {
             throw new HttpsError("invalid-argument", "입력 값의 길이가 허용 범위를 초과했습니다.");
         }
+        // 연락처는 숫자 9~11자리(대표번호 15xx·16xx·18xx는 8자리)만 — 승인 알림톡이 이 번호로 나간다. 글자 수만 보던 동안은 아무 문자열이나
+        // 받아 알림톡 중계기로 쓸 여지가 있었다(2026-12-13 보안 점검 보통 3). 화면은 이미 숫자만 받아 하이픈을 붙인다.
+        const phoneDigits = payload.applicantPhone.replace(/\D/g, "");
+        const isRepresentative = /^1[568]\d{6}$/.test(phoneDigits);
+        if (!/^[0-9\-\s()]+$/.test(payload.applicantPhone.trim())
+            || ((phoneDigits.length < 9 || phoneDigits.length > 11) && !isRepresentative)) {
+            throw new HttpsError("invalid-argument", "연락처를 숫자로 정확히 입력해주세요. (예: 010-1234-5678)");
+        }
 
         // 1-1. 약관·처리방침 동의 검증
         // 동의는 위탁 계약(약관 제9조) 성립의 요건이므로 서버에서 확정한다.
