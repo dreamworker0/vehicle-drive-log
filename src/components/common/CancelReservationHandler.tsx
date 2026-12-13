@@ -1,6 +1,10 @@
 /**
  * CancelReservationHandler
  * URL에 ?cancelReservation=예약ID가 있을 때 취소 확인 다이얼로그를 표시
+ *
+ * 미출발 알림은 예약한 본인에게만 가므로 **본인 예약일 때만** 확인창을 띄운다. 예약 번호만 바꾼 링크를
+ * 관리자에게 보내 동료의 예약을 취소시키는 일을 막는다(2026-12-13 보안 점검 15번) — 남의 예약은
+ * 예약 화면에서 누구 예약인지 보고 취소한다.
  */
 import { useState, useEffect, useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
@@ -14,9 +18,10 @@ export default function CancelReservationHandler() {
     const [reservation, setReservation] = useState<Reservation | null>(null);
     const [loading, setLoading] = useState(!!reservationId);
     const [cancelling, setCancelling] = useState(false);
-    const [result, setResult] = useState<'cancelled' | 'kept' | 'completed' | 'error' | null>(null);
+    const [result, setResult] = useState<'cancelled' | 'kept' | 'completed' | 'notMine' | 'error' | null>(null);
+    const [ownerName, setOwnerName] = useState('');
 
-    const { userData, loading: authLoading } = useAuth();
+    const { user, userData, loading: authLoading } = useAuth();
 
     // 예약 정보 조회
     useEffect(() => {
@@ -35,6 +40,9 @@ export default function CancelReservationHandler() {
                 // 운행을 마친 예약은 취소할 수 없다 — 알림 링크가 늦게 열려도 확인창을 띄우지 않는다
                 if (res?.status === 'completed') {
                     setResult('completed');
+                } else if (res && res.reservedByUid !== user?.uid) {
+                    setOwnerName(res.reservedByName || '');
+                    setResult('notMine');
                 } else if (res) {
                     setReservation(res);
                 } else {
@@ -43,7 +51,7 @@ export default function CancelReservationHandler() {
             })
             .catch(() => setResult('error'))
             .finally(() => setLoading(false));
-    }, [reservationId, userData, authLoading]);
+    }, [reservationId, userData, user, authLoading]);
 
     // URL 파라미터 제거
     const clearParam = useCallback(() => {
@@ -95,18 +103,20 @@ export default function CancelReservationHandler() {
                 {result && (
                     <div className="p-8 text-center">
                         <div className="text-4xl mb-3">
-                            {result === 'cancelled' ? '✅' : result === 'kept' ? '👍' : result === 'completed' ? '🏁' : '⚠️'}
+                            {result === 'cancelled' ? '✅' : result === 'kept' ? '👍' : result === 'completed' ? '🏁' : result === 'notMine' ? '🔒' : '⚠️'}
                         </div>
                         <h3 className="text-lg font-bold text-surface-900 dark:text-surface-100 mb-2">
                             {result === 'cancelled' && '예약이 취소되었습니다'}
                             {result === 'kept' && '예약이 유지됩니다'}
                             {result === 'completed' && '이미 운행이 끝난 예약입니다'}
+                            {result === 'notMine' && '내 예약이 아닙니다'}
                             {result === 'error' && '처리할 수 없습니다'}
                         </h3>
                         <p className="text-sm text-surface-500 dark:text-surface-400 mb-6">
                             {result === 'cancelled' && '해당 예약이 성공적으로 취소되었습니다.'}
                             {result === 'kept' && '예약이 그대로 유지됩니다. 운행을 시작해주세요.'}
                             {result === 'completed' && '운행을 마친 예약은 취소할 수 없습니다.'}
+                            {result === 'notMine' && `${ownerName ? `${ownerName} 님의 ` : '다른 직원의 '}예약입니다. 이 알림 링크로는 본인 예약만 취소할 수 있어요. 필요하면 예약 화면에서 확인해 주세요.`}
                             {result === 'error' && '예약을 찾을 수 없거나 이미 처리되었습니다.'}
                         </p>
                         <button

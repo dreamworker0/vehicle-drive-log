@@ -11,6 +11,7 @@ import { isAiProvider } from "../../../../shared/aiProviders";
 import { wrapCallableHandler } from "../../utils/helpers";
 import { MAX_BASE64_SIZE, getRateLimits } from "../../utils/constants";
 import { checkDailyOcrQuota } from "../../utils/rateLimit";
+import { detectImageMimeType } from "../../utils/imageType";
 
 /**
  * 계기판 값 하나를 정수로 — 못 읽으면 null.
@@ -69,7 +70,8 @@ export const ocrDashboard = onCall(
         enforceAppCheck: true,
     },
     wrapCallableHandler("ocrDashboard", { rateLimitKey: "ocrDashboard", rateLimitFailMode: "closed" }, async (request) => {
-        const { imageBase64, mimeType, isElectric, provider } = request.data as {
+        // mimeType은 받기만 하고 쓰지 않는다 — 실제 형식은 파일 앞부분으로 판단한다(아래)
+        const { imageBase64, isElectric, provider } = request.data as {
             imageBase64?: string; mimeType?: string; isElectric?: boolean; provider?: unknown;
         };
         // 공급자 직접 지정은 시스템관리자 OCR 시험에서만 — 다른 사용자가 보내면 무시하고 설정을 따른다
@@ -82,6 +84,18 @@ export const ocrDashboard = onCall(
         // imageBase64 크기 제한 (~5MB 원본 = ~6.67MB base64)
         if (imageBase64.length > MAX_BASE64_SIZE) {
             throw new HttpsError("invalid-argument", "이미지 크기가 너무 큽니다 (최대 5MB).");
+        }
+
+        // 기관에 가입한 사람만 — 계기판 판독은 운행일지·주유 기록을 쓰는 직원의 기능이다(보안 점검 13번).
+        // 운영자(superAdmin)는 OCR 시험 화면에서 기관 없이도 쓴다.
+        if (!request.auth!.token.orgId && request.auth!.token.role !== "superAdmin") {
+            throw new HttpsError("permission-denied", "기관에 가입한 뒤 사용할 수 있습니다.");
+        }
+
+        // 사진만 받는다 — 선언한 mimeType이 아니라 실제 파일 앞부분으로 판단한다(PDF·임의 파일 차단).
+        const detectedMime = detectImageMimeType(imageBase64);
+        if (!detectedMime) {
+            throw new HttpsError("invalid-argument", "사진 파일(JPEG·PNG·WebP)만 판독할 수 있습니다.");
         }
 
         // 일일 누적 한도(사용자/조직) — 분 단위 제한과 별개의 비용 증폭 방어 (ocr-cost-security §1.1).
@@ -124,7 +138,7 @@ export const ocrDashboard = onCall(
 
         const { text, provider: answeredBy } = await generateForFeature("ocrDashboard", {
             prompt,
-            attachments: [{ mimeType: mimeType || "image/jpeg", data: imageBase64 }],
+            attachments: [{ mimeType: detectedMime, data: imageBase64 }],
             provider: forced,
         });
 

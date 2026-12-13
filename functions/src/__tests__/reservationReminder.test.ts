@@ -33,6 +33,12 @@ jest.mock('firebase-admin/firestore', () => ({
     FieldValue: { serverTimestamp: jest.fn() },
 }));
 
+// 받는 사람의 기관 소속 확인(보안 점검 8번) — 기본은 소속, 테스트가 바꿔 끼운다
+const mockIsOrgMember = jest.fn().mockResolvedValue(true);
+jest.mock('../utils/orgMembership', () => ({
+    createOrgMemberChecker: () => (uid: string, orgId: string) => mockIsOrgMember(uid, orgId),
+}));
+
 const mockCaptureError = jest.fn();
 jest.mock('../core/sentry', () => ({
     captureError: mockCaptureError,
@@ -294,6 +300,28 @@ describe('checkReservationReminders', () => {
             });
             expect(mockUpdate).toHaveBeenCalledWith({ driveLogReminderSent: true });
         });
+    });
+
+    it('받는 사람이 예약 기관 소속이 아니면 임박·미작성·미출발 알림을 모두 보내지 않는다(보안 점검 8번)', async () => {
+        mockIsOrgMember.mockResolvedValue(false);
+        const r = (id: string, extra: Record<string, unknown>) => ({
+            id,
+            data: () => ({ reservedByUid: 'outsider', organizationId: 'org1', vehicleDisplayName: '카니발', status: 'reserved', ...extra }),
+        });
+        mockGet
+            .mockResolvedValueOnce({ docs: [r('up1', { startTime: '10:05', reminderSent: false })] })
+            .mockResolvedValueOnce({ docs: [r('miss1', { endTime: '09:00', status: 'completed', driveLogReminderSent: false })] })
+            .mockResolvedValueOnce({ docs: [] }) // 일지 존재 확인
+            .mockResolvedValueOnce({ docs: [r('ns1', { startTime: '09:40', noShowReminderSent: false })] })
+            .mockResolvedValue({ docs: [] });
+
+        await checkReservationReminders();
+
+        expect(mockIsOrgMember).toHaveBeenCalledWith('outsider', 'org1');
+        expect(mockSendPushToUser).not.toHaveBeenCalled();
+        expect(mockCreateInAppNotification).not.toHaveBeenCalled();
+        expect(mockSendSlackDMToUser).not.toHaveBeenCalled();
+        mockIsOrgMember.mockResolvedValue(true);
     });
 
     it('미출발(No-show) 예약에 알림을 보낸다', async () => {

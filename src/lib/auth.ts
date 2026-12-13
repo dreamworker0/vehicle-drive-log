@@ -83,6 +83,9 @@ async function confirmDiscardPendingWrites(): Promise<boolean> {
     return answer === true;
 }
 
+/** 로그아웃 때 지우는 목적지 기록 저장 키 — 검색어·후보 목록(usePoiSearch), 검색어→좌표(tmap/core) */
+export const DESTINATION_HISTORY_KEYS = ['poi_search_cache_v1', 'tmap_geo_cache_v1'] as const;
+
 export const logout = async () => {
     // 미전송 기록이 있으면 먼저 묻는다. 취소하면 아무것도 하지 않는다.
     if (!(await confirmDiscardPendingWrites())) return;
@@ -117,12 +120,16 @@ export const logout = async () => {
     } catch (e) {
         console.warn('[logout] Storage 캐시 정리 실패:', e);
     }
-    // ⚠️ 목적지 관련 로컬 캐시(tmap_geo_cache_v1 · tmap_route_cache_v1 · poi_search_cache_v1)는
-    // 여기서 지우지 않는다. Tmap 무료 한도를 아끼는 것이 이 캐시들의 존재 이유인데,
-    // 로그아웃마다 비우면 다음 사용자가 같은 곳을 다시 조회해 절감이 사라진다.
-    // 대신 남는 것을 알고 있어야 한다 — 확정된 목적지("○○○ 어르신 댁 …")와 치다가 지운
-    // 검색어·후보 목록이 이 기기에 계속 보관된다. 공용 태블릿에서 정리가 필요해지면
-    // poi_search_cache_v1(검색어)만 먼저 떼는 것이 절감 손실이 가장 적다.
+    // 목적지 기록 중 **사람이 읽을 수 있는 것**(검색어·후보 목록 poi_search_cache_v1, 검색어→좌표
+    // tmap_geo_cache_v1)은 지운다 — 공용 기기에서 다음 사람이 "○○ 어르신 댁" 같은 목적지를 볼 수 있었다
+    // (2026-12-13 보안 점검 19번). 경로 캐시(tmap_route_cache_v1)는 키가 좌표뿐이라 남긴다 — TMAP 무료 한도에서
+    // 가장 빠듯한 경로안내 호출을 아끼는 캐시다. 메모리에 올라간 사본은 아래 전체 페이지 이동(navigateTo)으로
+    // 함께 사라진다. 키 이름은 usePoiSearch.ts·tmap/core.ts와 같아야 한다. 지우는 데 실패해도 로그아웃은 계속한다.
+    try {
+        for (const key of DESTINATION_HISTORY_KEYS) localStorage.removeItem(key);
+    } catch (e) {
+        console.warn('[logout] 목적지 검색 기록 정리 실패:', e);
+    }
     // Firestore 영구 캐시 폐기 → 인스턴스가 종료되므로 깨끗한 상태로 재시작한다.
     await clearOfflineCache();
     if (typeof window !== 'undefined') {

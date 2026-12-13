@@ -11,6 +11,17 @@ export interface DiscordAlertOptions {
 }
 
 /**
+ * 사람이 적은 값을 Discord 서식 없이 글자 그대로 보이게 한다.
+ *
+ * 신청서 기관명·신청자 이름·의견 내용은 누구나 적을 수 있다. 그대로 넣으면 `[구글 재로그인](https://…)`
+ * 같은 위장 링크나 굵게·가리기(||) 서식이 운영자 알림 카드에 그려졌다(2026-12-13 보안 점검 17번).
+ * 마크다운 기호 앞에 역슬래시를 붙이면 Discord는 기호를 글자로 보여 준다.
+ */
+export function escapeDiscordMarkdown(value: string): string {
+    return String(value ?? "").replace(/[\\*_~`|>[\]()#<@-]/g, (ch) => `\\${ch}`);
+}
+
+/**
  * Discord Webhook으로 알림 메시지(Embed 형태)를 전송합니다.
  * 환경 변수 DISCORD_WEBHOOK_URL이 설정되어 있어야 동작합니다.
  * @param options 알림 제목, 내용, 색상 및 필드

@@ -144,6 +144,35 @@ describe('onSlackTaskCreated', () => {
         expect(mockTaskUpdate).toHaveBeenCalledWith({ status: 'rejected', reason: 'identity' });
     });
 
+    it('신원 확인에 실패하면 기관 하루 한도를 깎지 않는다(보안 점검 14번)', async () => {
+        mockResolveUser.mockResolvedValue({ ok: false, message: '가입된 계정을 찾을 수 없습니다.' });
+
+        await capturedHandler(makeEvent(MESSAGE_TASK));
+
+        const keys = mockCheckRateLimit.mock.calls.map((c) => c[0]);
+        expect(keys).toContain('slackAssistant');
+        expect(keys).not.toContain('slackAssistantDailyOrg');
+    });
+
+    it('기관 하루 한도는 신원 확인 뒤에 깎는다', async () => {
+        mockHandleMessage.mockResolvedValue({ replyText: '응답' });
+
+        await capturedHandler(makeEvent(MESSAGE_TASK));
+
+        const orgCall = mockCheckRateLimit.mock.calls.findIndex((c) => c[0] === 'slackAssistantDailyOrg');
+        expect(orgCall).toBeGreaterThanOrEqual(0);
+        expect(mockCheckRateLimit.mock.invocationCallOrder[orgCall]).toBeGreaterThan(mockResolveUser.mock.invocationCallOrder[0]);
+    });
+
+    it('답변의 & < >는 글자로 바꿔 보낸다 — 직원이 적은 목적지로 위장 링크·전체 호출을 못 만든다(보안 점검 10번)', async () => {
+        mockHandleMessage.mockResolvedValue({ replyText: '• 09:00 카니발 (<https://evil.example|구글 재로그인> <!channel> & 병원)' });
+
+        await capturedHandler(makeEvent(MESSAGE_TASK));
+
+        expect(mockPostMessage).toHaveBeenCalledWith('xoxb-test', 'D123',
+            '• 09:00 카니발 (&lt;https://evil.example|구글 재로그인&gt; &lt;!channel&gt; &amp; 병원)');
+    });
+
     it('메시지 접수 시 이모지 리액션(eyes)을 단다', async () => {
         mockHandleMessage.mockResolvedValue({ replyText: '📅 오늘 예약 2건' });
 

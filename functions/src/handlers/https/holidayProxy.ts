@@ -33,12 +33,20 @@ function sanitizeReason(raw: unknown): string {
 }
 
 export const holidayProxy = createAuthenticatedProxy("holidayProxy", async (req, res) => {
-    const { solYear, numOfRows = 50 } = req.query;
     // 화면이 폴백을 타게 된 사유 — 모든 로그 줄에 함께 남긴다
     const clientReason = sanitizeReason(req.query.fallbackReason);
 
-    if (!solYear) {
-        res.status(400).json({ error: "solYear is required" });
+    // 받은 값을 공공데이터 API 주소에 그대로 붙이면 `&` 등으로 임의 파라미터를 덧붙여 우리 키의
+    // 쿼터를 낭비시킬 수 있었다(2026-12-13 보안 점검 16번). 연도는 4자리, 행 수는 1~100만 받는다.
+    const solYear = typeof req.query.solYear === "string" ? req.query.solYear : "";
+    if (!/^\d{4}$/.test(solYear)) {
+        res.status(400).json({ error: "solYear must be a 4-digit year" });
+        return;
+    }
+    const rawRows = req.query.numOfRows;
+    const numOfRows = rawRows === undefined ? 50 : Number(rawRows);
+    if (!Number.isInteger(numOfRows) || numOfRows < 1 || numOfRows > 100) {
+        res.status(400).json({ error: "numOfRows must be 1~100" });
         return;
     }
 

@@ -80,6 +80,7 @@ jest.mock('firebase-functions/params', () => ({
 const mockSendDiscordAlert = jest.fn().mockResolvedValue(undefined);
 jest.mock('../core/discord', () => ({
     sendDiscordAlert: (...args: unknown[]) => mockSendDiscordAlert(...args),
+    escapeDiscordMarkdown: jest.requireActual('../core/discord').escapeDiscordMarkdown,
 }));
 
 const screenResponse = (fields: Record<string, unknown> = {}) => JSON.stringify({

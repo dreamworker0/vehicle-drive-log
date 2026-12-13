@@ -28,6 +28,18 @@ import { log } from "../../utils/helpers";
 
 const db = getFirestore();
 
+/**
+ * Slack mrkdwn 제어 문자(& < >)를 글자로 바꾼다.
+ *
+ * 답변에는 직원이 적은 목적지·용도·예약자 이름과 AI 답변이 섞여 들어간다. 그대로 mrkdwn으로 보내면
+ * 목적지에 `<주소|문구>`를 적어 공식 봇 답변에 위장 링크를 띄우거나 `<!channel>`로 전체 호출을 할 수
+ * 있었다(2026-12-13 보안 점검 10번). 답변에는 의도한 링크·멘션이 없으므로 통째로 바꿔도 된다.
+ * Slack은 &amp; &lt; &gt;를 원래 글자로 보여 준다. *굵게* 같은 서식은 그대로 남는다.
+ */
+export function escapeSlackText(text: string): string {
+    return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
 /** 확인 대기 문서 유효기간 — 초과 시 버튼이 무효 처리된다 (TTL 정책으로 자동 삭제) */
 const CONFIRMATION_TTL_MS = 10 * 60 * 1000;
 
@@ -47,6 +59,7 @@ interface SlackTask {
 /** 자연어 메시지 처리 — 조회 즉시 응답, 예약은 확인 버튼 전송 */
 async function processMessage(botToken: string, task: SlackTask, actor: { uid: string; orgId: string; displayName: string; conversationKey: string }): Promise<void> {
     const result = await handleAssistantMessage(task.text || "", actor);
+    const replyText = escapeSlackText(result.replyText);
 
     // 예약 취소 제안 → 확인 문서 저장 후 취소 확인 버튼 전송
     if (result.cancelProposal) {
@@ -61,8 +74,8 @@ async function processMessage(botToken: string, task: SlackTask, actor: { uid: s
             expiresAt: new Date(Date.now() + CONFIRMATION_TTL_MS),
         });
 
-        await postMessage(botToken, task.channel, result.replyText, [
-            { type: "section", text: { type: "mrkdwn", text: result.replyText } },
+        await postMessage(botToken, task.channel, replyText, [
+            { type: "section", text: { type: "mrkdwn", text: replyText } },
             {
                 type: "actions",
                 elements: [
@@ -98,8 +111,8 @@ async function processMessage(botToken: string, task: SlackTask, actor: { uid: s
             expiresAt: new Date(Date.now() + CONFIRMATION_TTL_MS),
         });
 
-        await postMessage(botToken, task.channel, result.replyText, [
-            { type: "section", text: { type: "mrkdwn", text: result.replyText } },
+        await postMessage(botToken, task.channel, replyText, [
+            { type: "section", text: { type: "mrkdwn", text: replyText } },
             {
                 type: "actions",
                 elements: [
@@ -123,7 +136,7 @@ async function processMessage(botToken: string, task: SlackTask, actor: { uid: s
     }
 
     if (!result.proposal) {
-        await postMessage(botToken, task.channel, result.replyText);
+        await postMessage(botToken, task.channel, replyText);
         return;
     }
 
@@ -139,8 +152,8 @@ async function processMessage(botToken: string, task: SlackTask, actor: { uid: s
         expiresAt: new Date(Date.now() + CONFIRMATION_TTL_MS),
     });
 
-    await postMessage(botToken, task.channel, result.replyText, [
-        { type: "section", text: { type: "mrkdwn", text: result.replyText } },
+    await postMessage(botToken, task.channel, replyText, [
+        { type: "section", text: { type: "mrkdwn", text: replyText } },
         {
             type: "actions",
             elements: [
@@ -165,7 +178,7 @@ async function processMessage(botToken: string, task: SlackTask, actor: { uid: s
 /** 확인 버튼 클릭 처리 — 원 메시지를 결과 텍스트로 교체 */
 async function processAction(task: SlackTask): Promise<void> {
     const respond = (text: string) =>
-        task.responseUrl ? respondToUrl(task.responseUrl, { text, replace_original: true }) : Promise.resolve();
+        task.responseUrl ? respondToUrl(task.responseUrl, { text: escapeSlackText(text), replace_original: true }) : Promise.resolve();
 
     if (!task.confirmationId) {
         await respond("처리할 수 없는 요청입니다.");
@@ -260,11 +273,9 @@ export const onSlackTaskCreated = onDocumentCreated(
             }
 
             // 2) rate limit — Gemini 비용 경로이므로 fail-closed
-            //    사용자 단위(teamId_slackUserId) + 기관 일일 누적 이중 방어
+            //    사용자 단위(teamId_slackUserId)는 신원 확인 전에 — 확인 자체(Slack API 호출)도 연타를 막는다.
             const userLimit = await getRateLimits("slackAssistant");
-            const orgLimit = await getRateLimits("slackAssistantDailyOrg");
             await checkRateLimitByUid("slackAssistant", `${task.teamId}_${task.slackUserId}`, userLimit.max, userLimit.windowSec, "closed");
-            await checkRateLimitByUid("slackAssistantDailyOrg", integration.organizationId, orgLimit.max, orgLimit.windowSec, "closed");
 
             // 3) 신원 매핑 (Slack user → 앱 계정, 소속 검증 포함)
             const resolved = await resolveSlackUser(botToken, task.teamId, task.slackUserId, integration.organizationId);
@@ -273,6 +284,11 @@ export const onSlackTaskCreated = onDocumentCreated(
                 await snap.ref.update({ status: "rejected", reason: "identity" });
                 return;
             }
+
+            //    기관 일일 누적은 **신원 확인 뒤에** 깎는다. 앞에 두면 앱 계정이 없는 워크스페이스 멤버의
+            //    거절될 요청도 기관 몫을 소진시켜 진짜 직원이 그날 못 쓰게 된다(2026-12-13 보안 점검 14번).
+            const orgLimit = await getRateLimits("slackAssistantDailyOrg");
+            await checkRateLimitByUid("slackAssistantDailyOrg", integration.organizationId, orgLimit.max, orgLimit.windowSec, "closed");
 
             // 4) 본 처리
             if (task.kind === "action") {

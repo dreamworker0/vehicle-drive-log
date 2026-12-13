@@ -9,7 +9,7 @@
  */
 import { onDocumentCreated } from "firebase-functions/v2/firestore";
 import { getFirestore } from "firebase-admin/firestore";
-import { sendDiscordAlert } from "../../core/discord";
+import { sendDiscordAlert, escapeDiscordMarkdown } from "../../core/discord";
 import { log } from "../../utils/helpers";
 import { checkRateLimitBySubject } from "../../utils/rateLimit";
 import { GLOBAL_BUDGETS } from "../../utils/constants";
@@ -101,9 +101,9 @@ export const notifyNewFeedback = onDocumentCreated(
             description: `새로운 사용자 의견 (피드백/문의)이 등록되었습니다.`,
             color: 16776960, // 노란색
             fields: [
-                { name: "작성자", value: finalAuthorDisplay, inline: true },
-                { name: "분류", value: category, inline: true },
-                { name: "내용", value: message, inline: false },
+                { name: "작성자", value: escapeDiscordMarkdown(finalAuthorDisplay), inline: true },
+                { name: "분류", value: escapeDiscordMarkdown(category), inline: true },
+                { name: "내용", value: escapeDiscordMarkdown(message), inline: false },
             ],
         }).catch(e => logger.error("Discord alert error:", e));
     }

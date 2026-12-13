@@ -61,6 +61,20 @@ describe('logout (2026-07-10 감사 #8 — 공용 기기 잔존 데이터 폐기
         expect(nav.navigateTo).toHaveBeenCalledWith('/');
     });
 
+    it('목적지 검색어·주소 기록은 지우고 좌표뿐인 경로 기록은 남긴다(2026-12-13 보안 점검 19번)', async () => {
+        localStorage.setItem('poi_search_cache_v1', '{"queue":["○○ 어르신 댁"],"data":{}}');
+        localStorage.setItem('tmap_geo_cache_v1', '[["○○ 어르신 댁",{"lat":37,"lon":127}]]');
+        localStorage.setItem('tmap_route_cache_v1', '[["37,127>37.1,127.1",{"distance":1}]]');
+
+        await logout();
+
+        expect(localStorage.getItem('poi_search_cache_v1')).toBeNull();
+        expect(localStorage.getItem('tmap_geo_cache_v1')).toBeNull();
+        expect(localStorage.getItem('tmap_route_cache_v1')).not.toBeNull();
+        expect(nav.navigateTo).toHaveBeenCalledWith('/'); // 메모리 사본은 전체 페이지 이동으로 사라진다
+        localStorage.clear();
+    });
+
     describe('서비스 워커 Storage 이미지 캐시', () => {
         const cachesDelete = vi.fn(() => Promise.resolve(true));
         beforeEach(() => {

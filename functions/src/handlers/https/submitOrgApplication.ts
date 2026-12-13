@@ -8,7 +8,7 @@ import { resolveClientIp } from "../../utils/clientIp";
 import { GLOBAL_BUDGETS } from "../../utils/constants";
 import { maskEmail } from "../../utils/mask";
 import { screenDocument, getScreenRejection, ScreenResult, ScreenRejection } from "../../services/driveLog/documentScreen";
-import { sendDiscordAlert } from "../../core/discord";
+import { sendDiscordAlert, escapeDiscordMarkdown } from "../../core/discord";
 import * as logger from "firebase-functions/logger";
 
 /**
@@ -302,10 +302,10 @@ async function notifyPrescreenRejection(
 ): Promise<void> {
     await sendDiscordAlert({
         title: "⛔ 🏢 기관 신청 반려(접수 전 서류 판별)",
-        description: `**${orgName}** 기관의 신청이 서류 판별 단계에서 반려되어 접수되지 않았습니다.\n\n**사유**: ${rejection.message}`,
+        description: `**${escapeDiscordMarkdown(orgName)}** 기관의 신청이 서류 판별 단계에서 반려되어 접수되지 않았습니다.\n\n**사유**: ${escapeDiscordMarkdown(rejection.message)}`,
         color: 15158332, // 빨간색 계열 — 기존 "기관 신청 보류(거절)" 카드와 동일
         fields: [
-            { name: "신청자", value: applicantName || "이름 없음", inline: true },
+            { name: "신청자", value: escapeDiscordMarkdown(applicantName || "이름 없음"), inline: true },
             { name: "기관 이메일", value: maskEmail(email), inline: true },
             { name: "판별 결과", value: `${screen.documentType} (${rejection.code})`, inline: true },
         ],

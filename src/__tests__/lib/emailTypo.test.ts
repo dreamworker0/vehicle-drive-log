@@ -6,7 +6,7 @@ import { suggestEmailFix } from '../../lib/emailTypo';
 
 describe('suggestEmailFix', () => {
     it.each([
-        ['sjb733@gmail.net', 'sjb733@gmail.com'],
+        ['user01@gmail.net', 'user01@gmail.com'],
         ['a@gmial.com', 'a@gmail.com'],
         ['a@gmail.con', 'a@gmail.com'],
         ['a@naver.net', 'a@naver.com'],
@@ -19,7 +19,7 @@ describe('suggestEmailFix', () => {
     });
 
     it('도메인 대소문자·앞뒤 공백은 무시하고 아이디는 그대로 둔다', () => {
-        expect(suggestEmailFix('  SJB733@Gmail.NET ')).toBe('SJB733@gmail.com');
+        expect(suggestEmailFix('  USER01@Gmail.NET ')).toBe('USER01@gmail.com');
     });
 
     it.each([
@@ -32,7 +32,7 @@ describe('suggestEmailFix', () => {
         expect(suggestEmailFix(input)).toBeNull();
     });
 
-    it.each([[''], ['sjb733'], ['sjb733@'], ['@gmail.net']])('입력 중인 값 "%s"은 제안하지 않는다', (input) => {
+    it.each([[''], ['user01'], ['user01@'], ['@gmail.net']])('입력 중인 값 "%s"은 제안하지 않는다', (input) => {
         expect(suggestEmailFix(input)).toBeNull();
     });
 });

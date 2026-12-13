@@ -64,24 +64,24 @@ export const ocrDocument = onCall(
     wrapCallableHandler("ocrDocument", { rateLimitKey: "ocrDocument", rateLimitFailMode: "closed" }, async (request) => {
         const { storagePath, imageBase64, mimeType, orgName } = request.data as { storagePath?: string; imageBase64?: string; mimeType?: string; orgName?: string };
 
+        // 증빙서류 판독은 운영자(superAdmin)의 기관 심사 기능이다 — 화면도 운영자 신청 목록(OrgApplicationList)만 부른다.
+        // 예전에는 직원·기관 없는 계정도 하루 20번씩 PDF 100쪽을 AI에 보낼 수 있었다(2026-12-13 보안 점검 13번).
+        if (request.auth!.token.role !== "superAdmin") {
+            throw new HttpsError("permission-denied", "운영자만 사용할 수 있습니다.");
+        }
+
         if (!storagePath && !imageBase64) {
             throw new HttpsError("invalid-argument", "storagePath 또는 imageBase64가 필요합니다.");
         }
 
-        // storagePath 경로 조작 방지: 호출자의 기관 또는 본인 폴더만 접근 허용
+        // storagePath 경로 조작 방지: 기관 증빙서류 폴더만 접근 허용
         if (storagePath) {
             // 상대경로·역슬래시·선행 슬래시가 섞인 경로는 prefix 검사 우회 시도로 간주하고 거부
             if (storagePath.includes("..") || storagePath.includes("\\") || storagePath.startsWith("/")) {
                 throw new HttpsError("invalid-argument", "유효하지 않은 파일 경로입니다.");
             }
-            const callerOrgId = request.auth!.token.orgId;
-            const callerUid = request.auth!.uid;
-            const isSuperAdmin = request.auth!.token.role === "superAdmin";
-            const isOrgPath = callerOrgId && storagePath.startsWith(`organizations/${callerOrgId}/`);
-            const isFeedbackPath = storagePath.startsWith(`feedbacks/${callerUid}/`) || storagePath.startsWith(`feedbacks/ocr-report/${callerUid}/`);
-            // superAdmin은 기관 심사를 위해 임의 기관 증빙서류를 재검증할 수 있다. (2026-07-18 보안 재검증 P0-3)
-            const isSuperAdminOrgPath = isSuperAdmin && storagePath.startsWith("organizations/");
-            if (!isOrgPath && !isFeedbackPath && !isSuperAdminOrgPath) {
+            // 운영자는 기관 심사를 위해 어느 기관의 증빙서류든 재검증한다(2026-07-18 보안 재검증 P0-3) — 기관 폴더 밖은 안 된다.
+            if (!storagePath.startsWith("organizations/")) {
                 throw new HttpsError("permission-denied", "접근 권한이 없는 파일입니다.");
             }
         }
