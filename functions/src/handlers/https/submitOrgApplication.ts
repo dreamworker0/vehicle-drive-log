@@ -306,7 +306,7 @@ async function notifyPrescreenRejection(
         color: 15158332, // 빨간색 계열 — 기존 "기관 신청 보류(거절)" 카드와 동일
         fields: [
             { name: "신청자", value: escapeDiscordMarkdown(applicantName || "이름 없음"), inline: true },
-            { name: "기관 이메일", value: maskEmail(email), inline: true },
+            { name: "기관 이메일", value: escapeDiscordMarkdown(maskEmail(email)), inline: true },
             { name: "판별 결과", value: `${screen.documentType} (${rejection.code})`, inline: true },
         ],
     }).catch((e) => logger.error("Discord alert error:", e));

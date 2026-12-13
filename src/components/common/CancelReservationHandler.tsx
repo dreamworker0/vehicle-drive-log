@@ -22,6 +22,7 @@ export default function CancelReservationHandler() {
     const [ownerName, setOwnerName] = useState('');
 
     const { user, userData, loading: authLoading } = useAuth();
+    const uid = user?.uid;
 
     // 예약 정보 조회
     useEffect(() => {
@@ -40,7 +41,7 @@ export default function CancelReservationHandler() {
                 // 운행을 마친 예약은 취소할 수 없다 — 알림 링크가 늦게 열려도 확인창을 띄우지 않는다
                 if (res?.status === 'completed') {
                     setResult('completed');
-                } else if (res && res.reservedByUid !== user?.uid) {
+                } else if (res && res.reservedByUid !== uid) {
                     setOwnerName(res.reservedByName || '');
                     setResult('notMine');
                 } else if (res) {
@@ -51,7 +52,7 @@ export default function CancelReservationHandler() {
             })
             .catch(() => setResult('error'))
             .finally(() => setLoading(false));
-    }, [reservationId, userData, user, authLoading]);
+    }, [reservationId, userData, uid, authLoading]);
 
     // URL 파라미터 제거
     const clearParam = useCallback(() => {

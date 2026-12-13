@@ -59,6 +59,15 @@ describe('notifyNewFeedback', () => {
         expect(update).not.toHaveBeenCalled();
     });
 
+    it('긴 의견은 Discord 필드 한도(1024자) 안으로 잘라 보낸다 — 넘으면 카드 전체가 거절된다', async () => {
+        await run({ message: '가-'.repeat(1500), userName: '홍길동', organizationId: 'org1', authorUid: 'u1' });
+
+        const { fields } = mockSendDiscordAlert.mock.calls[0][0];
+        const body = fields.find((f: { name: string }) => f.name === '내용');
+        expect(body.value.length).toBeLessThanOrEqual(1024);
+        expect(body.value).toContain('(생략)');
+    });
+
     it('작성자별 한도를 넘으면 알림을 생략한다', async () => {
         mockCheckRateLimitBySubject.mockResolvedValueOnce(true);
         await run({ message: '도배', authorUid: 'u1' });
