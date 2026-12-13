@@ -11,6 +11,7 @@ import { isCalendarAuthError, shouldSkipVehicleCalendar, recordCalendarFailure, 
 import { sendPushToOrg, sendPushToUser, createInAppNotification } from "../../services/alimtalk/sendNotification";
 import { checkReservationTimeConflict } from "../sync/conflictResolver";
 import * as logger from "firebase-functions/logger";
+import { isNotifiableOrgMember } from "../../utils/orgMembership";
 
 /**
  * 차량의 캘린더 동기화 컨텍스트를 조회한다.
@@ -47,17 +48,6 @@ async function getVehicleCalendar(
     };
 }
 
-/**
- * 알림 대상 uid가 예약의 기관 소속인지 검증한다.
- * 예약 생성 규칙은 reservedByUid만 본인으로 고정하고 userId는 제약하지 않으므로,
- * 트리거가 userId를 신뢰하면 타 기관 임의 사용자에게 알림·푸시를 주입할 수 있다(2026-07-04 감사 N2).
- * 대상 문서의 organizationId가 예약 org와 일치할 때만 알림을 보낸다.
- */
-async function isNotifiableOrgMember(uid: string | undefined | null, orgId: string | undefined | null): Promise<boolean> {
-    if (!uid || !orgId) return false;
-    const snap = await getFirestore().collection("users").doc(uid).get();
-    return snap.exists && snap.data()?.organizationId === orgId;
-}
 
 /** 예약 화면에 보일 차량 이름. 예약 문서는 `vehicleName`을 쓴다(`vehicleDisplayName`은 옛 문서 호환). */
 function vehicleLabel(r: Record<string, unknown>): string {

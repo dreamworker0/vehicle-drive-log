@@ -80,6 +80,7 @@ jest.mock('firebase-functions/params', () => ({
 const mockSendDiscordAlert = jest.fn().mockResolvedValue(undefined);
 jest.mock('../core/discord', () => ({
     sendDiscordAlert: (...args: unknown[]) => mockSendDiscordAlert(...args),
+    escapeDiscordMarkdown: jest.requireActual('../core/discord').escapeDiscordMarkdown,
 }));
 
 const screenResponse = (fields: Record<string, unknown> = {}) => JSON.stringify({
@@ -323,7 +324,7 @@ describe('submitOrgApplication — 증빙서류 프리스크린', () => {
         expect(alert.fields).toEqual(expect.arrayContaining([
             expect.objectContaining({ name: '신청자', value: '홍길동' }),
             // 이메일은 마스킹해서 남긴다
-            expect.objectContaining({ name: '기관 이메일', value: expect.stringContaining('**') }),
+            expect.objectContaining({ name: '기관 이메일', value: expect.stringContaining('\\*\\*\\*') }), // 별표는 서식이 아니라 글자로
             expect.objectContaining({ name: '판별 결과', value: expect.stringContaining('사업자등록증(영리)') }),
         ]));
     });

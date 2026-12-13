@@ -2,7 +2,7 @@
  * notifyNewApplication — 기관 신청 시 슈퍼관리자에게 이메일 알림 및 디스코드 알림
  */
 import { onDocumentWritten } from "firebase-functions/v2/firestore";
-import { sendDiscordAlert } from "../../core/discord";
+import { sendDiscordAlert, escapeDiscordMarkdown } from "../../core/discord";
 import { createGmailTransporter, isGmailConfigured, systemMailFrom } from "../../core/mailer";
 import { escapeHtml } from "../../utils/helpers";
 import { GMAIL_APP_PASSWORD } from "../../core/params";
@@ -32,11 +32,11 @@ export const notifyNewApplication = onDocumentWritten(
             // 디스코드 알림
             await sendDiscordAlert({
                 title: `🏢 🆕 새 기관 신청 접수`,
-                description: `**${orgName}** (이름: ${applicantName}) 기관이 사용 신청을 했습니다. 관리자 대시보드에서 승인을 진행해주세요.`,
+                description: `**${escapeDiscordMarkdown(orgName)}** (이름: ${escapeDiscordMarkdown(applicantName)}) 기관이 사용 신청을 했습니다. 관리자 대시보드에서 승인을 진행해주세요.`,
                 color: 3447003, // 파란색 계열
                 fields: [
-                    { name: "신청자 연락처", value: orgPhone, inline: true },
-                    { name: "기관 이메일", value: orgEmail, inline: true }
+                    { name: "신청자 연락처", value: escapeDiscordMarkdown(orgPhone), inline: true },
+                    { name: "기관 이메일", value: escapeDiscordMarkdown(orgEmail), inline: true }
                 ]
             }).catch(e => logger.error("Discord alert error:", e));
 
@@ -116,10 +116,10 @@ export const notifyNewApplication = onDocumentWritten(
             
             await sendDiscordAlert({
                 title: `⛔ 🏢 기관 신청 보류(거절)`,
-                description: `**${orgName}** 기관의 가입 신청이 보류되었습니다.\n\n**사유**: ${reason}`,
+                description: `**${escapeDiscordMarkdown(orgName)}** 기관의 가입 신청이 보류되었습니다.\n\n**사유**: ${escapeDiscordMarkdown(reason)}`,
                 color: 15158332, // 빨간색 계열
                 fields: [
-                    { name: "신청자", value: applicantName, inline: true }
+                    { name: "신청자", value: escapeDiscordMarkdown(applicantName), inline: true }
                 ]
             }).catch(e => logger.error("Discord alert error:", e));
         }
@@ -128,10 +128,10 @@ export const notifyNewApplication = onDocumentWritten(
         else if (isApproved) {
             await sendDiscordAlert({
                 title: `🎉 🏢 기관 가입 승인 완료`,
-                description: `**${orgName}** 기관이 성공적으로 계정을 발급받았습니다.`,
+                description: `**${escapeDiscordMarkdown(orgName)}** 기관이 성공적으로 계정을 발급받았습니다.`,
                 color: 5763719, // 녹색 계열 (Success)
                 fields: [
-                    { name: "신청자", value: applicantName, inline: true }
+                    { name: "신청자", value: escapeDiscordMarkdown(applicantName), inline: true }
                 ]
             }).catch(e => logger.error("Discord alert error:", e));
         }

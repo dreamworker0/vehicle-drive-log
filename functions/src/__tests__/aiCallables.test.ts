@@ -53,6 +53,10 @@ type Handler = (req: Record<string, unknown>) => Promise<Record<string, unknown>
 const ask = askAI as unknown as Handler;
 const ocr = ocrDashboard as unknown as Handler;
 const employee = { uid: 'u1', token: { orgId: 'org1', role: 'employee' } };
+// 계기판 OCR은 파일 앞부분(매직 바이트)으로 사진인지 본다 — 테스트 이미지도 실제 PNG·JPEG 머리로 시작한다
+const PNG_B64 = 'iVBORw0KGgoAAAANSUhEUgAAAAE=';
+const JPEG_B64 = '/9j/4AAQSkZJRgABAQAAAQ==';
+const PDF_B64 = Buffer.from('%PDF-1.7 fake document').toString('base64');
 const exhausted = () => {
     const { HttpsError } = jest.requireMock('firebase-functions/v2/https');
     return new HttpsError('resource-exhausted', '요청이 너무 많습니다.');
@@ -187,23 +191,23 @@ describe('askAI — Claude 설정', () => {
 describe('ocrDashboard — 판독 AI 직접 지정(OCR 시험)', () => {
     it('시스템관리자는 provider로 Claude를 정할 수 있고, 실제로 답한 AI를 돌려준다', async () => {
         mockTryClaude.mockResolvedValueOnce('{"km": 777}');
-        const res = await ocr({ auth: { uid: 'sa', token: { role: 'superAdmin' } }, data: { imageBase64: 'aGk=', mimeType: 'image/png', provider: 'claude' } });
+        const res = await ocr({ auth: { uid: 'sa', token: { role: 'superAdmin' } }, data: { imageBase64: PNG_B64, mimeType: 'image/png', provider: 'claude' } });
         expect(res).toMatchObject({ km: 777, provider: 'claude' });
         expect(mockTryClaude.mock.calls[0][0]).toBe('ocrDashboard');
-        expect(mockTryClaude.mock.calls[0][3]).toEqual([{ mimeType: 'image/png', data: 'aGk=' }]);
+        expect(mockTryClaude.mock.calls[0][3]).toEqual([{ mimeType: 'image/png', data: PNG_B64 }]);
         expect(mockGenerateAiContent).not.toHaveBeenCalled();
     });
 
     it('다른 역할이 보낸 provider는 무시하고 AI 설정(Gemini)을 따른다', async () => {
         mockGenerateAiContent.mockResolvedValueOnce('{"km": 1}');
-        const res = await ocr({ auth: employee, data: { imageBase64: 'aGk=', provider: 'claude' } });
+        const res = await ocr({ auth: employee, data: { imageBase64: PNG_B64, provider: 'claude' } });
         expect(res).toMatchObject({ provider: 'gemini' });
         expect(mockTryClaude).not.toHaveBeenCalled();
     });
 });
 
 describe('ocrDashboard', () => {
-    const image = { imageBase64: 'aGVsbG8=', mimeType: 'image/png' };
+    const image = { imageBase64: PNG_B64, mimeType: 'image/png' };
 
     it('로그인하지 않으면 거부한다', async () => {
         await expect(ocr({ auth: null, data: image })).rejects.toMatchObject({ code: 'unauthenticated' });
@@ -232,9 +236,15 @@ describe('ocrDashboard', () => {
         expect(mockGenerateAiContent).not.toHaveBeenCalled();
     });
 
-    it('기관이 없는 토큰은 기관 자리에 undefined를 넘긴다(사용자 한도만)', async () => {
+    it('기관에 가입하지 않은 계정은 거부하고 일일 한도·AI를 쓰지 않는다(2026-12-13 보안 점검 13번)', async () => {
+        await expect(ocr({ auth: { uid: 'u1', token: {} }, data: image })).rejects.toMatchObject({ code: 'permission-denied' });
+        expect(mockCheckDailyOcrQuota).not.toHaveBeenCalled();
+        expect(mockGenerateAiContent).not.toHaveBeenCalled();
+    });
+
+    it('운영자는 기관 없이도 쓴다(OCR 시험 화면) — 일일 한도의 기관 자리는 undefined', async () => {
         mockGenerateAiContent.mockResolvedValueOnce('{"km": 1}');
-        await ocr({ auth: { uid: 'u1', token: {} }, data: image });
+        await ocr({ auth: { uid: 'sa', token: { role: 'superAdmin' } }, data: image });
         expect(mockCheckDailyOcrQuota.mock.calls[0][1]).toBeUndefined();
     });
 
@@ -257,12 +267,21 @@ describe('ocrDashboard', () => {
         expect(mockGenerateAiContent.mock.calls[1][0]).toContain('{"km": 숫자, "battery": 숫자}');
     });
 
-    it('이미지를 그대로 넘기고, 형식이 없으면 JPEG로 본다', async () => {
+    it('선언한 형식이 아니라 파일 앞부분으로 본 실제 형식으로 넘긴다(WebP를 요청해도 JPEG가 나오는 브라우저 — #656)', async () => {
         mockGenerateAiContent.mockResolvedValue('{"km": 1}');
         await ocr({ auth: employee, data: image });
-        await ocr({ auth: employee, data: { imageBase64: 'aGVsbG8=' } });
-        expect(mockGenerateAiContent.mock.calls[0][1]).toEqual({ mimeType: 'image/png', data: 'aGVsbG8=' });
-        expect(mockGenerateAiContent.mock.calls[1][1]).toEqual({ mimeType: 'image/jpeg', data: 'aGVsbG8=' });
+        await ocr({ auth: employee, data: { imageBase64: JPEG_B64, mimeType: 'image/webp' } });
+        expect(mockGenerateAiContent.mock.calls[0][1]).toEqual({ mimeType: 'image/png', data: PNG_B64 });
+        expect(mockGenerateAiContent.mock.calls[1][1]).toEqual({ mimeType: 'image/jpeg', data: JPEG_B64 });
+    });
+
+    it('사진이 아니면(PDF·알 수 없는 파일) 이미지라고 적어 보내도 거부하고 한도·AI를 쓰지 않는다', async () => {
+        await expect(ocr({ auth: employee, data: { imageBase64: PDF_B64, mimeType: 'image/jpeg' } }))
+            .rejects.toMatchObject({ code: 'invalid-argument' });
+        await expect(ocr({ auth: employee, data: { imageBase64: 'aGVsbG8gd29ybGQgdGhpcyBpcyB0ZXh0' } }))
+            .rejects.toMatchObject({ code: 'invalid-argument' });
+        expect(mockCheckDailyOcrQuota).not.toHaveBeenCalled();
+        expect(mockGenerateAiContent).not.toHaveBeenCalled();
     });
 
     describe('응답 파싱', () => {

@@ -314,8 +314,10 @@ service cloud.firestore {
       }
 
       // 직원 사전 등록 (서브컬렉션)
+      // 아직 가입하지 않은 사람의 이름·이메일 명단이라 관리자만 읽는다 — 읽는 화면도 관리자 직원 관리뿐이고,
+      // 가입 때 대조는 joinOrganization(Admin SDK)이 한다(2026-12-13 보안 점검 12번).
       match /preRegistered/{preRegId} {
-        allow read: if isOrgMember(orgId) || isSuperAdmin();
+        allow read: if isOrgAdmin(orgId) || isSuperAdmin();
         allow write: if isOrgAdmin(orgId) || isSuperAdmin();
       }
 

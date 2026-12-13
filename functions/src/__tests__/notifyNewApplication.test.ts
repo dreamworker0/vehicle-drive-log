@@ -11,7 +11,10 @@ const mockSendDiscordAlert = jest.fn().mockResolvedValue(undefined);
 const mockSendMail = jest.fn().mockResolvedValue({ messageId: 'mock-id' });
 const mockIsGmailConfigured = jest.fn(() => true);
 
-jest.mock('../core/discord', () => ({ sendDiscordAlert: (...args: unknown[]) => mockSendDiscordAlert(...args) }));
+jest.mock('../core/discord', () => ({
+    sendDiscordAlert: (...args: unknown[]) => mockSendDiscordAlert(...args),
+    escapeDiscordMarkdown: jest.requireActual('../core/discord').escapeDiscordMarkdown,
+}));
 jest.mock('../core/mailer', () => ({
     isGmailConfigured: () => mockIsGmailConfigured(),
     createGmailTransporter: () => ({ sendMail: mockSendMail }),
@@ -88,8 +91,9 @@ describe('notifyNewApplication', () => {
             await run(null, { ...applicant, status: 'pending', createdAt: { seconds: 1_760_000_000 } });
 
             expect(mockSendDiscordAlert.mock.calls[0][0].fields).toEqual([
-                { name: '신청자 연락처', value: '010-0000-0000', inline: true },
-                { name: '기관 이메일', value: 'a@b.c', inline: true },
+                // 사람이 적은 값은 Discord 서식 기호를 글자로 바꿔 넣는다(보안 점검 17번)
+                { name: '신청자 연락처', value: '010\\-0000\\-0000', inline: true },
+                { name: '기관 이메일', value: 'a\\@b.c', inline: true },
             ]);
             expect(mockSendMail).toHaveBeenCalledWith(expect.objectContaining({
                 to: 'ops@example.com',

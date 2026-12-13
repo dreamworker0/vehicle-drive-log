@@ -1317,8 +1317,9 @@ describe('Firestore Security Rules for Multi-Tenant Isolation', () => {
     await assertFails(sub(employee, 'customHolidays', 'h2').set({ date: '2026-09-02' }));
     await assertSucceeds(sub(orgAdmin, 'customHolidays', 'h2').set({ date: '2026-09-02' }));
 
-    // 사전 등록 — 직원 이메일이 담기므로 타 기관 차단
-    await assertSucceeds(sub(employee, 'preRegistered', 'p1').get());
+    // 사전 등록 — 아직 가입하지 않은 사람의 이름·이메일 명단이라 관리자만 읽는다(2026-12-13 보안 점검 12번)
+    await assertFails(sub(employee, 'preRegistered', 'p1').get());
+    await assertSucceeds(sub(orgAdmin, 'preRegistered', 'p1').get());
     await assertFails(sub(otherOrg, 'preRegistered', 'p1').get());
     await assertSucceeds(sub(orgAdmin, 'preRegistered', 'p2').set({ email: 'x@a.or.kr' }));
     await assertFails(sub(employee, 'preRegistered', 'p3').set({ email: 'y@a.or.kr' }));

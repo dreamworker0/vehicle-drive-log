@@ -13,7 +13,10 @@ jest.mock('firebase-admin/firestore', () => ({
         collection: jest.fn(() => ({ doc: jest.fn(() => ({ get: mockOrgGet })) })),
     })),
 }));
-jest.mock('../core/discord', () => ({ sendDiscordAlert: (...args: unknown[]) => mockSendDiscordAlert(...args) }));
+jest.mock('../core/discord', () => ({
+    sendDiscordAlert: (...args: unknown[]) => mockSendDiscordAlert(...args),
+    escapeDiscordMarkdown: jest.requireActual('../core/discord').escapeDiscordMarkdown,
+}));
 jest.mock('../utils/rateLimit', () => ({
     checkRateLimitBySubject: (...args: unknown[]) => mockCheckRateLimitBySubject(...args),
 }));
@@ -48,11 +51,21 @@ describe('notifyNewFeedback', () => {
         expect(mockSendDiscordAlert).toHaveBeenCalledTimes(1);
         const { fields } = mockSendDiscordAlert.mock.calls[0][0];
         expect(fields).toEqual([
-            { name: '작성자', value: '홍길동 (a@b.c)\n행복복지관', inline: true },
+            // 사람이 적은 값은 Discord 서식 기호를 글자로 바꿔 넣는다(보안 점검 17번)
+            { name: '작성자', value: '홍길동 \\(a\\@b.c\\)\n행복복지관', inline: true },
             { name: '분류', value: '일반', inline: true },
             { name: '내용', value: '일지 수정 후 목록으로 돌아오면 좋겠어요', inline: false },
         ]);
         expect(update).not.toHaveBeenCalled();
+    });
+
+    it('긴 의견은 Discord 필드 한도(1024자) 안으로 잘라 보낸다 — 넘으면 카드 전체가 거절된다', async () => {
+        await run({ message: '가-'.repeat(1500), userName: '홍길동', organizationId: 'org1', authorUid: 'u1' });
+
+        const { fields } = mockSendDiscordAlert.mock.calls[0][0];
+        const body = fields.find((f: { name: string }) => f.name === '내용');
+        expect(body.value.length).toBeLessThanOrEqual(1024);
+        expect(body.value).toContain('(생략)');
     });
 
     it('작성자별 한도를 넘으면 알림을 생략한다', async () => {

@@ -19,7 +19,7 @@ import CalendarSyncTroubleshootModal from '../../components/admin/CalendarSyncTr
 function vehicle(over: Partial<Vehicle> = {}): Vehicle {
     return {
         id: 'v1', organizationId: 'org1', name: '스타렉스', displayName: '스타렉스',
-        plateNumber: '77주2158', currentKm: 0, googleCalendarId: 'c_1@resource.calendar.google.com',
+        plateNumber: '12가3456', currentKm: 0, googleCalendarId: 'c_1@resource.calendar.google.com',
         ...over,
     } as Vehicle;
 }

@@ -262,16 +262,32 @@ describe('syncSingleVehicleCalendar — reservedByName 폴백 체인', () => {
         expect(mockSet).toHaveBeenCalledWith(expect.objectContaining({ reservedByUid: 'uid-creator' }));
     });
 
-    it('일정에 예약자 이름이 없으면 구성원 목록을 읽지 않는다', async () => {
-        mockGetUserByEmail.mockResolvedValue({ uid: 'uid-1', displayName: '김직원' });
+    it('일정 작성자가 이 기관 구성원이 아니면 그 사람 명의로 잇지 않는다(보안 점검 8번)', async () => {
+        // 다른 기관 계정(옮겨 갔거나 처음부터 남의 기관)에 명의를 주면 이 기관 예약 알림이 그 사람에게 간다
+        mockGetUserByEmail.mockResolvedValue({ uid: 'uid-other-org', displayName: '남의기관' });
+        mockMembersGet.mockResolvedValue(members({ id: 'uid-1', name: '김직원' }));
 
         await syncSingleVehicleCalendar('veh-1', VEHICLE);
 
-        expect(mockMembersGet).not.toHaveBeenCalled();
+        const saved = mockSet.mock.calls[0][0];
+        expect(saved.reservedByUid || '').toBe(''); // 파서 기본값(빈 칸) 그대로 — 남의 uid가 들어가지 않는다
+        expect(saved.userId || '').toBe('');
+        expect(saved.reservedByName).toBe('staff'); // 남의 이름 대신 이메일 로컬파트
+    });
+
+    it('작성자 확인과 이름 대조는 구성원 목록을 한 번만 읽는다', async () => {
+        mockListCalendarEvents.mockResolvedValue([makeEvent({ summary: '고척동 — 조연숙' })]);
+        mockGetUserByEmail.mockResolvedValue({ uid: 'uid-creator', displayName: '이민애' });
+        mockMembersGet.mockResolvedValue(members({ id: 'uid-creator', name: '이민애' }, { id: 'uid-driver', name: '조연숙' }));
+
+        await syncSingleVehicleCalendar('veh-1', VEHICLE);
+
+        expect(mockMembersGet).toHaveBeenCalledTimes(1);
     });
 
     it('Auth displayName이 있으면 예약자로 사용한다', async () => {
         mockGetUserByEmail.mockResolvedValue({ uid: 'uid-1', displayName: '김직원' });
+        mockMembersGet.mockResolvedValue(members({ id: 'uid-1', name: '김직원' }));
 
         const result = await syncSingleVehicleCalendar('veh-1', VEHICLE);
 
@@ -284,6 +300,7 @@ describe('syncSingleVehicleCalendar — reservedByName 폴백 체인', () => {
 
     it('displayName이 없으면 Firestore 프로필(users.name)로 폴백한다', async () => {
         mockGetUserByEmail.mockResolvedValue({ uid: 'uid-1', displayName: undefined });
+        mockMembersGet.mockResolvedValue(members({ id: 'uid-1', name: '프로필이름' }));
         mockUserProfileGet.mockResolvedValue({ exists: true, data: () => ({ name: '프로필이름' }) });
 
         await syncSingleVehicleCalendar('veh-1', VEHICLE);

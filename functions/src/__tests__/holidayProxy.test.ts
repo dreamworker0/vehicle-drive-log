@@ -167,3 +167,34 @@ describe('holidayProxy — 외부 API 실패 처리', () => {
         expect(findLog('WARNING')?.[3]).toMatchObject({ clientReason: 'abseverityERROR' });
     });
 });
+
+describe('holidayProxy — 입력 검사(2026-12-13 보안 점검 16번)', () => {
+    const originalFetch = global.fetch;
+    beforeEach(() => {
+        jest.clearAllMocks();
+        global.fetch = jest.fn().mockResolvedValue({ status: 200, text: async () => '{}' }) as unknown as typeof fetch;
+    });
+    afterAll(() => { global.fetch = originalFetch; });
+
+    it.each([
+        ['연도 없음', {}],
+        ['연도가 4자리 숫자가 아님', { solYear: '2026&numOfRows=9999' }],
+        ['연도 배열', { solYear: ['2026', '2027'] }],
+        ['행 수 0', { solYear: '2026', numOfRows: '0' }],
+        ['행 수 100 초과', { solYear: '2026', numOfRows: '101' }],
+        ['행 수에 덧붙인 값', { solYear: '2026', numOfRows: '50&pageNo=2' }],
+    ])('%s는 400으로 거절하고 외부 API를 부르지 않는다', async (_label, query) => {
+        const res = makeRes();
+        await proxy({ ...req, query }, res);
+        expect(res.status).toHaveBeenCalledWith(400);
+        expect(global.fetch).not.toHaveBeenCalled();
+    });
+
+    it('올바른 값은 그대로 주소에 넣는다(행 수 기본 50)', async () => {
+        await proxy({ ...req, query: { solYear: '2026' } }, makeRes());
+        await proxy({ ...req, query: { solYear: '2027', numOfRows: '100' } }, makeRes());
+        const urls = (global.fetch as jest.Mock).mock.calls.map((c) => String(c[0]));
+        expect(urls[0]).toContain('solYear=2026&numOfRows=50&');
+        expect(urls[1]).toContain('solYear=2027&numOfRows=100&');
+    });
+});

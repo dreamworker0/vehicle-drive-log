@@ -9,7 +9,12 @@
  */
 import { onDocumentCreated } from "firebase-functions/v2/firestore";
 import { getFirestore } from "firebase-admin/firestore";
-import { sendDiscordAlert } from "../../core/discord";
+import { sendDiscordAlert, escapeDiscordMarkdown } from "../../core/discord";
+
+/** Discord 필드 값 한도(1024자) 안으로 자른다 */
+function truncateField(value: string): string {
+    return value.length > 1000 ? value.slice(0, 1000) + " …(생략)" : value;
+}
 import { log } from "../../utils/helpers";
 import { checkRateLimitBySubject } from "../../utils/rateLimit";
 import { GLOBAL_BUDGETS } from "../../utils/constants";
@@ -101,9 +106,10 @@ export const notifyNewFeedback = onDocumentCreated(
             description: `새로운 사용자 의견 (피드백/문의)이 등록되었습니다.`,
             color: 16776960, // 노란색
             fields: [
-                { name: "작성자", value: finalAuthorDisplay, inline: true },
-                { name: "분류", value: category, inline: true },
-                { name: "내용", value: message, inline: false },
+                { name: "작성자", value: truncateField(escapeDiscordMarkdown(finalAuthorDisplay)), inline: true },
+                { name: "분류", value: truncateField(escapeDiscordMarkdown(category)), inline: true },
+                // Discord 필드 값은 1024자까지다 — 넘으면 카드 전체가 거절된다(의견은 5000자까지 받는다)
+                { name: "내용", value: truncateField(escapeDiscordMarkdown(message)), inline: false },
             ],
         }).catch(e => logger.error("Discord alert error:", e));
     }

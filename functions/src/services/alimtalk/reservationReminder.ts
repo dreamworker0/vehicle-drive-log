@@ -4,6 +4,7 @@ import { resolveOrgSlackBotToken, sendSlackDMToUser } from "../../services/slack
 import { toKSTDate, getKSTDateString } from "../../utils/kstDate";
 import { captureError } from "../../core/sentry";
 import * as logger from "firebase-functions/logger";
+import { createOrgMemberChecker } from "../../utils/orgMembership";
 
 const db = getFirestore();
 
@@ -63,6 +64,8 @@ export async function checkReservationReminders(): Promise<void> {
     const currentMM = String(kstNow.getMinutes()).padStart(2, "0");
     const currentTime = `${currentHH}:${currentMM}`;
     const windowEndTime = addMinutes(currentTime, UPCOMING_WINDOW_MIN);
+    // 이번 실행 동안 (사람, 기관) 소속 확인을 한 번씩만 읽는다
+    const isOrgMember = createOrgMemberChecker();
 
     logger.info(`[Reminder] Check at ${todayStr} ${currentTime} (KST), upcoming until ${windowEndTime}`);
 
@@ -93,7 +96,8 @@ export async function checkReservationReminders(): Promise<void> {
             if (res.externalLoan) continue;
 
             const targetUid = res.reservedByUid || res.userId;
-            if (targetUid) {
+            // 받는 사람이 이 예약의 기관 소속일 때만 보낸다 — 명의가 다른 기관 사람이면 건너뛴다(보안 점검 8번)
+            if (targetUid && await isOrgMember(targetUid, res.organizationId)) {
                 const title = "🚗 예약 임박";
                 const body = `${res.vehicleDisplayName || "차량"} 예약이 ${res.startTime}에 시작됩니다.`;
 
@@ -165,6 +169,7 @@ export async function checkReservationReminders(): Promise<void> {
 
             const res = doc.data();
             const targetUid = (res.reservedByUid || res.userId) as string;
+            if (!await isOrgMember(targetUid, res.organizationId)) continue;
             const title = "📝 운행일지 작성 알림";
             const body = isOngoingQuickDrive(res)
                 ? `${res.vehicleDisplayName || "차량"} 운행을 마치셨다면 운행 종료 후 운행일지를 작성해주세요.`
@@ -266,6 +271,7 @@ export async function checkReservationReminders(): Promise<void> {
             if (typeof res.groupId === "string" && startedGroupIds.has(res.groupId)) continue; // 운행 중인 다일 예약
 
             const targetUid = (res.reservedByUid || res.userId) as string;
+            if (!await isOrgMember(targetUid, res.organizationId)) continue;
             const cancelUrl = `https://vehicle-drive-log.web.app?cancelReservation=${doc.id}`;
             const title = "🚨 예약 시작시간이 지났습니다";
             const body = `${res.vehicleDisplayName || "차량"} 예약(${res.startTime})이 시작되었으나 운행이 시작되지 않았습니다. 탭하여 예약을 취소하거나 유지하세요.`;

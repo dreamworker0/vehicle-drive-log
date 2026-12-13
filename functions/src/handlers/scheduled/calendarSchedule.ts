@@ -530,7 +530,15 @@ export async function syncSingleVehicleCalendar(
 
             // creator.email로 사용자 UID 및 이름 조회
             if (reservationData.creatorEmail) {
-                const userRecord = await findUserByEmail(reservationData.creatorEmail as string);
+                const found = await findUserByEmail(reservationData.creatorEmail as string);
+                // 일정 작성자가 **이 기관 구성원**일 때만 그 사람의 예약으로 잇는다. 다른 기관 계정(이동했거나
+                // 처음부터 남의 기관)에 명의를 주면 그 사람에게 이 기관 예약 알림이 계속 간다(보안 점검 8번).
+                const userRecord = found && (await loadMembers()).some(function (m) { return m.uid === found.uid; })
+                    ? found
+                    : null;
+                if (found && !userRecord) {
+                    logger.info("[" + vehicleName + "] Creator is not a member of this org: " + maskEmail(reservationData.creatorEmail as string));
+                }
                 if (userRecord) {
                     reservationData.reservedByUid = userRecord.uid;
                     reservationData.userId = userRecord.uid;

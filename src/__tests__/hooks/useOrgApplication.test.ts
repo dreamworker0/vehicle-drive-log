@@ -219,25 +219,25 @@ describe('useOrgApplication 통합 테스트', () => {
 
         it('gmail.net이면 gmail.com을 제안하고, 답하기 전에는 제출하지 않는다', async () => {
             const { result } = renderHook(() => useOrgApplication());
-            fillValid(result, 'sjb733@gmail.net');
+            fillValid(result, 'user01@gmail.net');
 
-            expect(result.current.emailSuggestion).toBe('sjb733@gmail.com');
+            expect(result.current.emailSuggestion).toBe('user01@gmail.com');
             await submit(result);
             expect(mockSubmitOrgApplication).not.toHaveBeenCalled();
-            expect(result.current.error).toContain('sjb733@gmail.com');
+            expect(result.current.error).toContain('user01@gmail.com');
         });
 
         it('"고치기"를 누르면 제안한 주소로 바뀌고 그 주소로 제출된다', async () => {
             mockSubmitOrgApplication.mockResolvedValueOnce({ data: { success: true } });
             const { result } = renderHook(() => useOrgApplication());
-            fillValid(result, 'sjb733@gmail.net');
+            fillValid(result, 'user01@gmail.net');
 
             act(() => { result.current.applyEmailSuggestion(); });
-            expect(result.current.form.applicantEmail).toBe('sjb733@gmail.com');
+            expect(result.current.form.applicantEmail).toBe('user01@gmail.com');
             expect(result.current.emailSuggestion).toBeNull();
 
             await submit(result);
-            expect(mockSubmitOrgApplication).toHaveBeenCalledWith(expect.objectContaining({ applicantEmail: 'sjb733@gmail.com' }));
+            expect(mockSubmitOrgApplication).toHaveBeenCalledWith(expect.objectContaining({ applicantEmail: 'user01@gmail.com' }));
         });
 
         it('"입력한 주소가 맞아요"를 누르면 그대로 제출하고, 주소를 다시 바꾸면 다시 묻는다', async () => {
