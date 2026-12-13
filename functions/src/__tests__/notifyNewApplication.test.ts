@@ -26,6 +26,7 @@ const mockGetApplicantContact = jest.fn((_orgId: string, data?: Record<string, u
     Promise.resolve(jest.requireActual('../services/organization/applicantContact').pickApplicantContact(data)));
 jest.mock('../services/organization/applicantContact', () => ({
     getApplicantContact: (...a: [string, Record<string, unknown> | null | undefined]) => mockGetApplicantContact(...a),
+    pickApplicantContact: jest.requireActual('../services/organization/applicantContact').pickApplicantContact,
 }));
 jest.mock('../core/params', () => ({ GMAIL_APP_PASSWORD: {} }));
 jest.mock('../core/sentry', () => ({ captureError: jest.fn(), flushSentry: jest.fn() }));
@@ -81,6 +82,14 @@ describe('notifyNewApplication', () => {
             expect(mockGetApplicantContact).toHaveBeenCalledWith('org1', expect.objectContaining({ name: '행복복지관' }));
             expect(mockSendDiscordAlert.mock.calls[0][0].description).toContain('김신청');
         });
+    });
+
+    it('연락처를 못 읽어도 기관 문서 값으로 신청 알림을 보낸다', async () => {
+        mockGetApplicantContact.mockRejectedValueOnce(new Error('unavailable'));
+
+        await run(null, { ...applicant, status: 'pending' });
+
+        expect(mockSendDiscordAlert.mock.calls[0][0].description).toContain('홍길동');
     });
 
     describe('상태 변화 판정', () => {

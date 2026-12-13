@@ -46,11 +46,19 @@ const mask = (v: string | undefined) => (v ? `${v.slice(0, 1)}***` : "-");
 async function undo(file: string): Promise<void> {
     const entries = JSON.parse(readFileSync(file, "utf8")) as BackupEntry[];
     let done = 0;
+    let failed = 0;
     for (const e of entries) {
-        await db.collection("organizations").doc(e.orgId).update(e.orgFields);
-        done++;
+        try {
+            await db.collection("organizations").doc(e.orgId).update(e.orgFields);
+            done++;
+        } catch (err) {
+            // 백업 뒤 영구 삭제된 기관 등 — 하나 때문에 나머지를 멈추지 않는다
+            failed++;
+            console.error(`  ❌ ${e.orgId} — ${(err as Error).message}`);
+        }
     }
-    console.log(`되돌림: 기관 ${done}곳의 기관 문서에 원래 연락처 칸을 다시 넣었습니다(하위 문서는 그대로 둡니다).`);
+    console.log(`되돌림: 기관 ${done}곳의 기관 문서에 원래 연락처 칸을 다시 넣었습니다(하위 문서는 그대로 둡니다). 실패 ${failed}곳.`);
+    if (failed > 0) process.exitCode = 1;
 }
 
 async function main(): Promise<void> {

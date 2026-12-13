@@ -7,7 +7,7 @@ import { createGmailTransporter, isGmailConfigured, systemMailFrom } from "../..
 import { escapeHtml } from "../../utils/helpers";
 import { GMAIL_APP_PASSWORD } from "../../core/params";
 import * as logger from "firebase-functions/logger";
-import { getApplicantContact } from "../../services/organization/applicantContact";
+import { getApplicantContact, pickApplicantContact } from "../../services/organization/applicantContact";
 
 export const notifyNewApplication = onDocumentWritten(
     // cloud-functions.md §3.2의 기본값(256MiB). 문서 1건만 처리한다.
@@ -27,7 +27,11 @@ export const notifyNewApplication = onDocumentWritten(
         if (!isNewApplication && !isRejected && !isApproved) return;
 
         // 신청자 연락처는 운영자 전용 하위 문서에 있다(옛 문서는 기관 문서 필드 — 보안 점검 11번)
-        const contact = await getApplicantContact(orgId, after);
+        // 읽기가 실패해도 알림은 보낸다 — 연락처 없이(옛 필드 또는 '이름 없음') 알리는 편이 알림 누락보다 낫다
+        const contact = await getApplicantContact(orgId, after).catch((err: unknown) => {
+            logger.warn(`신청자 연락처 읽기 실패: org=${orgId}`, err);
+            return pickApplicantContact(after);
+        });
         const applicantName = contact.applicantName || "이름 없음";
         const orgEmail = contact.applicantEmail || "이메일 없음";
         const orgPhone = contact.applicantPhone || "전화번호 없음";
