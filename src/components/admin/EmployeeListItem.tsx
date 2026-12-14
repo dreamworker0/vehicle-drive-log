@@ -105,7 +105,7 @@ export default function EmployeeListItem({
                             )}
                             {isPending && (
                                 <span className="badge bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-400 text-xs">
-                                    가입 대기
+                                    로그인 전
                                 </span>
                             )}
                             {isDisabled && (
@@ -117,6 +117,12 @@ export default function EmployeeListItem({
                         </div>
                         {member.email && (
                             <p className="text-sm text-surface-500 dark:text-surface-400 truncate">{member.email}</p>
+                        )}
+                        {/* 사전 등록만 된 직원 — 관리자가 승인할 일이 남은 것처럼 읽혀 문의가 왔다(2026-12-14). 직원이 할 일을 적는다. */}
+                        {isPending && (
+                            <p className="text-xs text-amber-700 dark:text-amber-400 mt-1">
+                                이 이메일의 구글 계정으로 로그인하면 자동으로 연결돼요. 따로 승인할 필요는 없어요.
+                            </p>
                         )}
                     </div>
 
@@ -178,7 +184,7 @@ export default function EmployeeListItem({
                             </>
                         )}
 
-                        {/* 가입 대기: 삭제만 */}
+                        {/* 로그인 전(사전 등록): 삭제만 */}
                         {isPending && (
                             <button
                                 onClick={() => onDeletePreRegistered(member.id)}

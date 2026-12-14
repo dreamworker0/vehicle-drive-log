@@ -45,7 +45,7 @@ export default function EmployeeManager() {
                     <p className="text-sm text-surface-500 dark:text-surface-400 mt-1">
                         총 {stats.total}명
                         {stats.active > 0 && <> · 활성 {stats.active}명</>}
-                        {stats.pending > 0 && <> · <span className="text-amber-600 dark:text-amber-400">가입 대기 {stats.pending}명</span></>}
+                        {stats.pending > 0 && <> · <span className="text-amber-600 dark:text-amber-400">로그인 전 {stats.pending}명</span></>}
                         {stats.disabled > 0 && <> · <span className="text-red-500 dark:text-red-400">비활성 {stats.disabled}명</span></>}
                     </p>
                 </div>
@@ -137,7 +137,7 @@ export default function EmployeeManager() {
                             </button>
                         </div>
                         <p className="text-sm text-surface-500 dark:text-surface-400 mb-4">
-                            직원 이름과 이메일을 미리 등록하면, 초대 코드로 가입 시 자동으로 이름이 설정됩니다.
+                            직원 이름과 이메일을 미리 등록하면, 그 직원이 이 이메일의 구글 계정으로 초대 링크에 들어올 때 이름이 자동으로 설정됩니다. 로그인하기 전까지는 목록에 '로그인 전'으로 보이고, 관리자가 따로 승인할 일은 없습니다.
                         </p>
                         <form onSubmit={handleAddEmployee} className="space-y-4">
                             <div>
