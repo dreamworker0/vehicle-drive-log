@@ -108,6 +108,23 @@ match /parentCollection/{parentId} {
 - `get()` / `exists()` 호출은 보안 규칙 평가당 **최대 10회**까지만 허용된다
 - 중첩된 `get()` 호출을 줄이기 위해 헬퍼 함수를 최대한 재사용한다
 
+### 3.4 개인 연락처는 여러 사람이 읽는 문서에 두지 않는다
+
+Rules는 **문서 단위**로 읽기를 허용한다. 필드 하나만 가릴 수 없다. 그래서 소속 직원 전원이 읽는 문서(기관 문서 `organizations/{orgId}`, 공용 데이터)에 개인의 이름·이메일·전화를 넣으면 그 기관 사람 모두가 읽게 된다. 2026-12-13 보안 점검 낮음 11번이 이것이었다. 기관 문서에 신청 담당자 연락처가 들어 있었고, PR #700에서 옮겼다.
+
+- 운영자만 봐야 하는 개인 연락처는 하위 문서 `organizations/{orgId}/private/{docId}`에 둔다. 신청자 연락처는 `private/applicant`에 있다.
+
+  ```
+  match /private/{docId} {
+      allow read: if isSuperAdmin();
+      allow write: if false;   // Admin SDK(서버)만 쓴다
+  }
+  ```
+
+- 서버는 `functions/src/services/organization/applicantContact.ts`의 `getApplicantContact`로 읽는다. 하위 문서를 먼저 보고, 없으면 기관 문서의 옛 필드를 쓴다. 운영자 화면은 `attachApplicantContacts`로 붙인다.
+- 기관을 설명하는 정보는 기관 문서에 남겨도 된다. 고유번호, AI 판별 결과, 서류 경로가 그렇다. 개인을 가리키는 값만 옮긴다.
+- 이미 저장된 값을 옮길 때는 `scripts/migrateApplicantContact.ts`의 흐름을 본뜬다. 기본은 미리 보기, `--apply`는 백업 후 이전, `--verify-only`로 남은 것 확인, `--undo <백업>`으로 되돌리기. 백업은 연락처를 담으니 gitignore된 `scripts/.backups/`에만 둔다.
+
 ---
 
 ## 4. Storage Rules

@@ -107,5 +107,6 @@ import { getDomainItems } from '../../lib/firestore';
 - [ ] `src/schemas/` 도메인 스키마에 `.optional()` 필드 추가 완료 (§1.1 — `src/types/`는 손대지 않는다)
 - [ ] `src/__tests__/schemas/schemaCoverage.test.ts`에 새 필드 한 줄 추가 (§1.1 회귀 방지)
 - [ ] 쿼리 시 멀티테넌트 방어를 위해 `organizationId` 필터링이 적용되었는지 확인
+- [ ] **이 필드를 누가 읽는가?** 개인의 이름·이메일·전화를 소속 직원 전원이 읽는 문서(기관 문서 등)에 넣지 않는다. Rules는 필드 단위로 가릴 수 없다. 운영자만 볼 값은 `organizations/{orgId}/private/*`에 둔다 → [firestore-rules §3.4](../../rules/firestore-rules.md)
 - [ ] 복합 쿼리를 사용하는 경우 `firestore.indexes.json`에 복합 인덱스 등록
 - [ ] `tsc --noEmit`을 실행하여 타입 컴파일 에러 유무 확인
