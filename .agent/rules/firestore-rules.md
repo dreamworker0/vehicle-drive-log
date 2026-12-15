@@ -123,7 +123,7 @@ Rules는 **문서 단위**로 읽기를 허용한다. 필드 하나만 가릴 �
 
 - 서버는 `functions/src/services/organization/applicantContact.ts`의 `getApplicantContact`로 읽는다. 하위 문서를 먼저 보고, 없으면 기관 문서의 옛 필드를 쓴다. 운영자 화면은 `attachApplicantContacts`로 붙인다.
 - 기관을 설명하는 정보는 기관 문서에 남겨도 된다. 고유번호, AI 판별 결과, 서류 경로가 그렇다. 개인을 가리키는 값만 옮긴다.
-- 이미 저장된 값을 옮길 때는 `scripts/migrateApplicantContact.ts`의 흐름을 본뜬다. 기본은 미리 보기, `--apply`는 백업 후 이전, `--verify-only`로 남은 것 확인, `--undo <백업>`으로 되돌리기. 백업은 연락처를 담으니 gitignore된 `scripts/.backups/`에만 둔다.
+- 이미 저장된 값을 옮길 때는 `scripts/migrateApplicantContact.ts`의 흐름을 본뜬다. 기본은 미리 보기, `--apply`는 백업 후 이전, `--verify-only`로 남은 것 확인, `--undo <백업>`으로 되돌리기. 백업은 연락처를 담으니 gitignore된 백업 폴더(scripts 아래 .backups, 실행한 PC에만 있다)에만 둔다.
 
 ---
 
