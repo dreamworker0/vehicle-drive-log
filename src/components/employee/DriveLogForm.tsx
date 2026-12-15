@@ -113,6 +113,7 @@ export default function DriveLogForm() {
                     <p className="font-semibold mb-1">📌 누락 운행 소급 입력 안내</p>
                     <p>차량과 운행 일자를 고르면 <strong>그 날짜 직전 기록의 도착 km</strong>가 출발 km로 자동 입력됩니다.</p>
                     <p className="mt-0.5">계기판 숫자가 어긋나지 않도록, <strong>도착 km는 아래 표시되는 "직후 운전 정보"의 출발 km에 맞춰</strong> 입력하세요.</p>
+                    <p className="mt-0.5">도착 km가 바로 다음 기록의 도착 km보다 크면 숫자가 맞지 않아 <strong>저장되지 않습니다.</strong></p>
                 </div>
             )}
 

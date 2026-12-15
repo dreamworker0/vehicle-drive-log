@@ -4,12 +4,12 @@
  */
 import { useCallback, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { createFavorite, getFavorites, getLastVehicleDriveLog } from '../../lib/firestore';
+import { createFavorite, getFavorites, getLastVehicleDriveLog, getAdjacentDriveLogs } from '../../lib/firestore';
 import { resolveStartKm } from './resolveStartKm';
 import { invalidateDashboardCache } from '../useTodayDashboard';
 import { submitDriveLog, getEmptyForm } from './submitDriveLog';
-import { validateDriveLogForm } from '../utils/driveLogValidation';
-import { validateEditKmRange } from './editKmRange';
+import { validateDriveLogForm, buildDriveTimestamp } from '../utils/driveLogValidation';
+import { validateEditKmRange, validateNewLogNextKm } from './editKmRange';
 import { validateDriveWindow } from './driveWindow';
 import { findVehicleNameAsDestination } from './destinationGuard';
 import { adjustAdjacentLogs } from './adjustAdjacentLogs';
@@ -84,6 +84,25 @@ export interface SubmitDeps {
     startLocation?: string;
 }
 
+/** 새 기록 직후 기록 조회의 상한 — 넘으면 검사를 건너뛰고 저장한다(저장이 느려지지 않게). */
+const NEXT_LOG_LOOKUP_TIMEOUT_MS = 3000;
+
+/**
+ * 저장할 시각(`buildDriveTimestamp`, 서버가 쓰는 timestamp와 같은 값) 바로 뒤의 기록을 찾는다.
+ * 실패·시간 초과면 null — 검사를 못 했을 뿐 저장을 막을 이유는 아니다.
+ */
+async function findNextDriveLogAt(orgId: string, vehicleId: string, form: DriveLogForm): Promise<DriveLog | null> {
+    const timestamp = buildDriveTimestamp(form.driveDate, form.endTime, form.startTime, form.endDate);
+    if (isNaN(timestamp.getTime())) return null;
+    try {
+        const lookup = getAdjacentDriveLogs(orgId, vehicleId, { id: '', timestamp } as DriveLog).then(r => r.next);
+        const timeout = new Promise<null>(resolve => setTimeout(() => resolve(null), NEXT_LOG_LOOKUP_TIMEOUT_MS));
+        return await Promise.race([lookup, timeout]);
+    } catch {
+        return null;
+    }
+}
+
 export function useDriveLogSubmit(deps: SubmitDeps) {
     const navigate = useNavigate();
     const {
@@ -106,6 +125,8 @@ export function useDriveLogSubmit(deps: SubmitDeps) {
      * 모달이 무한히 다시 뜬다.
      */
     const submitConfirmedRef = useRef(false);
+    // 직후 기록 조회를 기다리는 동안은 아직 startTransition 전이라 저장 단추가 잠기지 않는다 — 두 번 눌러 두 번 저장되지 않게 막는다.
+    const checkingNextRef = useRef(false);
     const [kmRangeError, setKmRangeError] = useState<string | null>(null);
 
     const handleVehicleSelect = useCallback(async (vehicleId: string) => {
@@ -312,6 +333,26 @@ export function useDriveLogSubmit(deps: SubmitDeps) {
             const rangeError = validateEditKmRange(form, lastDriveLog, nextDriveLog);
             if (rangeError) {
                 setKmRangeError(rangeError);
+                return;
+            }
+        }
+
+        // ── 새 기록: 도착 km가 바로 다음 기록의 도착 km보다 크면 막는다 ──
+        // 화면의 nextDriveLog는 그날 0시 기준이라 같은 날 앞선 기록을 잡을 수 있다. 서버가 '다음 기록'을
+        // 고르는 기준(이 기록의 timestamp보다 뒤)과 맞추려고 저장할 시각으로 다시 조회한다.
+        // 오프라인이거나 조회가 늦으면 검사를 건너뛴다 — 저장을 막지 않고, 서버의 밀기가 안전장치로 남는다.
+        if (!isEditMode && orgId && form.vehicleId && (typeof navigator === 'undefined' || navigator.onLine)) {
+            if (checkingNextRef.current) return;
+            checkingNextRef.current = true;
+            let next: DriveLog | null;
+            try {
+                next = await findNextDriveLogAt(orgId, form.vehicleId, form);
+            } finally {
+                checkingNextRef.current = false;
+            }
+            const nextKmError = validateNewLogNextKm(form, next);
+            if (nextKmError) {
+                setKmRangeError(nextKmError);
                 return;
             }
         }
