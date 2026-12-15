@@ -1,9 +1,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { useState } from 'react';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, within } from '@testing-library/react';
 import MarkdownEditor from '@/components/common/MarkdownEditor';
 
-/** 서식 단추 줄 + 쓰기/미리보기 탭 */
+/** 서식 단추 줄 + 입력 칸·미리보기 나란히 */
 function Harness({ initial = '' }: { initial?: string }) {
     const [value, setValue] = useState(initial);
     return (
@@ -41,21 +41,25 @@ describe('MarkdownEditor', () => {
         expect(el.value).toBe('**가나**');
     });
 
-    it('[미리보기]에서는 서식대로 보이고 단추 줄이 숨는다, [쓰기]로 돌아오면 글이 그대로다', () => {
+    it('입력 칸과 미리보기가 함께 보이고, 탭 없이 서식대로 그려진다', () => {
         render(<Harness initial={'**중요**\n- 하나'} />);
-        fireEvent.click(screen.getByRole('button', { name: '미리보기' }));
-        expect(screen.getByText('중요').tagName).toBe('STRONG');
-        expect(screen.queryByRole('toolbar')).toBeNull();
-        expect(screen.queryByLabelText('답변')).toBeNull();
-
-        fireEvent.click(screen.getByRole('button', { name: '쓰기' }));
+        const preview = screen.getByRole('region', { name: '미리보기' });
+        expect(within(preview).getByText('중요').tagName).toBe('STRONG');
+        expect(screen.getByRole('toolbar')).toBeInTheDocument();
         expect(textarea().value).toBe('**중요**\n- 하나');
+        expect(screen.queryByRole('button', { name: '미리보기' })).toBeNull();
     });
 
-    it('빈 글을 미리 보면 안내가 뜬다', () => {
+    it('글을 고치면 미리보기도 따라 바뀐다', () => {
+        render(<Harness initial="처음" />);
+        fireEvent.change(textarea(), { target: { value: '*바뀜*' } });
+        const preview = screen.getByRole('region', { name: '미리보기' });
+        expect(within(preview).getByText('바뀜').tagName).toBe('EM');
+    });
+
+    it('빈 글이면 미리보기에 안내가 뜬다', () => {
         render(<Harness />);
-        fireEvent.click(screen.getByRole('button', { name: '미리보기' }));
-        expect(screen.getByText('미리 볼 내용이 없어요.')).toBeInTheDocument();
+        expect(screen.getByText('입력하면 여기에 바로 보여요.')).toBeInTheDocument();
     });
 
     it('빈 칸에서 [목록]을 누르면 기호가 붙고 커서가 그 뒤에 온다', () => {

@@ -1,9 +1,14 @@
-import { useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useDeferredValue, useLayoutEffect, useRef, type KeyboardEvent } from 'react';
 import MarkdownText from './MarkdownText';
 import { toggleWrap, toggleLinePrefix, insertLink, type EditResult } from '../../lib/markdownEditing';
 
 /**
- * 마크다운 입력 칸 — 서식 단추 줄 + [쓰기]/[미리보기] 탭 (GitHub 댓글 칸과 같은 방식)
+ * 마크다운 입력 칸 — 서식 단추 줄 + 입력 칸과 미리보기를 **나란히** 둔다.
+ *
+ * 처음에는 GitHub 댓글 칸처럼 [쓰기]/[미리보기] 탭을 오갔는데, 서식을 넣을 때마다 탭을 바꿔
+ * 확인해야 했다(2026-12-15 운영자 요청). 이제 치는 대로 옆(좁은 칸에서는 아래) 미리보기가 바뀐다.
+ * 넓이는 화면이 아니라 **이 칸의 폭**으로 가른다(컨테이너 쿼리) — 운영자 화면은 왼쪽 메뉴가 있어
+ * 화면 폭만 보면 좁은 칸을 둘로 쪼개게 된다.
  *
  * 워드처럼 바로 보이는 편집기(WYSIWYG)는 쓰지 않는다. 라이브러리가 무겁고, 그 편집기가 만드는
  * 마크다운이 shared/miniMarkdown.ts의 해석과 어긋날 수 있다. 단추는 기호를 대신 쳐 줄 뿐이고,
@@ -72,7 +77,8 @@ function replaceKeepingUndo(el: HTMLTextAreaElement, before: string, after: stri
 }
 
 export default function MarkdownEditor({ id, value, onChange, placeholder, describedBy, textareaClassName = '' }: MarkdownEditorProps) {
-    const [mode, setMode] = useState<'write' | 'preview'>('write');
+    // 미리보기는 한 박자 늦게 그려도 된다 — 긴 답변에서 타이핑이 끊기지 않게 한다
+    const previewText = useDeferredValue(value);
     const ref = useRef<HTMLTextAreaElement>(null);
     // 단추로 글을 바꾼 뒤 되돌릴 선택 범위 — 값이 다시 그려진 다음에 걸어야 한다
     const pendingSelection = useRef<[number, number] | null>(null);
@@ -110,43 +116,26 @@ export default function MarkdownEditor({ id, value, onChange, placeholder, descr
         apply(tool.action);
     };
 
-    const tabClass = (active: boolean) =>
-        `px-3 py-1.5 min-h-[36px] rounded-lg text-sm font-medium transition-colors ${active
-            ? 'bg-white dark:bg-surface-700 text-surface-800 dark:text-surface-100 shadow-sm'
-            : 'text-surface-500 dark:text-surface-400 hover:text-surface-700 dark:hover:text-surface-200'}`;
-
     return (
-        <div className="rounded-xl border border-surface-200 dark:border-surface-600 bg-white dark:bg-surface-700 focus-within:ring-2 focus-within:ring-primary-300 dark:focus-within:ring-primary-700 transition-all">
-            <div className="flex flex-wrap items-center justify-between gap-2 px-2 py-1.5 border-b border-surface-200 dark:border-surface-600 bg-surface-50 dark:bg-surface-800/60 rounded-t-xl">
-                <div className="flex gap-1 p-0.5 rounded-lg bg-surface-100 dark:bg-surface-800">
-                    <button type="button" aria-pressed={mode === 'write'} onClick={() => setMode('write')} className={tabClass(mode === 'write')}>
-                        쓰기
+        <div className="@container rounded-xl overflow-hidden border border-surface-200 dark:border-surface-600 bg-white dark:bg-surface-700 focus-within:ring-2 focus-within:ring-primary-300 dark:focus-within:ring-primary-700 transition-all">
+            <div className="flex flex-wrap justify-end gap-0.5 px-2 py-1.5 border-b border-surface-200 dark:border-surface-600 bg-surface-50 dark:bg-surface-800/60" role="toolbar" aria-label="서식">
+                {TOOLS.map(t => (
+                    <button
+                        key={t.key}
+                        type="button"
+                        title={t.label}
+                        aria-label={t.label}
+                        // 단추를 눌러도 입력 칸의 선택이 풀리지 않게 한다
+                        onMouseDown={e => e.preventDefault()}
+                        onClick={() => apply(t.action)}
+                        className="min-w-[36px] min-h-[36px] px-2 rounded-lg text-sm text-surface-600 dark:text-surface-300 hover:bg-surface-200 dark:hover:bg-surface-700 transition-colors"
+                    >
+                        <span aria-hidden="true" className={t.glyphClass}>{t.glyph}</span>
                     </button>
-                    <button type="button" aria-pressed={mode === 'preview'} onClick={() => setMode('preview')} className={tabClass(mode === 'preview')}>
-                        미리보기
-                    </button>
-                </div>
-                {mode === 'write' && (
-                    <div className="flex flex-wrap gap-0.5" role="toolbar" aria-label="서식">
-                        {TOOLS.map(t => (
-                            <button
-                                key={t.key}
-                                type="button"
-                                title={t.label}
-                                aria-label={t.label}
-                                // 단추를 눌러도 입력 칸의 선택이 풀리지 않게 한다
-                                onMouseDown={e => e.preventDefault()}
-                                onClick={() => apply(t.action)}
-                                className="min-w-[36px] min-h-[36px] px-2 rounded-lg text-sm text-surface-600 dark:text-surface-300 hover:bg-surface-200 dark:hover:bg-surface-700 transition-colors"
-                            >
-                                <span aria-hidden="true" className={t.glyphClass}>{t.glyph}</span>
-                            </button>
-                        ))}
-                    </div>
-                )}
+                ))}
             </div>
 
-            {mode === 'write' ? (
+            <div className="grid @2xl:grid-cols-2">
                 <textarea
                     id={id}
                     ref={ref}
@@ -155,15 +144,18 @@ export default function MarkdownEditor({ id, value, onChange, placeholder, descr
                     onKeyDown={onKeyDown}
                     placeholder={placeholder}
                     aria-describedby={describedBy}
-                    className={`block w-full p-3 rounded-b-xl bg-transparent border-0 focus:ring-0 focus:outline-none resize-y text-sm md:text-base text-surface-700 dark:text-surface-300 ${textareaClassName}`}
+                    className={`block w-full p-3 bg-transparent border-0 focus:ring-0 focus:outline-none resize-y text-sm md:text-base text-surface-700 dark:text-surface-300 ${textareaClassName}`}
                 />
-            ) : (
-                <div className="p-3 min-h-[200px]" aria-live="polite">
-                    {value.trim()
-                        ? <MarkdownText text={value} className="text-sm md:text-base text-surface-700 dark:text-surface-300" />
-                        : <p className="text-sm text-surface-400 dark:text-surface-500">미리 볼 내용이 없어요.</p>}
-                </div>
-            )}
+                <section
+                    aria-label="미리보기"
+                    className="p-3 min-w-0 border-t @2xl:border-t-0 @2xl:border-l border-surface-200 dark:border-surface-600 bg-surface-50/60 dark:bg-surface-800/40"
+                >
+                    <p className="text-[11px] font-medium text-surface-400 dark:text-surface-500 mb-1.5">미리보기 · 직원에게 보일 모습</p>
+                    {previewText.trim()
+                        ? <MarkdownText text={previewText} className="text-sm md:text-base text-surface-700 dark:text-surface-300 break-words" />
+                        : <p className="text-sm text-surface-400 dark:text-surface-500">입력하면 여기에 바로 보여요.</p>}
+                </section>
+            </div>
         </div>
     );
 }

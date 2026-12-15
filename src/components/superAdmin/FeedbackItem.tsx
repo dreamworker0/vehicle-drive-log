@@ -208,7 +208,7 @@ export default function FeedbackItem({
                                 <label htmlFor={`reply-${fb.id}`} className="block mb-2 text-sm font-semibold text-surface-700 dark:text-surface-300">
                                     ✍️ 답변 작성
                                 </label>
-                                {/* 답변 편집 — 서식 단추 줄 + 쓰기/미리보기. 답변은 직원 앱 알림·이메일에서
+                                {/* 답변 편집 — 서식 단추 줄 + 입력 칸·미리보기 나란히. 답변은 직원 앱 알림·이메일에서
                                     같은 규칙(shared/miniMarkdown)으로 그려진다 */}
                                 <MarkdownEditor
                                     id={`reply-${fb.id}`}
@@ -219,7 +219,7 @@ export default function FeedbackItem({
                                     textareaClassName="min-h-[200px]"
                                 />
                                 <p id={`reply-help-${fb.id}`} className="text-xs text-surface-500 dark:text-surface-400 mt-1">
-                                    위 단추로 서식을 넣을 수 있어요. 글자를 고른 뒤 누르면 그 글자에 적용돼요. [미리보기]에서 직원에게 보일 모습을 확인하세요.
+                                    위 단추로 서식을 넣을 수 있어요. 글자를 고른 뒤 누르면 그 글자에 적용돼요. 옆(좁은 화면에서는 아래) 미리보기에 직원에게 보일 모습이 바로 나와요.
                                 </p>
 
                                 {/* 에러 메시지 */}
