@@ -24,6 +24,7 @@ vi.mock('../../hooks/driveLogForm/submitDriveLog', async () => {
 });
 
 const mockAdjustAdjacentLogs = vi.fn(async () => [] as string[]);
+const mockGetAdjacent = vi.fn(async (): Promise<{ prev: unknown; next: unknown }> => ({ prev: null, next: null }));
 vi.mock('../../hooks/driveLogForm/adjustAdjacentLogs', () => ({
     adjustAdjacentLogs: (...a: unknown[]) => mockAdjustAdjacentLogs(...(a as [])),
 }));
@@ -32,6 +33,7 @@ vi.mock('../../lib/firestore', () => ({
     createFavorite: vi.fn(),
     getFavorites: vi.fn(async () => []),
     getLastVehicleDriveLog: vi.fn(async () => null),
+    getAdjacentDriveLogs: (...a: unknown[]) => mockGetAdjacent(...(a as [])),
 }));
 vi.mock('../../hooks/driveLogForm/resolveStartKm', () => ({
     resolveStartKm: vi.fn(async () => '51000'),
@@ -154,6 +156,7 @@ beforeEach(() => {
     vi.clearAllMocks();
     mockSubmitDriveLog.mockResolvedValue({ shouldResetForm: true });
     mockAdjustAdjacentLogs.mockResolvedValue([]);
+    mockGetAdjacent.mockResolvedValue({ prev: null, next: null });
 });
 
 describe('입력 검증', () => {
@@ -232,6 +235,45 @@ describe('입력 검증', () => {
 
         act(() => result.current.handleDismissKmRangeError());
         expect(result.current.kmRangeError).toBeNull();
+    });
+});
+
+describe('새 기록: 바로 다음 기록과 km가 모순되면 막는다 (2026-12-15 기관 의견)', () => {
+    it('도착 km가 다음 기록의 도착보다 크면 저장하지 않고 모달 상태로 남긴다', async () => {
+        mockGetAdjacent.mockResolvedValue({ prev: null, next: { id: 'n', startKm: 51020, endKm: 51040 } });
+        const result = await submit(deps({ form: validForm({ startKm: '51000', endKm: '51050' }) }));
+
+        expect(mockSubmitDriveLog).not.toHaveBeenCalled();
+        expect(result.current.kmRangeError).toContain('저장할 수 없습니다');
+    });
+
+    it('다음 기록은 저장할 시각(도착 시각) 기준으로 찾는다 — 화면의 0시 기준 값을 믿지 않는다', async () => {
+        await submit(deps({
+            form: validForm({ driveDate: recentDate(3), endTime: '11:00' }),
+            // 화면이 들고 있는 nextDriveLog는 무시된다
+            nextDriveLog: { id: 'stale', startKm: 1, endKm: 2 } as DriveLog,
+        }));
+
+        const anchor = (mockGetAdjacent.mock.calls[0] as unknown[])[2] as { timestamp: Date };
+        expect(anchor.timestamp.getHours()).toBe(11);
+        expect(mockSubmitDriveLog).toHaveBeenCalled();
+    });
+
+    it('다음 기록과 이어지면 그대로 저장한다', async () => {
+        mockGetAdjacent.mockResolvedValue({ prev: null, next: { id: 'n', startKm: 51050, endKm: 51100 } });
+        await submit(deps());
+        expect(mockSubmitDriveLog).toHaveBeenCalled();
+    });
+
+    it('조회가 실패하면 검사를 건너뛰고 저장한다(오프라인 큐·서버 안전장치에 맡김)', async () => {
+        mockGetAdjacent.mockRejectedValue(new Error('offline'));
+        await submit(deps());
+        expect(mockSubmitDriveLog).toHaveBeenCalled();
+    });
+
+    it('수정 모드에서는 이 조회를 하지 않는다(기존 범위 검사가 맡는다)', async () => {
+        await submit(deps({ isEditMode: true, editLog: { id: 'e1' } as DriveLog }));
+        expect(mockGetAdjacent).not.toHaveBeenCalled();
     });
 });
 
