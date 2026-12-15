@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, within } from '@testing-library/react';
 import FeedbackItem from '@/components/superAdmin/FeedbackItem';
 import type { Feedback } from '@/types';
 
@@ -65,13 +65,12 @@ describe('FeedbackItem — 마크다운', () => {
         expect(container.textContent).toContain('• 예약 화면');
     });
 
-    it('답변 칸에 서식 단추가 있고, [미리보기]에서 직원에게 보일 모습을 보여 준다', () => {
+    it('답변 칸에 서식 단추가 있고, 옆 미리보기에 직원에게 보일 모습이 바로 나온다', () => {
         render(<FeedbackItem {...baseProps} fb={legacyFeedback} />);
         expect(screen.getByRole('toolbar', { name: '서식' })).toBeInTheDocument();
         fireEvent.change(screen.getByLabelText(/답변 작성/), { target: { value: '**반영했습니다.**' } });
-        fireEvent.click(screen.getByRole('button', { name: '미리보기' }));
-        expect(screen.getByText('반영했습니다.').tagName).toBe('STRONG');
-        // 미리 보는 동안에도 발송할 수 있다
+        const preview = screen.getByRole('region', { name: '미리보기' });
+        expect(within(preview).getByText('반영했습니다.').tagName).toBe('STRONG');
         expect(screen.getByRole('button', { name: /답변 발송/ })).toBeEnabled();
     });
 
