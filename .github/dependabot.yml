@@ -73,6 +73,12 @@ updates:
       # 재검토: 루트 typescript 항목과 **함께** 제거한다.
       - dependency-name: typescript
         update-types: ["version-update:semver-major"]
+      # @types/node: 타입은 **실제 런타임(Node 22)** 의 메이저에 맞춘다. 더 높은 메이저 타입을 받으면
+      # Node 22에 없는 API가 타입 검사를 통과해 배포 뒤에야 깨진다(PR #702, 22 → 26 제안을 닫음).
+      # 런타임이 22인 이유: Gen1 onUserDelete가 nodejs24를 지원하지 않는다(functions/package.json engines).
+      # 재검토: Functions 런타임을 올릴 때 이 항목을 지우고 그 메이저로 함께 올린다.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
 
   # Claude 심층 리뷰(claude-review.yml) 전용 SDK. 시크릿을 쥔 잡에 설치되므로 package.json에 정확한
   # 버전으로 고정해 두고, 갱신은 이 PR로만 들어오게 한다(버전이 diff에 드러난다). Dependabot PR에는
