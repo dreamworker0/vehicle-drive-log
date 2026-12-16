@@ -14,7 +14,12 @@ vi.mock('firebase/functions', () => ({
     httpsCallable: vi.fn(() => mockAcceptFn),
 }));
 vi.mock('../../lib/firebase', () => ({ firebaseFunctions: {} }));
-vi.mock('../../lib/sentry', () => ({ captureError: vi.fn() }));
+const mockCaptureError = vi.fn();
+const mockCaptureWarning = vi.fn();
+vi.mock('../../lib/sentry', () => ({
+    captureError: (...args: unknown[]) => mockCaptureError(...args),
+    captureWarning: (...args: unknown[]) => mockCaptureWarning(...args),
+}));
 
 const mockGetOrganization = vi.fn();
 vi.mock('../../lib/firestore', () => ({
@@ -205,5 +210,37 @@ describe('useConsentGate — 동의 기록', () => {
 
         expect(result.current.requirement).toBe('employee');
         expect(result.current.error).toContain('오류');
+    });
+
+    it('서버가 거부하면 error로 보고한다', async () => {
+        mockAcceptFn.mockRejectedValue(Object.assign(new Error('잘못된 요청'), { code: 'functions/invalid-argument' }));
+        const { result } = renderHook(() => useConsentGate());
+        await waitFor(() => expect(result.current.requirement).toBe('employee'));
+
+        await act(async () => { await result.current.accept(); });
+
+        expect(mockCaptureError).toHaveBeenCalledTimes(1);
+        expect(mockCaptureWarning).not.toHaveBeenCalled();
+    });
+
+    it('재시도까지 시간 초과면 경고로만 남기고 연결 확인을 안내한다 (JAVASCRIPT-REACT-6Z)', async () => {
+        vi.useFakeTimers();
+        try {
+            mockAcceptFn.mockRejectedValue(Object.assign(new Error('deadline-exceeded'), { code: 'functions/deadline-exceeded' }));
+            const { result } = renderHook(() => useConsentGate());
+            await vi.waitFor(() => expect(result.current.requirement).toBe('employee'));
+
+            let done: Promise<boolean> | undefined;
+            act(() => { done = result.current.accept(); });
+            await act(async () => { await vi.runAllTimersAsync(); await done; });
+
+            expect(mockAcceptFn).toHaveBeenCalledTimes(2);
+            expect(mockCaptureError).not.toHaveBeenCalled();
+            expect(mockCaptureWarning).toHaveBeenCalledTimes(1);
+            expect(result.current.requirement).toBe('employee');
+            expect(result.current.error).toContain('인터넷 연결');
+        } finally {
+            vi.useRealTimers();
+        }
     });
 });

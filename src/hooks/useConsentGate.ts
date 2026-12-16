@@ -8,13 +8,19 @@
  * 동의 기록은 Rules가 클라이언트 쓰기를 차단하므로 acceptCurrentTerms 콜러블만 기록한다.
  */
 import { useState, useEffect, useCallback } from 'react';
-import { callWithRetry, isTransientCallableError } from '../lib/callableRetry';
+import { callWithRetry, isTransientCallableError, isCallableUnreachable } from '../lib/callableRetry';
 import { useAuth } from './useAuth';
 import { getOrganization } from '../lib/firestore';
 import { TERMS_VERSION, PRIVACY_VERSION } from '../lib/constants';
-import { captureError } from '../lib/sentry';
+import { captureError, captureWarning } from '../lib/sentry';
 
 export type ConsentRequirement = 'none' | 'admin' | 'employee';
+
+/** SDK 대기 시간 초과(`functions/deadline-exceeded`) — 응답이 정해진 시간 안에 오지 않았다 */
+function isDeadlineExceeded(err: unknown): boolean {
+    const code = (err as { code?: unknown } | null)?.code;
+    return typeof code === 'string' && code.replace(/^functions\//, '') === 'deadline-exceeded';
+}
 
 export default function useConsentGate() {
     const { user, userData, userDocState } = useAuth();
@@ -89,8 +95,24 @@ export default function useConsentGate() {
             setRequirement('none');
             return true;
         } catch (err) {
-            // 재시도까지 실패한 네트워크 문제도 보고한다 — 여기서의 실패는 관리자가
-            // 모달에 갇혀 앱을 쓰지 못한다는 뜻이라, 조치(문의 대응)로 이어지는 신호다.
+            // 재시도까지 실패한 네트워크 문제도 남긴다 — 여기서의 실패는 관리자가
+            // 모달에 갇혀 앱을 쓰지 못한다는 뜻이라, 빈도가 문의 대응의 근거가 된다.
+            //
+            // 다만 **서버에 닿지 못한 실패는 경고 수준**으로 남긴다. error는 고우선 알림 메일로
+            // 이어지는데, 이 경우는 우리가 고칠 결함이 아니라 그 기기의 연결 문제다.
+            // JAVASCRIPT-REACT-6Z(2026-12-16): 관리자의 동의 호출이 20초씩 두 번 시간 초과됐는데
+            // 그 시각 acceptCurrentTerms가 받은 요청은 0건이었고(다른 함수는 정상 응답),
+            // 10분 뒤 다시 눌러 정상 기록됐다. 서버가 실제로 거부한 경우는 지금처럼 error로 올린다.
+            const unreached = isCallableUnreachable(err) || isDeadlineExceeded(err);
+            if (unreached) {
+                captureWarning('[ConsentGate] 재동의 호출이 서버에 닿지 못함', {
+                    context: 'useConsentGate.accept',
+                    requirement,
+                    code: (err as { code?: unknown } | null)?.code,
+                });
+                setError('서버에 연결하지 못했습니다. 인터넷 연결을 확인한 뒤 다시 눌러 주세요.');
+                return false;
+            }
             captureError(err, {
                 context: 'useConsentGate.accept',
                 requirement,
