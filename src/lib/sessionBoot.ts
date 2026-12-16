@@ -45,6 +45,25 @@ function readCookieMark(): boolean {
     }
 }
 
+/**
+ * 마지막으로 로그인한 채 연 날(epoch 기준 일수). 표식 쿠키와 함께 쓰고 함께 지운다.
+ *
+ * **왜 필요한가.** 아이폰 홈 화면 앱에서 저장소가 통째로 비는 사례(JAVASCRIPT-REACT-6F, 12월
+ * 한 달 38명)가 "며칠 안 쓰다가 지워졌는지"를 가르려면 마지막 사용 시점이 있어야 한다.
+ * localStorage는 바로 그때 함께 사라지므로 살아남는 쿠키에 둔다. 날짜 숫자 하나라 개인정보가 없다.
+ */
+const LAST_SEEN_COOKIE = 'vdl_last';
+const DAY_MS = 86_400_000;
+
+function readCookieValue(name: string): string | null {
+    try {
+        const entry = document.cookie.split('; ').find((e) => e.startsWith(name + '='));
+        return entry ? entry.slice(name.length + 1) : null;
+    } catch {
+        return null;
+    }
+}
+
 function writeCookieMark(value: boolean): void {
     try {
         const secure = location.protocol === 'https:' ? '; Secure' : '';
@@ -52,6 +71,9 @@ function writeCookieMark(value: boolean): void {
         document.cookie = value
             ? RETURNING_VISITOR_COOKIE + '=1; Max-Age=' + RETURNING_COOKIE_MAX_AGE + common
             : RETURNING_VISITOR_COOKIE + '=; Max-Age=0' + common;
+        document.cookie = value
+            ? LAST_SEEN_COOKIE + '=' + Math.floor(Date.now() / DAY_MS) + '; Max-Age=' + RETURNING_COOKIE_MAX_AGE + common
+            : LAST_SEEN_COOKIE + '=; Max-Age=0' + common;
     } catch { /* 쿠키를 못 쓰면 힌트만으로 동작한다 */ }
 }
 
@@ -156,6 +178,15 @@ interface BootSnapshot {
     /** 우리 앱 키 중 살아남은 개수 (재방문 힌트는 세지 않는다 — 0이 의미를 갖게) */
     appKeys: number;
     localStorageKeys: number;
+    /** 마지막으로 로그인한 채 연 날로부터 지난 일수 (쿠키가 없으면 null) */
+    daysSinceLastSeen: number | null;
+}
+
+function readDaysSinceLastSeen(): number | null {
+    const raw = readCookieValue(LAST_SEEN_COOKIE);
+    const day = raw === null ? NaN : Number(raw);
+    if (!Number.isFinite(day)) return null;
+    return Math.max(0, Math.floor(Date.now() / DAY_MS) - day);
 }
 
 function takeBootSnapshot(): BootSnapshot {
@@ -165,6 +196,7 @@ function takeBootSnapshot(): BootSnapshot {
         legacyLocalCopy: false,
         appKeys: 0,
         localStorageKeys: 0,
+        daysSinceLastSeen: readDaysSinceLastSeen(),
     };
     try {
         const keys = Object.keys(localStorage);
@@ -218,9 +250,128 @@ export interface SessionLossEvidence {
     /** 설치형(PWA)으로 열렸나 */
     standalone: boolean;
     online: boolean;
+    /** 마지막으로 로그인한 채 연 날로부터 지난 일수 (쿠키가 없으면 null) */
+    daysSinceLastSeen: number | null;
+    /**
+     * Firebase Auth 저장소(IndexedDB)를 직접 열어 본 결과 — 로그인 정보가 남아 있었나.
+     * true면 "지워진 게 아니라 SDK가 못 읽은 것"이다. 열지 못했으면 null.
+     */
+    authStoreHasUser: boolean | null;
+    /** 위 확인이 시간 안에 끝나지 않았나 (다른 탭·작업이 저장소를 붙잡고 있을 때) */
+    authStoreTimedOut: boolean;
+    /** 이 증거를 남기고 화면을 한 번 다시 불러왔나 (자동 복구 시도) */
+    recoveryReload: boolean;
+    /** 자동 복구로 다시 불러왔는데도 세션이 없었나 */
+    afterRecoveryReload: boolean;
 }
 
-async function collectEvidence(): Promise<SessionLossEvidence> {
+/** Firebase Auth(웹)가 세션을 두는 IndexedDB 이름·저장소 — @firebase/auth의 상수와 같다 */
+const AUTH_DB_NAME = 'firebaseLocalStorageDb';
+const AUTH_DB_STORE = 'firebaseLocalStorage';
+const AUTH_USER_KEY_PREFIX = 'firebase:authUser:';
+/** 직접 확인에 쓰는 시간. 로그인 화면이 그만큼 늦게 뜨므로 짧게 잡는다. */
+const AUTH_STORE_PROBE_MS = 1500;
+
+export interface AuthStoreProbe {
+    hasUser: boolean | null;
+    timedOut: boolean;
+}
+
+/**
+ * Firebase Auth 저장소에 로그인 정보가 남아 있는지 **직접** 확인한다.
+ *
+ * 6F의 안드로이드·윈도 사례 약 50명은 localStorage가 멀쩡한데 세션만 없었다 — 저장소가 지워진
+ * 게 아니다. @firebase/auth는 IndexedDB 읽기가 실패하거나 다른 탭에 막혀 늦으면 그 저장소를
+ * 건너뛰고 "로그인 없음"으로 시작한다(PersistenceUserManager.create의 unreadable 처리). 그
+ * 경우라면 여기서 열었을 때 세션이 그대로 보인다. 지워졌거나 서버가 무효화한 세션이면 SDK가
+ * 키를 지우므로 보이지 않는다.
+ *
+ * DB가 없으면 **만들지 않는다** — 빈 DB를 만들면 SDK가 다음에 열 때 저장소가 없는 DB를 만난다.
+ */
+export function probeAuthStore(timeoutMs = AUTH_STORE_PROBE_MS): Promise<AuthStoreProbe> {
+    return new Promise((resolve) => {
+        let settled = false;
+        const finish = (result: AuthStoreProbe) => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timer);
+            resolve(result);
+        };
+        const timer = setTimeout(() => finish({ hasUser: null, timedOut: true }), timeoutMs);
+
+        let request: IDBOpenDBRequest;
+        try {
+            if (typeof indexedDB === 'undefined') {
+                finish({ hasUser: null, timedOut: false });
+                return;
+            }
+            request = indexedDB.open(AUTH_DB_NAME);
+        } catch {
+            finish({ hasUser: null, timedOut: false });
+            return;
+        }
+        request.onupgradeneeded = () => {
+            // DB가 없었다 — 만들어지지 않게 되돌린다
+            try { request.transaction?.abort(); } catch { /* 이미 끝난 트랜잭션 */ }
+            finish({ hasUser: false, timedOut: false });
+        };
+        request.onerror = () => finish({ hasUser: null, timedOut: false });
+        request.onsuccess = () => {
+            const db = request.result;
+            const close = () => { try { db.close(); } catch { /* 닫혀 있다 */ } };
+            if (settled) { close(); return; }
+            try {
+                if (!db.objectStoreNames.contains(AUTH_DB_STORE)) {
+                    close();
+                    finish({ hasUser: false, timedOut: false });
+                    return;
+                }
+                const keysRequest = db.transaction(AUTH_DB_STORE, 'readonly').objectStore(AUTH_DB_STORE).getAllKeys();
+                keysRequest.onsuccess = () => {
+                    close();
+                    const keys = keysRequest.result as IDBValidKey[];
+                    finish({ hasUser: keys.some((key) => String(key).startsWith(AUTH_USER_KEY_PREFIX)), timedOut: false });
+                };
+                keysRequest.onerror = () => { close(); finish({ hasUser: null, timedOut: false }); };
+            } catch {
+                close();
+                finish({ hasUser: null, timedOut: false });
+            }
+        };
+    });
+}
+
+/**
+ * 자동 복구(다시 불러오기)를 한 번만 하도록 남기는 표시. 탭 안에서만 의미가 있으므로
+ * sessionStorage에 둔다 — 다시 불러와도 남고, 앱을 새로 열면 사라진다.
+ */
+const RECOVERY_KEY = 'vdl:auth-recovery-at';
+/** 이 안에 다시 세션 없이 부팅하면 복구가 실패한 것으로 보고 더 되풀이하지 않는다 */
+const RECOVERY_WINDOW_MS = 60_000;
+
+function recentlyTriedRecovery(): boolean {
+    try {
+        const at = Number(sessionStorage.getItem(RECOVERY_KEY));
+        return Number.isFinite(at) && at > 0 && Date.now() - at < RECOVERY_WINDOW_MS;
+    } catch {
+        return false;
+    }
+}
+
+/** 표시를 남겼으면 true. 남길 수 없으면 다시 불러오지 않는다 — 되풀이를 막을 방법이 없다. */
+function markRecoveryTried(): boolean {
+    try {
+        sessionStorage.setItem(RECOVERY_KEY, String(Date.now()));
+        return sessionStorage.getItem(RECOVERY_KEY) !== null;
+    } catch {
+        return false;
+    }
+}
+
+async function collectEvidence(
+    probe: AuthStoreProbe,
+    recovery: { recoveryReload: boolean; afterRecoveryReload: boolean },
+): Promise<SessionLossEvidence> {
     let persisted: boolean | null = null;
     let usageMb: number | null = null;
     let quotaMb: number | null = null;
@@ -250,7 +401,18 @@ async function collectEvidence(): Promise<SessionLossEvidence> {
         quotaMb,
         standalone,
         online: typeof navigator !== 'undefined' ? navigator.onLine : true,
+        daysSinceLastSeen: bootSnapshot.daysSinceLastSeen,
+        authStoreHasUser: probe.hasUser,
+        authStoreTimedOut: probe.timedOut,
+        recoveryReload: recovery.recoveryReload,
+        afterRecoveryReload: recovery.afterRecoveryReload,
     };
+}
+
+function saveEvidence(evidence: SessionLossEvidence): void {
+    try {
+        localStorage.setItem(SESSION_LOSS_KEY, JSON.stringify(evidence));
+    } catch { /* 적어 둘 곳이 없으면 이번 건은 포기한다 */ }
 }
 
 /**
@@ -268,22 +430,72 @@ async function collectEvidence(): Promise<SessionLossEvidence> {
  * **왜 이 계측이 필요한가.** 앱이 켜져 있는 동안 끊기는 경우는 useAuth가 원인까지 분류해
  * 보고하지만, "껐다 켰더니 로그인 화면"은 main.tsx가 조용히 경량 진입점을 띄우고 끝이라
  * 지금까지 어디에도 남지 않았다 — 휴대폰 PWA 제보가 정확히 그 모양이었다.
+ *
+ * **돌려주는 값: 다시 불러와야 하나.** Auth 저장소에 세션이 남아 있는데 SDK가 못 읽은
+ * 부팅이면 true — 호출부가 화면을 한 번 다시 불러온다(JAVASCRIPT-REACT-6F 자동 복구).
+ * 그 확인 때문에 "세션이 있었어야 하는 기기"의 로그인 화면은 최대 1.5초 늦게 뜬다.
  */
-export function noteUnauthenticatedBoot(): void {
+export async function noteUnauthenticatedBoot(
+    { anonymousSession = false }: { anonymousSession?: boolean } = {},
+): Promise<boolean> {
     const hadSession = bootSnapshot.returningHint || bootSnapshot.cookieMark;
-    // 다음 방문도 가볍게 연다(그리고 이 판정이 다음 부팅에서 되풀이되지 않게 한다)
+
+    if (!hadSession || wasIntentionalLogout()) {
+        // 다음 방문도 가볍게 연다(그리고 이 판정이 다음 부팅에서 되풀이되지 않게 한다).
+        // 처음 온 사람·스스로 로그아웃한 사람은 아래 확인을 기다리지 않는다.
+        clearSessionMarkers();
+        return false;
+    }
+
+    let probe: AuthStoreProbe = { hasUser: null, timedOut: false };
+    try {
+        probe = await probeAuthStore();
+    } catch { /* 확인 실패로 부팅을 방해하지 않는다 */ }
+
+    const afterRecoveryReload = recentlyTriedRecovery();
+
+    // **자동 복구.** 세션이 저장소에 그대로 있는데 SDK가 못 읽었다 — 한 번만 다시 불러온다.
+    // 표식은 내리지 않는다. 다시 불러온 부팅도 "세션이 있었어야 하는 기기"로 판정돼야
+    // 복구가 실패했을 때 그 사실(afterRecoveryReload)이 기록된다.
+    // 익명 세션으로 부팅한 경우는 SDK가 저장소를 **읽은** 것이다 — 그 키가 보여도 복구 대상이 아니다.
+    if (probe.hasUser === true && !anonymousSession && !afterRecoveryReload && markRecoveryTried()) {
+        // 다시 불러오면 이 페이지의 작업이 끊기므로 증거를 적을 때까지 기다리되, 오래는 아니다 —
+        // navigator.storage 조회가 응답하지 않는 기기에서 부팅이 멈추면 안 된다.
+        const evidence = await Promise.race([
+            collectEvidence(probe, { recoveryReload: true, afterRecoveryReload: false }).catch(() => null),
+            new Promise<null>((resolve) => setTimeout(() => resolve(null), EVIDENCE_WAIT_MS)),
+        ]);
+        if (evidence) saveEvidence(evidence);
+        return true;
+    }
+
     clearSessionMarkers();
-
-    if (!hadSession) return;
-    if (wasIntentionalLogout()) return;
-
-    collectEvidence()
-        .then((evidence) => {
-            try {
-                localStorage.setItem(SESSION_LOSS_KEY, JSON.stringify(evidence));
-            } catch { /* 적어 둘 곳이 없으면 이번 건은 포기한다 */ }
-        })
+    // 로그인 화면은 증거 수집을 기다리지 않는다(예전과 같다)
+    collectEvidence(probe, { recoveryReload: false, afterRecoveryReload })
+        .then(saveEvidence)
         .catch(() => { /* 증거 수집 실패로 부팅을 방해하지 않는다 */ });
+    return false;
+}
+
+/** 자동 복구 직전 증거 수집을 기다리는 최대 시간 */
+const EVIDENCE_WAIT_MS = 500;
+
+/**
+ * 브라우저에 이 사이트 저장소를 지우지 말아 달라고 요청한다(로그인 상태에서 부팅할 때마다).
+ *
+ * 6F 증거는 전부 `persisted: false`였다 — 저장 공간이 부족하거나 오래 안 쓰면 브라우저가
+ * 먼저 지울 수 있는 상태다. 크롬·삼성 인터넷은 설치·사용 빈도로, 사파리는 자체 기준으로
+ * **묻지 않고** 판정한다. 파이어폭스만 권한 창을 띄우므로 건너뛴다(갑자기 뜨는 창은 혼란만 준다).
+ * 거절돼도 잃는 것이 없다 — 지금과 같을 뿐이다.
+ */
+export async function requestPersistentStorage(): Promise<void> {
+    try {
+        const storage = typeof navigator !== 'undefined' ? navigator.storage : undefined;
+        if (!storage?.persist || !storage.persisted) return;
+        if (/Firefox\//.test(navigator.userAgent)) return;
+        if (await storage.persisted()) return;
+        await storage.persist();
+    } catch { /* 미지원·거부 — 지금과 같다 */ }
 }
 
 /** 적어 둔 증거를 꺼내고 지운다. 없으면 null. */

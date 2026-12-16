@@ -30,7 +30,11 @@ import('./lib/sentry').then((m) => {
     if (evidence) {
         // uid는 sentryScrub이 통과시키는 몇 안 되는 문자열이다 — 누가 겪는지가 없으면
         // 같은 기기에서 반복되는 건지 여러 기관에 퍼진 건지 가릴 수 없다.
-        m.captureWarning('[Auth] 부팅 시 세션 없음 — 다시 로그인해 복귀', {
+        // 자동 복구(다시 불러오기)로 로그인 상태가 돌아온 경우는 이름을 나눈다 —
+        // "사용자가 다시 로그인해야 했던 건"과 섞이면 복구가 듣는지 셀 수 없다.
+        m.captureWarning(evidence.recoveryReload
+            ? '[Auth] 부팅 시 세션을 못 읽음 — 다시 불러와 복구'
+            : '[Auth] 부팅 시 세션 없음 — 다시 로그인해 복귀', {
             uid: auth.currentUser?.uid ?? null,
             ...evidence,
         });
