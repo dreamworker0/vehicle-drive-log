@@ -54,7 +54,7 @@ interface StrategyLike {
     options: {
         cacheName?: string;
         matchOptions?: { ignoreVary?: boolean };
-        plugins?: Array<{ options?: Record<string, unknown> }>;
+        plugins?: Array<{ options?: Record<string, unknown>; cacheWillUpdate?: (arg: { response: Response }) => Promise<Response | null> }>;
     };
 }
 
@@ -102,6 +102,38 @@ describe('앱 청크 런타임 캐시 라우트', () => {
         expect(appChunks.match(at('/sw-purge.js'))).toBe(false);
         expect(appChunks.match(at('/assets/screenshot-mobile.webp'))).toBe(false);
         expect(appChunks.match(at('/index.html'))).toBe(false);
+    });
+
+    /**
+     * 지워진 청크 요청에 Hosting이 돌려준 index.html(200)이 청크 주소로 캐시되면,
+     * 배포를 되돌려 같은 해시가 돌아왔을 때 그 기기만 앱이 안 열린다.
+     */
+    describe('담을 응답 고르기 (cacheWillUpdate)', () => {
+        const filter = () => {
+            const p = appChunks.strategy.options.plugins?.find(x => typeof x.cacheWillUpdate === 'function');
+            if (!p?.cacheWillUpdate) throw new Error('응답을 고르는 플러그인이 없습니다');
+            return p.cacheWillUpdate;
+        };
+        const res = (type: string | null, status = 200) =>
+            new Response('x', { status, headers: type ? { 'content-type': type } : {} });
+
+        it.each([
+            'text/javascript; charset=utf-8',
+            'application/javascript',
+            'text/css; charset=utf-8',
+        ])('JS·CSS는 담는다: %s', async (type) => {
+            const r = res(type);
+            await expect(filter()({ response: r })).resolves.toBe(r);
+        });
+
+        it('지워진 청크 대신 온 index.html(200)은 담지 않는다', async () => {
+            await expect(filter()({ response: res('text/html; charset=utf-8') })).resolves.toBeNull();
+        });
+
+        it('형식이 없거나 200이 아니면 담지 않는다', async () => {
+            await expect(filter()({ response: res(null) })).resolves.toBeNull();
+            await expect(filter()({ response: res('text/javascript', 404) })).resolves.toBeNull();
+        });
     });
 
     it('외부 출처는 담지 않는다', () => {
