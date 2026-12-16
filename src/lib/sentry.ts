@@ -47,6 +47,7 @@ function isLoopbackProductionBuild(): boolean {
 const TRANSIENT_FIREBASE_ERROR = /client is offline|network-request-failed|retry-limit-exceeded|deadline-exceeded|\bunavailable\b|Failed to fetch|NetworkError|Load failed/i;
 
 type SentryExceptionLike = {
+    type?: string;
     value?: string;
     mechanism?: { handled?: boolean };
     stacktrace?: { frames?: Array<{ filename?: string }> };
@@ -65,9 +66,24 @@ type SentryExceptionLike = {
  */
 function isFirebaseSdkNoise(exception: SentryExceptionLike | undefined): boolean {
     const frames = exception?.stacktrace?.frames;
-    if (!frames?.some(f => f.filename?.includes('/firebase-'))) return false;
-    if (exception?.mechanism?.handled === false) return true;
-    return TRANSIENT_FIREBASE_ERROR.test(exception?.value ?? '');
+    if (frames?.some(f => f.filename?.includes('/firebase-'))) {
+        if (exception?.mechanism?.handled === false) return true;
+        return TRANSIENT_FIREBASE_ERROR.test(exception?.value ?? '');
+    }
+
+    // **스택이 비어 있는 FirebaseError.** Firestore·Functions 오류는 SDK가 `new`로 직접 만드는데,
+    // FirebaseError 생성자가 `Error.captureStackTrace(this, ErrorFactory.prototype.create)`를
+    // 부른다 — 그 함수가 호출 스택에 없으면 V8은 프레임을 **하나도** 남기지 않는다. 그래서
+    // 크롬 계열에서는 위 프레임 검사가 늘 빗나가, 네트워크 일시 장애가 결함 알림으로 올라왔다
+    // (JAVASCRIPT-REACT-6Z "No stack trace available", 2026-12-16). 이름으로 알아본다.
+    //
+    // 여기서는 **일시 장애만** 버린다. 처리되지 않은 것(handled=no)을 통째로 버리는 위 규칙은
+    // "SDK 프레임이 있다 = SDK 내부에서 났다"는 근거가 있을 때만 쓴다 — 스택이 없으면 우리 코드가
+    // 놓친 진짜 오류(권한 거부 등)와 구분할 수 없다.
+    if (exception?.type === 'FirebaseError' && !frames?.length) {
+        return TRANSIENT_FIREBASE_ERROR.test(exception.value ?? '');
+    }
+    return false;
 }
 
 export function initSentry() {
