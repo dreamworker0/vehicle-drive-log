@@ -364,6 +364,17 @@ export function evaluateCalendarSyncStatus(s: CalendarSyncStatus): {
  */
 const VEHICLE_API_PROBE_URL = "https://drivelog.socialprism.co.kr/api/v1/vehicles";
 
+/**
+ * 외부 연동 API 점검만 넉넉히 기다린다.
+ *
+ * 이 서비스는 기관 스크립트가 한 시간에 한 번 부르는 정도라 평소에 꺼져 있고, 깨어나는 데
+ * 4~5초가 걸린다(2026-12-16 서버 기록: 첫 요청 4.3~5.3초, 다음 요청 0.1초 미만). 다른 핑과
+ * 같은 5초로 끊으면 서비스는 멀쩡한데 "응답 없음"으로 빨강이 떴다. 기관 스크립트도 같은
+ * 시간을 기다리므로 그만큼은 정상으로 본다. 늦게 온 정상 응답은 초록으로 두고 사유만 적는다 —
+ * 점검할 때마다 노랑이 뜨면 경보가 무뎌진다.
+ */
+const VEHICLE_API_PROBE_TIMEOUT_MS = 15_000;
+
 /** 외부 연동 API 점검 결과 — 응답을 받았으면 상태 코드, 못 받았으면 실패 사유 */
 export type VehicleApiProbe = { httpStatus: number } | { failure: string };
 
@@ -402,13 +413,13 @@ async function probeVehicleApi(): Promise<VehicleApiProbe> {
     try {
         const response = await fetch(VEHICLE_API_PROBE_URL, {
             method: "GET",
-            signal: AbortSignal.timeout(PING_TIMEOUT_MS),
+            signal: AbortSignal.timeout(VEHICLE_API_PROBE_TIMEOUT_MS),
         });
         return { httpStatus: response.status };
     } catch (err: unknown) {
         return {
             failure: isTimeoutError(err)
-                ? `응답 없음 (${PING_TIMEOUT_MS / 1000}초 초과)`
+                ? `응답 없음 (${VEHICLE_API_PROBE_TIMEOUT_MS / 1000}초 초과)`
                 : ((err as Error).message || "요청 실패").substring(0, 200),
         };
     }
@@ -458,7 +469,11 @@ async function checkVehicleApi(): Promise<ApiHealthResult> {
     const start = Date.now();
     const [probe, keyCount] = await Promise.all([probeVehicleApi(), countExternalApiKeys()]);
     const latencyMs = Date.now() - start;
-    const { status, detail } = evaluateVehicleApiProbe(probe, keyCount);
+    const judged = evaluateVehicleApiProbe(probe, keyCount);
+    const { status } = judged;
+    const detail = status === "ok" && latencyMs >= DEGRADED_THRESHOLD_MS
+        ? `${judged.detail} · 쉬던 서버를 깨우느라 느림`
+        : judged.detail;
     return {
         name: "vehicleStatusApi",
         displayName: "외부 연동 API",
