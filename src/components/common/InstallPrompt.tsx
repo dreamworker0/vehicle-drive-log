@@ -1,4 +1,5 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect } from 'react';
+import { canPromptInstall, isRunningAsApp, promptInstall, startCapturingInstallPrompt, subscribeInstallPrompt, wasInstalledHere } from '../../lib/pwaInstall';
 
 /**
  * PWA 설치 유도 배너 (안드로이드 Chrome 전용).
@@ -34,50 +35,40 @@ async function logPwaEvent(name: string) {
 
 export default function InstallPrompt() {
     const [show, setShow] = useState(false);
-    const deferredPromptRef = useRef<BeforeInstallPromptEvent | null>(null);
 
     useEffect(() => {
-        // 이미 standalone 모드(설치됨)이면 표시 안 함
-        if (window.matchMedia?.('(display-mode: standalone)')?.matches) return;
-        if (navigator.standalone) return; // iOS standalone
+        if (isRunningAsApp()) return;
+        // 신호는 lib/pwaInstall이 앱 시작 때부터 받아 둔다(main.tsx). 여기서도 불러 두는 것은
+        // 다른 진입로(테스트 등)에서 이 배너만 쓰일 때를 위한 것이다 — 여러 번 불러도 한 번만 건다.
+        startCapturingInstallPrompt();
 
-        // 2주 이내에 닫기를 누른 적이 있으면 표시하지 않음
         const dismissedAt = localStorage.getItem(DISMISS_KEY);
+        // 닫은 지 2주가 안 됐으면 배너만 숨긴다. 신호는 계속 받아 두어 '더보기'의 [앱 설치]가 쓴다.
         if (dismissedAt && Date.now() - Number(dismissedAt) < TWO_WEEKS_MS) return;
 
-        const handleBeforeInstall = (e: BeforeInstallPromptEvent) => {
-            e.preventDefault();
-            deferredPromptRef.current = e;
-            setShow(true);
-            logPwaEvent('pwa_install_prompt_shown');
+        let shown = false;
+        const sync = () => {
+            if (wasInstalledHere()) {
+                if (shown) logPwaEvent('pwa_installed');
+                shown = false;
+                setShow(false);
+                return;
+            }
+            const available = canPromptInstall();
+            if (available && !shown) logPwaEvent('pwa_install_prompt_shown');
+            shown = available;
+            setShow(available);
         };
-
-        const handleAppInstalled = () => {
-            deferredPromptRef.current = null;
-            setShow(false);
-            logPwaEvent('pwa_installed');
-        };
-
-        window.addEventListener('beforeinstallprompt', handleBeforeInstall);
-        window.addEventListener('appinstalled', handleAppInstalled);
-
-        return () => {
-            window.removeEventListener('beforeinstallprompt', handleBeforeInstall);
-            window.removeEventListener('appinstalled', handleAppInstalled);
-        };
+        sync();
+        return subscribeInstallPrompt(sync);
     }, []);
 
     const handleInstall = async () => {
-        const prompt = deferredPromptRef.current;
-        if (!prompt) return;
-
-        prompt.prompt();
-        const { outcome } = await prompt.userChoice;
+        const outcome = await promptInstall();
         if (outcome === 'accepted') {
             logPwaEvent('pwa_install_accepted');
-            deferredPromptRef.current = null;
             setShow(false);
-        } else {
+        } else if (outcome === 'dismissed') {
             logPwaEvent('pwa_install_dismissed');
         }
     };

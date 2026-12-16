@@ -19,6 +19,7 @@ import useReleaseNotesStatus from '../../hooks/useReleaseNotesStatus';
 import Toggle from '../common/Toggle';
 import { VEHICLE_TYPE_ICONS, getVehicleColor } from '../../lib/constants';
 import type { Vehicle } from '../../types/vehicle';
+import InstallAppButton from '../common/InstallAppButton';
 
 export default function MorePage() {
     const { user, userData } = useAuth();
@@ -114,6 +115,7 @@ export default function MorePage() {
                         )}
                     </div>
                 )}
+                <InstallAppButton variant="more" />
                 <button onClick={() => setShowManual(true)} className="w-full flex items-center gap-3 p-4 hover:bg-primary-50 dark:hover:bg-primary-900/30 transition-colors text-left">
                     <svg aria-hidden="true" className="w-5 h-5 text-primary-400 dark:text-primary-500" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="M12 6.042A8.967 8.967 0 0 0 6 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 0 1 6 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 0 1 6-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0 0 18 18a8.967 8.967 0 0 0-6 2.292m0-14.25v14.25" /></svg>
                     <span className="text-sm text-primary-600 dark:text-primary-400">사용 설명서</span>
