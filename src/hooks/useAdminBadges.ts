@@ -4,11 +4,16 @@
  */
 import { useState, useEffect } from 'react';
 import { collection, query, where, getDocs, getCountFromServer } from 'firebase/firestore';
-import { db } from '../lib/firebase';
-import { captureError } from '../lib/sentry';
+import { auth, db, getAppCheckBlock, getRecentlyResolvedAppCheckBlock, onAppCheckRecovered } from '../lib/firebase';
+import { captureError, captureWarning } from '../lib/sentry';
+import { isAuthExpiredError } from '../lib/callableRetry';
+import { refreshToken } from '../lib/tokenRefresh';
 import { useAuth } from './useAuth';
 import { toLocalDateStr } from '../lib/dateUtils';
 import { cachedQuery } from '../lib/firestore/cache';
+
+/** 막힘이 풀린 직후 도착한 거절도 App Check 탓으로 보는 창 (accessDenied.ts와 같은 값) */
+const RECENT_APP_CHECK_RESOLVE_MS = 60_000;
 
 interface AdminBadges {
     vehicleCount: number | null;
@@ -29,8 +34,61 @@ export default function useAdminBadges(): AdminBadges {
         if (!orgId) return;
 
         let isMounted = true;
+        let stopWaitingForAppCheck: (() => void) | null = null;
 
-        const fetchCounts = async () => {
+        const clearCounts = () => {
+            if (!isMounted) return;
+            setVehicleCount(null);
+            setEmployeeCount(null);
+            setHipassCount(null);
+            setReservationCount(null);
+        };
+
+        /**
+         * 실패를 처리한다 — 인증이 잠깐 막힌 경우는 다시 세고, 결함으로 보고하지 않는다.
+         *
+         * 탭을 오래 뒤에 두었다가 돌아오면(삼성 인터넷에서 잦다) 보안 인증(App Check)이 잠깐
+         * 막히거나 로그인 토큰이 만료돼, 숫자 세기가 `unauthenticated`("Missing or invalid
+         * authentication.")로 거절된다. 앱 결함이 아닌데 오류로 보고됐고 배지는 빈 채로 남았다
+         * (JAVASCRIPT-REACT-70, 2026-12-16: recaptcha-error와 같은 순간 401).
+         *  - App Check가 막혀 있으면 풀리는 순간 한 번 다시 센다.
+         *  - 토큰 만료면 토큰을 갱신하고 한 번 다시 센다.
+         *  - 다시 세도 안 되면 그때 경고로만 남긴다 — 배지 숫자는 없어도 쓰는 데 지장이 없다.
+         */
+        const handleFailure = async (err: unknown, isRetry: boolean) => {
+            const block = getAppCheckBlock();
+            if (!isRetry && block) {
+                clearCounts();
+                stopWaitingForAppCheck?.();
+                const off = onAppCheckRecovered(() => {
+                    off();
+                    stopWaitingForAppCheck = null;
+                    if (isMounted) void fetchCounts(true);
+                });
+                stopWaitingForAppCheck = off;
+                return;
+            }
+            if (!isRetry && isAuthExpiredError(err) && auth.currentUser) {
+                await refreshToken(auth.currentUser).catch(() => { /* 다시 세기에서 판가름한다 */ });
+                if (isMounted) await fetchCounts(true);
+                return;
+            }
+
+            const appCheck = block ?? getRecentlyResolvedAppCheckBlock(RECENT_APP_CHECK_RESOLVE_MS);
+            if (appCheck || isAuthExpiredError(err)) {
+                captureWarning('[AdminBadges] 인증이 막혀 배지 숫자를 세지 못함', {
+                    orgId,
+                    appCheckCode: appCheck?.code ?? 'none',
+                    code: (err as { code?: string } | null)?.code ?? 'unknown',
+                    isRetry,
+                });
+            } else {
+                captureError(err, { context: 'useAdminBadges.fetch', orgId });
+            }
+            clearCounts();
+        };
+
+        const fetchCounts = async (isRetry = false): Promise<void> => {
             try {
                 // 활성 차량 수 (5분 캐시 적용)
                 const activeVehicles = await cachedQuery(
@@ -84,23 +142,18 @@ export default function useAdminBadges(): AdminBadges {
                     setReservationCount(activeReservations.length);
                 }
             } catch (err) {
-                captureError(err, { context: 'useAdminBadges.fetch', orgId });
-                if (isMounted) {
-                    setVehicleCount(null);
-                    setEmployeeCount(null);
-                    setHipassCount(null);
-                    setReservationCount(null);
-                }
+                await handleFailure(err, isRetry);
             }
         };
 
-        fetchCounts();
+        void fetchCounts();
 
         // 선택적: 백그라운드 5분 단위 폴링 (원치 않으면 주석 처리가 가능하며, 가장 비용이 적습니다)
         // 현재는 첫 마운트(화면 로드) 시에만 불러오는 가장 경제적인 방식(1번 옵션)을 구현합니다.
 
         return () => {
             isMounted = false;
+            stopWaitingForAppCheck?.();
         };
     }, [userData?.organizationId]);
 
