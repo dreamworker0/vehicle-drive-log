@@ -12,7 +12,7 @@
  */
 import { onAuthStateChanged } from 'firebase/auth';
 import { auth, authReady } from './lib/firebaseAuth';
-import { readReturningHint, writeReturningHint, noteUnauthenticatedBoot } from './lib/sessionBoot';
+import { readReturningHint, writeReturningHint, noteUnauthenticatedBoot, requestPersistentStorage } from './lib/sessionBoot';
 import { captureInviteCodeFromUrl } from './lib/inviteCodeCapture';
 import { reloadToLatest } from './lib/pendingUpdate';
 import './index.css';
@@ -129,13 +129,19 @@ authReady.then(() => {
             if (user && !user.isAnonymous) {
                 // 다음 방문부터는 appEntry를 미리 받아 둔다
                 writeReturningHint(true);
+                // 세션이 담긴 저장소를 브라우저가 먼저 지우지 않게 요청한다(기다리지 않는다)
+                void requestPersistentStorage();
                 // 인증 사용자 → 전체 앱 로드 (프리로드가 걸려 있으면 즉시 사용)
                 const { renderFullApp } = await (appEntryPreload ?? import('./appEntry'));
                 renderFullApp();
             } else {
                 // 표식을 정리하고, 세션이 있었어야 하는 기기였다면 증거를 남긴다.
                 // (다음 방문을 가볍게 여는 것도 이 안에서 함께 한다 — 순서가 계약이 되지 않게)
-                noteUnauthenticatedBoot();
+                // 세션이 저장소에 남아 있는데 SDK가 못 읽은 경우면 한 번만 다시 불러온다.
+                if (await noteUnauthenticatedBoot({ anonymousSession: !!user })) {
+                    location.reload();
+                    return;
+                }
                 // 비인증 사용자 → 경량 앱 로드
                 const { renderLightApp } = await import('./lightEntry');
                 renderLightApp();
