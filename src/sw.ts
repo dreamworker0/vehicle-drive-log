@@ -73,6 +73,23 @@ try {
  * 그 순간 채워지고, 운전자 경로는 `lib/warmDriverRoutes.ts`가 앱 진입 때 워밍해 메운다.
  * (이전 전량 프리캐시 방식도 새 워커 설치가 온라인을 전제했으므로 이 전제 자체는 같다.)
  */
+/**
+ * 앱 청크 캐시에는 **진짜 JS·CSS만** 담는다.
+ *
+ * 배포로 지워진 청크를 요청하면 Hosting의 SPA 재작성이 index.html을 **200**으로 돌려준다.
+ * CacheFirst는 기본으로 200이면 담으므로, 그 HTML이 지워진 청크 주소로 캐시에 박혔다
+ * (2026-12-16 미리보기 재현: app-chunks에 `text/html` 항목). 해시 주소라 보통은 다시 안 불리지만,
+ * 배포를 되돌려(rollback) 같은 해시가 돌아오면 그 기기만 캐시된 HTML을 받아 앱이 안 열린다 —
+ * CacheFirst라 네트워크로 나가 보지도 않는다. 그래서 형식이 맞지 않는 응답은 담지 않는다.
+ */
+export const onlyScriptsAndStyles = {
+    cacheWillUpdate: async ({ response }: { response: Response }): Promise<Response | null> => {
+        if (response.status !== 200) return null;
+        const type = (response.headers.get('content-type') ?? '').toLowerCase();
+        return /javascript|ecmascript|text\/css/.test(type) ? response : null;
+    },
+};
+
 // 판정은 `request.destination`이 아니라 **경로 확장자**로 한다. 모듈 스크립트의
 // destination은 브라우저·버전에 따라 빈 문자열로 오는 경우가 있어(iOS Safari),
 // 그걸 조건에 걸면 그 기기에서만 청크가 캐시되지 않아 오프라인이 조용히 깨진다.
@@ -109,6 +126,7 @@ registerRoute(
                  */
                 purgeOnQuotaError: true,
             }),
+            onlyScriptsAndStyles,
         ],
     })
 );
