@@ -15,6 +15,7 @@ import { auth, authReady } from './lib/firebaseAuth';
 import { readReturningHint, writeReturningHint, noteUnauthenticatedBoot, requestPersistentStorage } from './lib/sessionBoot';
 import { captureInviteCodeFromUrl } from './lib/inviteCodeCapture';
 import { reloadToLatest } from './lib/pendingUpdate';
+import { detectBootFailureCause, bootFailureMarkup, type BootFailureCause } from './lib/bootFailure';
 import './index.css';
 
 // 초대 링크의 ?code=를 **어느 화면으로 시작하든** 먼저 보관한다. 비로그인 경량 화면에서
@@ -52,26 +53,27 @@ root.innerHTML = `
  * 시점에 진행 중인 네비게이션을 가로챈다.** 사용자 화면에서도 같은 일이 일어날 수 있어
  * (막 누른 링크가 취소된다) 되돌렸다. 원인을 못 가린 채로 리로드를 심는 대신, **문구를
  * 사실대로** 고쳐 사용자가 한 번 누르면 낫게 했다.
+ *
+ * ## 원인을 가려 문구를 나눈다 (2026-12-16)
+ *
+ * 배포 직후 이 화면이 "앱을 불러오지 못했습니다"로 떠서 업데이트를 했을 뿐인데 고장 난
+ * 것처럼 보였다. 오류 원문으로는 배포와 회선 단절을 못 가르므로, 서버의 최신 index.html을
+ * 받아 시작 파일이 바뀌었는지 본다(bootFailure.ts). 바뀌었으면 "새 버전이 나왔어요 ·
+ * 업데이트", 못 받으면 연결 확인 안내, 가리지 못하면 예전 문구 그대로다. 확인하는 동안
+ * (최대 3초)은 로딩 화면이 남는다.
  */
-function showBootError(err: unknown) {
+let bootErrorShown = false;
+async function showBootError(err: unknown) {
     console.error('앱 로드 실패:', err);
-    // 여기서는 "새 버전" 안내로 단정하지 않는다 — 엔트리를 못 받은 오류는 배포로 사라진 파일과
-    // 회선 단절이 **같은 원문**("Failed to fetch dynamically imported module")으로 온다.
-    // 그래서 두 가능성을 다 적은 문구를 유지하고, 버튼만 새 버전을 확실히 받도록 바꿨다.
-    root.innerHTML = `
-  <div style="min-height:100vh;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#4f46e5 0%,#3730a3 100%);padding:24px">
-    <div style="text-align:center;font-family:system-ui,sans-serif;max-width:320px">
-      <p style="color:#fff;font-size:16px;font-weight:600;margin:0 0 8px">앱을 불러오지 못했습니다</p>
-      <p style="color:rgba(255,255,255,.75);font-size:14px;line-height:1.6;margin:0 0 20px">
-        앱이 새 버전으로 바뀌었거나 연결이 잠시 끊겼을 수 있습니다.<br />
-        아래 버튼을 누르면 다시 불러옵니다.
-      </p>
-      <button id="boot-retry" style="min-height:48px;padding:0 24px;border:0;border-radius:12px;background:#fff;color:#3730a3;font-size:14px;font-weight:600;cursor:pointer">
-        다시 시도
-      </button>
-    </div>
-  </div>
-`;
+    if (bootErrorShown) return;
+    bootErrorShown = true;
+    let cause: BootFailureCause = 'unknown';
+    try {
+        cause = await detectBootFailureCause(import.meta.url);
+    } catch {
+        /* 가리지 못하면 두 가능성을 다 적은 문구로 둔다 */
+    }
+    root.innerHTML = bootFailureMarkup(cause);
     // 서비스 워커 업데이트를 먼저 확인하고(최대 3초) 새로고침한다 — 옛 워커가 옛 화면을 다시 내주는 것을 막는다
     document.getElementById('boot-retry')?.addEventListener('click', () => { void reloadToLatest(); });
 }
