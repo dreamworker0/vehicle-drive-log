@@ -302,9 +302,46 @@ describe('initSentry — Firebase SDK 프레임 필터 범위', () => {
         expect((options.beforeSend as BeforeSend)(firebaseEvent(value, true))).toBeNull();
     });
 
-    it('SDK 프레임이 없는 오류는 이 필터와 무관하다', async () => {
+    it('SDK 프레임이 없는 Firebase 아닌 오류는 이 필터와 무관하다', async () => {
         const options = await loadSentry();
         const event = firebaseEvent('client is offline', true, ['https://vehicle-drive-log.web.app/assets/index-abc.js']);
+        event.exception.values[0].type = 'Error';
+        expect((options.beforeSend as BeforeSend)(event)).toBe(event);
+    });
+
+    /**
+     * Firestore·Functions 오류는 크롬에서 스택이 비어 온다(FirebaseError 생성자의
+     * captureStackTrace 때문). 프레임 검사만으로는 걸러지지 않아 JAVASCRIPT-REACT-6Z
+     * (`deadline-exceeded`, "No stack trace available")가 결함 알림으로 올라왔다.
+     */
+    const stacklessFirebaseEvent = (value: string, handled: boolean) => ({
+        exception: {
+            values: [{
+                type: 'FirebaseError',
+                value,
+                mechanism: { type: handled ? 'generic' : 'auto.browser.global_handlers.onunhandledrejection', handled },
+            }],
+        },
+    });
+
+    it.each([
+        'deadline-exceeded',
+        'Failed to get document because the client is offline.',
+        'Firebase: Error (auth/network-request-failed).',
+    ])('스택이 빈 FirebaseError도 일시 장애면 버린다 (6Z): %s', async (value) => {
+        const options = await loadSentry();
+        expect((options.beforeSend as BeforeSend)(stacklessFirebaseEvent(value, true))).toBeNull();
+    });
+
+    it('스택이 빈 FirebaseError라도 일시 장애가 아니면 보낸다 (인덱스 누락 등)', async () => {
+        const options = await loadSentry();
+        const event = stacklessFirebaseEvent('The query requires an index.', true);
+        expect((options.beforeSend as BeforeSend)(event)).toBe(event);
+    });
+
+    it('스택이 빈 처리되지 않은 FirebaseError는 SDK 내부 것인지 모르므로 보낸다', async () => {
+        const options = await loadSentry();
+        const event = stacklessFirebaseEvent('Missing or insufficient permissions.', false);
         expect((options.beforeSend as BeforeSend)(event)).toBe(event);
     });
 });
