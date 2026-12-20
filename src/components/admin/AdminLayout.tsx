@@ -228,9 +228,11 @@ export default function AdminLayout() {
                 고정 배너(40)보다 위, 모달(50)보다 아래여야 하므로 그 사이 값을 쓴다.
                 */}
                 <header className="sticky top-0 z-[45] bg-white/80 dark:bg-surface-900/80 backdrop-blur-md border-b border-surface-100 dark:border-surface-700 px-4 lg:px-6 h-[calc(3.5rem+env(safe-area-inset-top,0px))] flex items-center justify-between safe-top">
-                    <button onClick={() => setSidebarOpen(true)} className="btn-icon lg:hidden min-h-[48px] min-w-[48px]">
-                        <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
-                            <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" />
+                    <button onClick={() => setSidebarOpen(true)} className="btn-icon lg:hidden min-h-[48px] min-w-[48px]" aria-label="메뉴 열기" title="메뉴 열기">
+                        {/* 왼쪽 칸이 열린다는 뜻의 패널 모양 아이콘 */}
+                        <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" aria-hidden="true">
+                            <rect x="3.75" y="4.5" width="16.5" height="15" rx="3" />
+                            <path strokeLinecap="round" d="M9.75 4.5v15" />
                         </svg>
                     </button>
                     <div className="flex-1" />
