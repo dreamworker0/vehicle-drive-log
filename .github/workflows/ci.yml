@@ -37,6 +37,12 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+# 에뮬레이터 도구 버전 고정 — deploy.yml의 FIREBASE_TOOLS와 같은 값이다. 버전 없이 `npx firebase-tools`를
+# 쓰면 실행 때마다 레지스트리 최신판을 받아 와서, 2026-12-20 16.0.1이 Java 25 미만을 거부하자 코드 변경
+# 없이 규칙 테스트·인증 E2E가 모두 깨졌다. 올릴 때는 deploy.yml과 함께 이 줄을 바꾸고 아래 Java 버전도 맞춘다.
+env:
+  FIREBASE_TOOLS: firebase-tools@15.35.0
+
 jobs:
   # 변경 경로 감지 — Functions 단위 테스트(~1.5분, 에뮬레이터 통합 포함)는 관련 경로 변경 시에만 실행한다.
   # shared/**는 Functions에서도 소비(shared/faqData.ts → functions/src/utils/faqData.ts)하므로
@@ -163,7 +169,7 @@ jobs:
 
       - name: Functions emulator integration tests
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: npm run test:functions:emulator
+        run: npx $FIREBASE_TOOLS emulators:exec --only auth,firestore --project demo-vehicle-log "npm --prefix functions run test:emulator"
 
   ci:
     runs-on: ubuntu-latest
@@ -282,7 +288,7 @@ jobs:
       # 뜨지 않게 하고, 테스트 파일의 PROJECT_ID와 맞춘다(firebase.json singleProjectMode).
       - name: Security Rules tests (Firestore + Storage emulator)
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: npx firebase-tools emulators:exec --only firestore,storage --project demo-vehicle-log "npx vitest run tests/firestore-rules.test.ts tests/storage-rules.test.ts"
+        run: npx $FIREBASE_TOOLS emulators:exec --only firestore,storage --project demo-vehicle-log "npx vitest run tests/firestore-rules.test.ts tests/storage-rules.test.ts"
 
   # ── E2E (별도 잡) ──
   # 한때 이 스텝들은 ci 잡 안에 있었고 그때는 그게 맞았다 — 임계경로가 functions 단위 테스트
@@ -403,7 +409,7 @@ jobs:
       # 데이터 공간이 맞는다. 규칙 테스트 스텝과 같은 이유로 실제 프로젝트 ID로 뜨지 않게 한다.
       - name: Authed E2E (emulator)
         if: ${{ !cancelled() && steps.pw-install.outcome == 'success' }}
-        run: npx firebase-tools emulators:exec --only auth,firestore --project demo-vehicle-log "npx playwright test -c playwright.emulator.config.ts"
+        run: npx $FIREBASE_TOOLS emulators:exec --only auth,firestore --project demo-vehicle-log "npx playwright test -c playwright.emulator.config.ts"
         env:
           CI: true
 
