@@ -258,9 +258,13 @@ export default function SuperAdminLayout() {
                     <button
                         onClick={() => setSidebarOpen(true)}
                         className="btn-icon lg:hidden min-h-[48px] min-w-[48px]"
+                        aria-label="메뉴 열기"
+                        title="메뉴 열기"
                     >
-                        <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
-                            <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" />
+                        {/* 왼쪽 칸이 열린다는 뜻의 패널 모양 아이콘 */}
+                        <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" aria-hidden="true">
+                            <rect x="3.75" y="4.5" width="16.5" height="15" rx="3" />
+                            <path strokeLinecap="round" d="M9.75 4.5v15" />
                         </svg>
                     </button>
                     <div className="flex-1" />
