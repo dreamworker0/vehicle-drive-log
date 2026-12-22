@@ -7,7 +7,7 @@ import { canPromptInstall, isRunningAsApp, promptInstall, startCapturingInstallP
  * standalone 모드이거나 이미 설치된 경우 표시하지 않는다.
  *
  * Firebase Analytics 이벤트:
- * - pwa_install_prompt_shown : 설치 프롬프트가 사용자에게 표시됨
+ * - pwa_install_prompt_shown : 설치 프롬프트가 사용자에게 표시됨 (로그인한 화면에서만)
  * - pwa_install_accepted     : 사용자가 설치 버튼을 눌러 설치 완료
  * - pwa_install_dismissed    : 사용자가 설치를 거절(네이티브 프롬프트에서)
  * - pwa_install_banner_closed: 사용자가 배너 닫기(✕) 클릭
@@ -33,7 +33,18 @@ async function logPwaEvent(name: string) {
     } catch { /* Analytics 미사용 환경 무시 */ }
 }
 
-export default function InstallPrompt() {
+interface InstallPromptProps {
+    /**
+     * 배너가 뜬 것만으로 Analytics에 기록할지. 비로그인 경량 화면(LightApp)은 끈다.
+     *
+     * 설치 신호를 앱 시작 때부터 받게 된 뒤로(#719) 크롬에서는 랜딩이 뜨자마자 배너가 뜬다. 그때
+     * 기록하려고 `lib/firebase`를 부르면 첫 방문자가 Firestore와 App Check(reCAPTCHA)까지 받아
+     * 요청이 21개에서 42개로 늘었다(2026-12-22 측정). 배너를 **누른** 기록은 어디서나 보낸다.
+     */
+    logShown?: boolean;
+}
+
+export default function InstallPrompt({ logShown = true }: InstallPromptProps) {
     const [show, setShow] = useState(false);
 
     useEffect(() => {
@@ -55,13 +66,13 @@ export default function InstallPrompt() {
                 return;
             }
             const available = canPromptInstall();
-            if (available && !shown) logPwaEvent('pwa_install_prompt_shown');
+            if (available && !shown && logShown) logPwaEvent('pwa_install_prompt_shown');
             shown = available;
             setShow(available);
         };
         sync();
         return subscribeInstallPrompt(sync);
-    }, []);
+    }, [logShown]);
 
     const handleInstall = async () => {
         const outcome = await promptInstall();

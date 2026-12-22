@@ -35,6 +35,7 @@ import LandingPage from './components/auth/LandingPage';
  *     오므로 리스너가 늦게 붙으면 안드로이드 설치 배너가 영영 뜨지 않는다.
  * 무게 때문에 뺐던 것은 이들 자신이 아니라 `lib/firebase` 간선이었고, 그건 InstallPrompt
  * 안에서 이미 끊었다(동적 import). 정적으로 되돌려도 임계 경로 비용은 사실상 없다.
+ * 단, 배너가 뜰 때의 자동 기록은 여기서 끈다(`logShown={false}`) — 켜면 첫 화면이 그 간선을 바로 부른다.
  */
 import UpdatePrompt from './components/common/UpdatePrompt';
 import InstallPrompt from './components/common/InstallPrompt';
@@ -78,7 +79,7 @@ export default function LightApp() {
 
             {/* 평소에는 화면을 그리지 않는다 — 위 import 주석 참고 (UpdatePrompt는 새 버전이 준비됐을 때만 안내 띠를 띄운다) */}
             <UpdatePrompt />
-            <InstallPrompt />
+            <InstallPrompt logShown={false} />
         </LightErrorBoundary>
     );
 }
