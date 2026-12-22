@@ -82,7 +82,8 @@ Step 4: Test ────────── fnm exec --using=24 npm.cmd test (�
 
 | 변경 범위 | Step 1 (lint) | Step 2 (tsc) | Step 3 (build) | Step 4 (test) |
 |----------|:---:|:---:|:---:|:---:|
-| `.md`, `.json`, `.agent/` 변경 | — | — | — | — |
+| `.md`, `.json` 변경 | — | — | — | — |
+| `.agent/`·훅 변경 | `npm run verify:harness` | — | — | — |
 | `.css` 변경 | ✅ | — | ✅ | — |
 | `.tsx/.ts` 단순 수정 (텍스트, 스타일) | ✅ | ✅ | — | — |
 | `.tsx/.ts` 로직 변경 (Hook, 유틸, API) | ✅ | ✅ | ✅ | ✅ (관련 테스트) |
@@ -119,14 +120,14 @@ Step 4: Test ────────── fnm exec --using=24 npm.cmd test (�
 ### 2.5 예외 상황
 
 - **문서만 수정** (`.md`, 주석 변경): 검증 생략
-- **에이전트 설정만 수정** (`.agent/` 내부): 검증 생략
+- **에이전트 설정만 수정** (`.agent/` 내부): 위 네 단계는 생략하되 `npm run verify:harness`는 돌린다 (CI가 같은 검사로 막는다)
 - **사용자가 "검증 생략"을 명시적으로 요청**: 생략 가능
 
 ---
 
 ## §3. 프리커밋 훅 (Pre-commit Hook)
 
-Git 커밋 시 `Husky` + `lint-staged`가 스테이징 파일에 ESLint를 자동 실행한다 (2~3초).
+Git 커밋 시 `Husky` + `lint-staged`가 전체 타입 검사와, 스테이징 파일의 ESLint·관련 단위 테스트를 자동 실행한다.
 상세 설정은 [pre-commit](rules/pre-commit.md) 참고, 설치/재설치는 `/pre-commit` 워크플로우 참고.
 
 ---

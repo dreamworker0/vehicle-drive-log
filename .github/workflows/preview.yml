@@ -6,6 +6,11 @@ on:
     # closed를 넣으면 기본 목록(opened·synchronize·reopened)이 대체되므로 전부 나열한다.
     types: [opened, synchronize, reopened, closed]
 
+# 배포(deploy.yml)·에뮬레이터(ci.yml)와 같은 버전으로 고정한다. 버전 없이 받으면 새 메이저가 나온 날
+# 미리보기만 갑자기 깨질 수 있다(16.0.1이 Java 25를 요구해 CI가 멈춘 #721과 같은 종류). 올릴 때는 셋을 함께 올린다.
+env:
+  FIREBASE_TOOLS: firebase-tools@15.35.0
+
 jobs:
   preview:
     if: github.event.action != 'closed' && github.event.pull_request.head.repo.full_name == github.repository
@@ -42,7 +47,7 @@ jobs:
         run: |
           export GOOGLE_APPLICATION_CREDENTIALS=$(mktemp)
           echo '${{ secrets.FIREBASE_SERVICE_ACCOUNT }}' > "$GOOGLE_APPLICATION_CREDENTIALS"
-          npx firebase-tools hosting:channel:deploy "pr-${{ github.event.number }}" --expires 3d --project vehicle-drive-log
+          npx --yes "$FIREBASE_TOOLS" hosting:channel:deploy "pr-${{ github.event.number }}" --expires 3d --project vehicle-drive-log
           rm -f "$GOOGLE_APPLICATION_CREDENTIALS"
 
   # PR이 닫히면 그 미리보기 채널을 지운다.
@@ -76,7 +81,7 @@ jobs:
           # 있던 PR은 이미 만료됐을 수 있다). 하지만 **그 한 가지만** 봐준다 — #348에서
           # `|| echo`로 전부 삼켰다가 설정 오류를 초록으로 덮었다.
           set +e
-          OUT=$(npx firebase-tools hosting:channel:delete "$CHANNEL" --force --project vehicle-drive-log 2>&1)
+          OUT=$(npx --yes "$FIREBASE_TOOLS" hosting:channel:delete "$CHANNEL" --force --project vehicle-drive-log 2>&1)
           CODE=$?
           set -e
           echo "$OUT"
@@ -99,7 +104,7 @@ jobs:
           CHANNEL="pr-${{ github.event.number }}"
           # 채널 name은 "projects/…/sites/…/channels/pr-N" 한 문자열이다. 뒤따옴표까지 붙여야
           # 릴리스 경로("…/channels/pr-N/releases/…")와 접두 채널(pr-34 vs pr-348)에 걸리지 않는다.
-          LIST=$(npx firebase-tools hosting:channel:list --project vehicle-drive-log --json)
+          LIST=$(npx --yes "$FIREBASE_TOOLS" hosting:channel:list --project vehicle-drive-log --json)
           if echo "$LIST" | grep -q "channels/$CHANNEL\""; then
             echo "::error::$CHANNEL 이 목록에 아직 남아 있다"
             rm -f "$GOOGLE_APPLICATION_CREDENTIALS"

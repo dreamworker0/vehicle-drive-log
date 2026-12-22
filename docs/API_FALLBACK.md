@@ -19,7 +19,7 @@
 
 ### 장애 시 조치
 1. TMap 개발자센터(https://openapi.sk.com)에서 API 상태 확인
-2. API 키 만료 여부 확인 → Firebase Console → Functions Config에서 갱신
+2. API 키 만료 여부 확인 → `functions/.env`의 `TMAP_API_KEY`(CI 배포는 GitHub 시크릿) 갱신 후 재배포
 3. 대안: `.env`에서 `VITE_TMAP_API_KEY`를 Kakao/Naver 키로 교체 + `tmap.ts`를 해당 API 형식으로 수정
 
 ### 사용자 영향
@@ -32,7 +32,7 @@
 
 ### 현재 방어 체계
 - **Firestore 캐시 우선**: `system/holidays` 문서에서 먼저 조회
-- `syncHolidaysScheduled` Cloud Function이 **매일 06:00**에 API 호출 → Firestore에 저장
+- `monthlyBatch` Cloud Function이 **매월 1일 06:00**에 `syncHolidays`로 API 호출 → Firestore에 저장
 - API 실패해도 **기존 Firestore 데이터**로 정상 동작
 
 ### 장애 시 조치

@@ -64,27 +64,6 @@ export const NOTIF_TYPE_COLORS: Record<string, string> = {
     other: '#94a3b8',
 };
 
-/* ── 헬퍼 함수 ── */
-
-export function computeDistance(data: { distance?: number; startKm?: string; endKm?: string }): number {
-    if (data.distance != null && data.distance > 0) return data.distance;
-    const start = parseFloat(data.startKm ?? '0') || 0;
-    const end = parseFloat(data.endKm ?? '0') || 0;
-    return end > start ? end - start : 0;
-}
-
-/** startTime, endTime ("HH:MM" 형식)으로 주행시간(분) 계산. 비정상 시 0 반환 */
-export function computeDuration(startTime: unknown, endTime: unknown): number {
-    if (!startTime || !endTime || typeof startTime !== 'string' || typeof endTime !== 'string') return 0;
-    const [sh, sm] = startTime.split(':').map(Number);
-    const [eh, em] = endTime.split(':').map(Number);
-    if (isNaN(sh) || isNaN(sm) || isNaN(eh) || isNaN(em)) return 0;
-    let dur = (eh * 60 + em) - (sh * 60 + sm);
-    if (dur <= 0) dur += 1440; // 자정 넘김 처리
-    if (dur <= 0 || dur >= 1440) return 0; // 비정상 데이터 필터링
-    return dur;
-}
-
 export const tooltipStyle = {
     contentStyle: {
         backgroundColor: 'rgba(17, 24, 39, 0.9)',
