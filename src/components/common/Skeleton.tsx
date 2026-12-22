@@ -25,16 +25,6 @@ export function SkeletonCard() {
     );
 }
 
-export function SkeletonStatCard() {
-    return (
-        <div className="bg-white dark:bg-surface-800 rounded-xl p-4 shadow-sm border border-surface-100 dark:border-surface-700">
-            <SkeletonBox className="h-3 w-1/2 mb-3" />
-            <SkeletonBox className="h-8 w-1/3 mb-2" />
-            <SkeletonBox className="h-3 w-2/3" />
-        </div>
-    );
-}
-
 interface SkeletonListProps {
     count?: number;
 }

@@ -12,7 +12,7 @@ Working directory: `.`
 2. Check for unused dependencies (depcheck):
 // turbo
 ```
-npx -y depcheck --ignores="@types/*,autoprefixer,postcss,tailwindcss,@eslint/*,globals,eslint-plugin-*"
+npx -y depcheck --ignores="@types/*,tailwindcss,@eslint/*,globals,eslint-plugin-*"
 ```
 Working directory: `.`
 
@@ -37,15 +37,13 @@ Working directory: `.`
 | `*_test.*`, `test-*` 일회성 스크립트 | ✅ | | `__tests__/` 안의 정식 테스트는 유지 |
 | `*.bak`, `*.tmp`, `*.log` 파일 | ✅ | | |
 | depcheck가 보고하는 unused dependency | ⚠️ 판단 | | 아래 §2 참고 |
-| 빌드에 필요한 devDependency | | ❌ | autoprefixer, postcss, tailwindcss 등 |
+| 빌드에 필요한 devDependency | | ❌ | tailwindcss 등 |
 
 ### 2. depcheck false positive 목록
 
 `depcheck`가 보고하지만 실제로는 필요한 패키지들:
 
 ```
-autoprefixer       ← PostCSS 플러그인 (빌드 시 자동 호출)
-postcss             ← TailwindCSS 빌드 체인
 tailwindcss         ← CSS 프레임워크
 @eslint/*           ← ESLint flat config에서 사용
 globals             ← ESLint config에서 사용

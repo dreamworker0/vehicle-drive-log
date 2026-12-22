@@ -41,6 +41,11 @@ updates:
       # 재검토: typescript-eslint가 TS 7을 지원하면 tsconfig 정리와 함께 해제(functions 쪽도 같이).
       - dependency-name: typescript
         update-types: ["version-update:semver-major"]
+      # firebase 13.5: 첫 로드 크기가 번들 예산을 넘는다(raw 149.1/130.0KB, gzip 45.0/42.0KB — PR #725).
+      # 그대로 두면 주간 묶음 PR이 통째로 빨개져 나머지 갱신까지 막힌다. 패치(13.4.x)는 계속 받는다.
+      # 재검토: 첫 로드 크기를 줄이거나 예산을 다시 정하면 이 항목 제거. 보안 권고가 뜨면 바로 손으로 올린다.
+      - dependency-name: firebase
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
 
   - package-ecosystem: npm
     directory: /functions

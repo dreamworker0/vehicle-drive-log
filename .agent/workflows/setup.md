@@ -76,7 +76,7 @@ npm run build
 
 > [!NOTE]
 > `npm run test:rules`와 에뮬레이터 기반 작업은 firebase CLI가 필요하다.
-> 없으면 `npx firebase-tools --version`으로 받아 쓸 수 있다 (CI도 npx 방식).
+> 없으면 `npx firebase-tools@15.35.0 --version`으로 받아 쓸 수 있다 (CI도 npx 방식).
 
 ---
 > **완료 메세지**

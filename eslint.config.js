@@ -27,7 +27,8 @@ export default defineConfig([
   // '.claude/worktrees/<이름>/functions/**'라 아래 블록의 ignore에 걸리지 않아
   // 프론트 규칙(브라우저 전역)으로 검사되면서 no-undef 수백 건이 쏟아진다 —
   // 작업 중인 코드와 무관한 실패라 pre-push가 막힌다(2026-09-03).
-  globalIgnores(['dist', 'coverage', 'test-results', 'playwright-report', 'functions/lib', 'functions/coverage', 'scratch', '.claude/worktrees']),
+  // 'scripts/.backups'는 커밋하지 않는 운영 조회·복구용 임시 파일이라 CI에는 없고 작업 PC에서만 걸린다.
+  globalIgnores(['dist', 'coverage', 'test-results', 'playwright-report', 'functions/lib', 'functions/coverage', 'scratch', 'scripts/.backups', '.claude/worktrees']),
   {
     files: ['**/*.{js,jsx}'],
     extends: [
