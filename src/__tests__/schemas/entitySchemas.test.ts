@@ -148,6 +148,12 @@ describe('핵심 엔티티 Zod 스키마 검증', () => {
             }
         });
 
+        it('결재 라인의 전결 표시를 버리지 않는다', () => {
+            const approvalLine = [{ title: '담당' }, { title: '부장', delegated: true }];
+            const result = organizationSchema.safeParse({ name: 'A', applicantUid: 'u', status: 'approved', approvalLine });
+            expect(result.success && result.data.approvalLine).toEqual(approvalLine);
+        });
+
         it('기관명 유실 시 빈 문자열, 승인 상태 불일치 시 pending 상태로 자동 복원한다', () => {
             const corruptOrg = {
                 name: 12345, // string에 number -> catch('')

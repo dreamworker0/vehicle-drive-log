@@ -3,7 +3,7 @@
  * 종이 양식 기반의 일별 차량 운행일지를 브라우저 인쇄 기능으로 PDF 생성
  * A4 세로 (portrait)
  */
-import { formatNumber, escapeHtml } from './pdfStyles';
+import { formatNumber, escapeHtml, buildApprovalSignCell, APPROVAL_DELEGATED_CSS, type ApprovalEntry } from './pdfStyles';
 import { measurePageMetrics, paginateByHeight, A4_PORTRAIT_DAILY_BOX } from './pageFit';
 import { recordExport } from '../audit/recordExport';
 import { formatFuelAmount } from '../fuelFormat';
@@ -25,10 +25,6 @@ interface DailyFuelEntry {
     meterReading?: number;
     fuelAmount?: number;
     fuelCost?: number;
-}
-
-interface ApprovalEntry {
-    title: string;
 }
 
 interface DailyLogPdfOptions {
@@ -107,7 +103,7 @@ function buildApprovalHtml(approvalLine: ApprovalEntry[], hidden = false) {
                 ${approvalLine.map(a => `<td class="approval-title">${escapeHtml(a.title || '')}</td>`).join('')}
             </tr>
             <tr>
-                ${approvalLine.map(() => `<td class="approval-sign">&nbsp;</td>`).join('')}
+                ${approvalLine.map(buildApprovalSignCell).join('')}
             </tr>
         </table>
     `;
@@ -349,6 +345,7 @@ function getDailyPdfStyles() {
         .approval-sign { height: 40px; min-width: 52px; }
         /* 둘째 장 이후: 결재란은 감추고 자리(표 시작 높이)만 유지한다 */
         .approval-table.approval-hidden { visibility: hidden; }
+        ${APPROVAL_DELEGATED_CSS}
 
         /* ── 날짜 / 기관 줄 ── */
         .date-org-row {

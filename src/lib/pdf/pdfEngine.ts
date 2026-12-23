@@ -3,16 +3,13 @@
  * fuelLogPdfExport, hipassChargePdfExport, maintenancePdfExport 의 공통 로직을 통합.
  * 각 모듈은 컬럼 정의 + 행 변환 로직만 제공하고, 이 엔진이 HTML 조립·페이지 분할·인쇄를 처리.
  */
-import { formatDate, formatNumber, escapeHtml } from './pdfStyles';
+import { formatDate, formatNumber, escapeHtml, buildApprovalSignCell, APPROVAL_DELEGATED_CSS, type ApprovalEntry } from './pdfStyles';
 import { measurePageMetrics, paginateByHeight } from './pageFit';
 import { recordExport, type ExportDataset } from '../audit/recordExport';
 
 // ── 공통 타입 ──
 
-/** 결재라인 항목 */
-export interface ApprovalEntry {
-    title: string;
-}
+export type { ApprovalEntry };
 
 /** 컬럼 정의: 헤더 텍스트, CSS 클래스명, 너비 */
 export interface PdfColumn {
@@ -91,7 +88,7 @@ export function buildApprovalHtml(approvalLine: ApprovalEntry[], hidden = false)
                 ${approvalLine.map(a => `<td class="approval-title">${escapeHtml(a.title || '')}</td>`).join('')}
             </tr>
             <tr>
-                ${approvalLine.map(() => `<td class="approval-sign">&nbsp;</td>`).join('')}
+                ${approvalLine.map(buildApprovalSignCell).join('')}
             </tr>
         </table>
     `;
@@ -162,6 +159,7 @@ function getLandscapePdfStyles(columnStyles: string, extraStyles = ''): string {
         .approval-sign { height: 40px; min-width: 52px; }
         /* 둘째 장 이후: 결재란은 감추고 자리(표 시작 높이)만 유지한다 */
         .approval-table.approval-hidden { visibility: hidden; }
+        ${APPROVAL_DELEGATED_CSS}
         .total-row { background: #f5f5f5; font-weight: 700; }
         .total-label { font-size: 10px; }
         .total-value { font-size: 10px; }
