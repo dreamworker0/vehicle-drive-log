@@ -480,6 +480,16 @@ describe('downloadDriveLogsPdf — 표시 규칙', () => {
         expect(cellsOf(dataRows(stub.doc())[0])[11]).toBe('');
     });
 
+    it('전결 칸에만 사선과 전결을 찍는다', () => {
+        const stub = stubPrintWindow();
+        downloadDriveLogsPdf([log()], { approvalLine: [{ title: '담당' }, { title: '부장', delegated: true }] });
+
+        const signs = Array.from(stub.doc().querySelectorAll('.approval-sign'));
+        expect(signs.map(e => (e.textContent ?? '').trim())).toEqual(['', '전결']);
+        expect(signs.map(e => e.querySelectorAll('svg line').length)).toEqual([0, 1]);
+        expect(stub.html()).toContain('.approval-delegated svg');
+    });
+
     it('결재라인을 지정하면 첫 장에 결재란을 넣는다', () => {
         const stub = stubPrintWindow();
         downloadDriveLogsPdf([log()], {

@@ -20,7 +20,11 @@ export const organizationSchema = z.object({
     applicantName: z.string().optional().catch(undefined),
     applicantPhone: z.string().optional().catch(undefined),
     message: z.string().optional().catch(undefined),
-    approvalLine: z.array(z.object({ title: z.string().catch('') })).optional().catch(undefined),
+    approvalLine: z.array(z.object({
+        title: z.string().catch(''),
+        /** 전결 — 인쇄물의 서명 칸에 사선과 '전결'을 찍는다. 없으면 빈 서명 칸 */
+        delegated: z.boolean().optional().catch(undefined),
+    })).optional().catch(undefined),
     hideApprovalLine: z.boolean().optional().catch(undefined),
     requireReservationApproval: z.boolean().optional().catch(undefined),
     /**

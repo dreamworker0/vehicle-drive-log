@@ -283,6 +283,18 @@ describe('printPdfReport — 결재란', () => {
         expect(approval.querySelectorAll('.approval-sign')).toHaveLength(3);
     });
 
+    it('전결 칸에만 사선과 전결을 찍는다', () => {
+        const stub = stubPrintWindow();
+        printPdfReport(baseConfig(makeRecords(1), {
+            approvalLine: [{ title: '담당' }, { title: '부장', delegated: true }],
+        }));
+
+        const signs = Array.from(stub.doc().querySelectorAll('.approval-sign'));
+        expect(signs.map(e => (e.textContent ?? '').trim())).toEqual(['', '전결']);
+        expect(signs.map(e => e.querySelectorAll('svg line').length)).toEqual([0, 1]);
+        expect(stub.html()).toContain('.approval-delegated svg');
+    });
+
     /**
      * 결재란은 첫 장에만 찍는다 — 둘째 장부터 반복되면 결재 도장을 어디에 찍을지 모호해진다.
      * 다만 자리까지 없애면 표가 시작되는 높이가 장마다 어긋나므로 자리는 남긴다.

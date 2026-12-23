@@ -1,6 +1,6 @@
 /**
  * ApprovalLineSection — Settings의 결재 라인 설정 섹션(표시 전용)
- * PDF 결재란 표시 여부 토글 + 결재자(직급) 목록(최대 5명) 편집/저장.
+ * PDF 결재란 표시 여부 토글 + 결재자(직급) 목록(최대 5명)과 칸별 전결 편집/저장.
  * 상태(form)와 저장 로직(handleSave)은 부모(useSettings)가 소유하고 props로 전달받는다.
  */
 import Toggle from '../../common/Toggle';
@@ -29,7 +29,7 @@ export default function ApprovalLineSection({ form, setForm, handleSave, saving 
                     />
                 </label>
             </div>
-            <p className="text-xs text-surface-500 dark:text-surface-400 mb-4">PDF 운행일지에 표시될 결재란을 설정합니다. (수동 결재용)</p>
+            <p className="text-xs text-surface-500 dark:text-surface-400 mb-4">PDF 운행일지에 표시될 결재란을 설정합니다. (수동 결재용) [전결]을 체크한 칸에는 사선과 &lsquo;전결&rsquo;이 찍힙니다.</p>
 
             <div className={`space-y-2 mb-3 transition-opacity ${form.hideApprovalLine ? 'opacity-40 pointer-events-none' : ''}`}>
                 {form.approvalLine.map((item, idx) => (
@@ -45,6 +45,20 @@ export default function ApprovalLineSection({ form, setForm, handleSave, saving 
                             className="input text-sm flex-1"
                             placeholder="직급 (예: 담당, 팀장)"
                         />
+                        <label className="flex items-center gap-1.5 min-h-[48px] px-1 text-sm text-surface-600 dark:text-surface-300 whitespace-nowrap cursor-pointer select-none">
+                            <input
+                                type="checkbox"
+                                checked={item.delegated === true}
+                                onChange={e => {
+                                    const next = [...form.approvalLine];
+                                    next[idx] = { ...next[idx], delegated: e.target.checked };
+                                    setForm({ ...form, approvalLine: next });
+                                }}
+                                aria-label={`${item.title || `${idx + 1}번째 결재자`} 전결`}
+                                className="rounded border-surface-300 dark:border-surface-600 text-primary-600 dark:text-primary-500 focus:ring-primary-500 w-4 h-4"
+                            />
+                            전결
+                        </label>
                         <button
                             type="button"
                             onClick={() => {

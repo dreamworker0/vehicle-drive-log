@@ -63,6 +63,20 @@ describe('ApprovalLineSection', () => {
         );
     });
 
+    it('전결을 체크하면 해당 칸만 delegated로 바꾼다', () => {
+        const { setForm } = setup();
+        fireEvent.click(screen.getByRole('checkbox', { name: '팀장 전결' }));
+        expect(setForm).toHaveBeenCalledWith(
+            expect.objectContaining({ approvalLine: [{ title: '담당' }, { title: '팀장', delegated: true }] }),
+        );
+    });
+
+    it('저장된 전결 칸은 체크된 채로 보인다', () => {
+        setup({ approvalLine: [{ title: '담당' }, { title: '부장', delegated: true }] });
+        expect(screen.getByRole('checkbox', { name: '담당 전결' })).not.toBeChecked();
+        expect(screen.getByRole('checkbox', { name: '부장 전결' })).toBeChecked();
+    });
+
     it('삭제 버튼 클릭 시 해당 결재자를 제거하여 setForm 호출', () => {
         const { setForm } = setup();
         const delButtons = screen.getAllByTitle('삭제');

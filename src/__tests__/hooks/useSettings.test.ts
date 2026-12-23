@@ -151,6 +151,28 @@ describe('useSettings', () => {
     });
 });
 
+describe('useSettings — 결재 라인 저장', () => {
+    beforeEach(() => {
+        vi.clearAllMocks();
+    });
+
+    it('전결인 칸에만 delegated를 싣는다 (Firestore는 undefined를 거부한다)', async () => {
+        const { result } = renderHook(() => useSettings());
+        await waitFor(() => expect(result.current.loading).toBe(false));
+
+        act(() => {
+            result.current.setForm(prev => ({
+                ...prev,
+                approvalLine: [{ title: '담당', delegated: false }, { title: ' 부장 ', delegated: true }, { title: '' }],
+            }));
+        });
+        await act(async () => { await result.current.handleSave(); });
+
+        const saved = vi.mocked(updateOrganization).mock.calls[0][1].approvalLine;
+        expect(saved).toStrictEqual([{ title: '담당' }, { title: '부장', delegated: true }]);
+    });
+});
+
 describe('useSettings — 출발지(분관) 저장', () => {
     beforeEach(() => {
         vi.clearAllMocks();

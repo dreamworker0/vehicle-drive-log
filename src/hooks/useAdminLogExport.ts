@@ -13,7 +13,7 @@ import { isStaleChunkError, STALE_CHUNK_MESSAGE } from '../lib/staleChunk';
 import type { Organization } from '../types/organization';
 
 /** 결재란 기본값 — 기관에 별도 설정이 없을 때 사용 */
-const DEFAULT_APPROVAL: { title: string }[] = [{ title: '담당' }, { title: '팀장' }];
+const DEFAULT_APPROVAL: { title: string; delegated?: boolean }[] = [{ title: '담당' }, { title: '팀장' }];
 
 export function useAdminLogExport() {
     const { userData } = useAuth();

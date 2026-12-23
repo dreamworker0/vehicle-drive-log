@@ -22,7 +22,7 @@ export interface SettingsForm {
     adminEmail: string;
     address: string;
     phone: string;
-    approvalLine: { title: string }[];
+    approvalLine: { title: string; delegated?: boolean }[];
     hideApprovalLine: boolean;
     requireReservationApproval: boolean;
     /** 승인제에서 바로 운행 허용(미설정=허용) */
@@ -221,7 +221,11 @@ export default function useSettings() {
                     adminEmail: targetData.adminEmail.trim(),
                     address: targetData.address.trim(),
                     phone: targetData.phone.trim(),
-                    approvalLine: targetData.approvalLine.filter(a => a.title.trim()).map(a => ({ title: a.title.trim() })),
+                    approvalLine: targetData.approvalLine.filter(a => a.title.trim()).map(a => ({
+                        title: a.title.trim(),
+                        // Firestore는 undefined를 거부하므로 전결인 칸에만 필드를 싣는다
+                        ...(a.delegated ? { delegated: true } : {}),
+                    })),
                     hideApprovalLine: targetData.hideApprovalLine,
                     requireReservationApproval: targetData.requireReservationApproval,
                     quickDriveWithApproval: targetData.quickDriveWithApproval,

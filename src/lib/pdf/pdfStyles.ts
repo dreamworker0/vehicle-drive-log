@@ -3,6 +3,31 @@
  * buildPdfHtml에서 사용
  */
 
+/** 결재라인 항목 */
+export interface ApprovalEntry {
+    title: string;
+    /** 전결 — 서명 칸에 사선과 '전결'을 찍는다 */
+    delegated?: boolean;
+}
+
+/**
+ * 전결 칸 스타일 — 결재란을 찍는 모든 인쇄물이 함께 쓴다.
+ * 사선을 배경(gradient)으로 그리면 브라우저의 '배경 그래픽' 인쇄 설정이 꺼졌을 때 사라지므로 SVG 선으로 긋는다.
+ * 선은 absolute라 칸 높이가 그대로고, 페이지 분할 실측값도 바뀌지 않는다.
+ */
+export const APPROVAL_DELEGATED_CSS = `.approval-delegated { position: relative; }
+        .approval-delegated svg { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+        .approval-delegated span { position: relative; }`;
+
+/** 결재란 서명 칸 하나 — 전결이면 사선과 '전결', 아니면 빈칸 */
+export function buildApprovalSignCell(entry: ApprovalEntry): string {
+    if (!entry.delegated) return '<td class="approval-sign">&nbsp;</td>';
+    return '<td class="approval-sign approval-delegated">'
+        + '<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">'
+        + '<line x1="0" y1="100" x2="100" y2="0" stroke="#333" stroke-width="1" vector-effect="non-scaling-stroke"/></svg>'
+        + '<span>전결</span></td>';
+}
+
 /**
  * PDF 운행일지 CSS 스타일 문자열 반환
  * @returns {string} CSS
@@ -86,6 +111,7 @@ export function getPdfStyles() {
         .approval-table.approval-hidden {
             visibility: hidden;
         }
+        ${APPROVAL_DELEGATED_CSS}
 
         .approval-name {
             font-size: 9px;

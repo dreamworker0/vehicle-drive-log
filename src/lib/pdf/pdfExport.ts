@@ -2,7 +2,7 @@
  * PDF 운행일지 다운로드 유틸리티
  * 공식 차량운행일지 양식을 브라우저 인쇄 기능으로 PDF 생성
  */
-import { getPdfStyles, formatDate, formatNumber, escapeHtml } from './pdfStyles';
+import { getPdfStyles, formatDate, formatNumber, escapeHtml, buildApprovalSignCell, type ApprovalEntry } from './pdfStyles';
 import { measurePageMetrics, paginateByHeight } from './pageFit';
 import { recordExport } from '../audit/recordExport';
 import {
@@ -36,11 +36,6 @@ interface PdfLogEntry {
     hipassBalanceAfter?: number;
     fuelSummary?: string;
     notes?: string;
-}
-
-/** 결재라인 항목 */
-interface ApprovalEntry {
-    title: string;
 }
 
 /**
@@ -199,7 +194,7 @@ function buildApprovalHtml(approvalLine: ApprovalEntry[], hidden = false) {
                 ${approvalLine.map(a => `<td class="approval-title">${escapeHtml(a.title || '')}</td>`).join('')}
             </tr>
             <tr>
-                ${approvalLine.map(() => `<td class="approval-sign">&nbsp;</td>`).join('')}
+                ${approvalLine.map(buildApprovalSignCell).join('')}
             </tr>
         </table>
     `;
