@@ -127,6 +127,8 @@ export { notifyNewFeedback } from "./handlers/triggers/notifyNewFeedback";
 
 // 피드백 답변 발송 (슈퍼관리자 → 사용자 알림)
 export { sendFeedbackReply } from "./handlers/callable/sendFeedbackReply";
+// 승인된 답변을 운영 스크립트로 보내는 경로 (scripts/send-feedback-reply.ts)
+export { onFeedbackReplyRequested } from "./handlers/triggers/onFeedbackReplyRequested";
 
 // AI에게 물어보기 (FAQ 기반 답변 — 기본 Gemini, 시스템관리자가 Claude로 바꿀 수 있다)
 export { askAI } from "./handlers/callable/askAI";

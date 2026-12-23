@@ -830,6 +830,13 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // === 의견 답변 발송 요청 — 서버 전용 ===
+    // 문서가 생기면 onFeedbackReplyRequested가 운영자 이름으로 답장을 보낸다. 클라이언트가 만들 수
+    // 있으면 누구나 운영자를 사칭해 메일을 보낼 수 있다. 운영 스크립트(Admin SDK)만 쓴다.
+    match /feedbackReplyRequests/{docId} {
+      allow read, write: if false;
+    }
+
     // === 외부 연동(API) 키 — 서버 전용 ===
     // 문서 ID가 키의 해시다. 클라이언트가 읽으면 어느 기관이 키를 쓰는지 드러나고, 쓸 수 있으면
     // 자기가 고른 키를 다른 기관에 심을 수 있다. 상태 조회·발급·폐기는 manageExternalApiKey 콜러블만 한다.

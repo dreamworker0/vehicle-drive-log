@@ -2,9 +2,9 @@
 
 > **자동 생성 문서** — `scripts/generate-functions-doc.ts`로 생성됨
 >
-> 마지막 업데이트: 2026. 12. 8. 오후 12:45:22
+> 마지막 업데이트: 2026. 12. 23. 오후 10:08:10
 >
-> 총 함수 수: **85개**
+> 총 함수 수: **86개**
 
 ---
 
@@ -566,7 +566,7 @@
 
 ## 📝 Firestore onCreate
 
-> 총 10개
+> 총 11개
 
 ### `onReservationCreated`
 
@@ -620,6 +620,15 @@
 | **파일** | `functions/src/handlers/triggers/notifyNewFeedback.ts` |
 | **설명** | feedbacks/{feedbackId} 생성 시 운영 채널(Discord)에 알림. 작성자별·전역 일일 상한(fail-closed) |
 | **인증** | 시스템 자동 실행 (Firestore 트리거) |
+
+### `onFeedbackReplyRequested`
+
+| 항목 | 내용 |
+|------|------|
+| **파일** | `functions/src/handlers/triggers/onFeedbackReplyRequested.ts` |
+| **설명** | 운영자가 승인한 의견 답변 발송 — 의견에 답변을 저장하고 질문자에게 푸시·앱 알림·이메일을 보낸다 |
+| **인증** | 해당 없음 (feedbackReplyRequests/{feedbackId} 생성 트리거, 클라이언트 쓰기 금지) |
+| **비고** | 요청 문서는 scripts/send-feedback-reply.ts가 만든다 |
 
 ### `onSlackTaskCreated`
 
