@@ -10,6 +10,7 @@
  *   npx tsx scripts/check-feedbacks.ts --search=신청           # 본문에 이 낱말이 든 것만
  *   npx tsx scripts/check-feedbacks.ts --since=2026-07-01      # 이 날짜 이후만
  *   npx tsx scripts/check-feedbacks.ts --search=신청 --full    # 본문을 자르지 않고 전체
+ *   npx tsx scripts/check-feedbacks.ts --open                  # 아직 답하지 않은 것만, 답장에 필요한 정보까지
  *
  * `--search`·`--since`를 두는 이유: 기본 출력은 최근 것을 통째로 쏟아내므로, 특정 증상을
  * 확인하려면 관계없는 문의의 개인정보까지 화면에 남는다. 조사 목적이 정해져 있을 때는
@@ -29,6 +30,7 @@ const LIMIT = parseInt(process.argv.find(a => a.startsWith('--limit='))?.split('
 const SEARCH = process.argv.find(a => a.startsWith('--search='))?.split('=')[1] || '';
 const SINCE = process.argv.find(a => a.startsWith('--since='))?.split('=')[1] || '';
 const FULL = process.argv.includes('--full');
+const OPEN = process.argv.includes('--open');
 
 /**
  * 대상 프로젝트 — 고정하지 않으면 **조용히 틀린다.** 2026-08-24에 이 스크립트가 실제로
@@ -49,7 +51,32 @@ try {
 
 const db = getFirestore();
 
+/**
+ * 답하지 않은 의견 — 화면(의견 관리)의 '미확인'과 같은 기준이다(read·resolved가 아닌 것).
+ * 답장을 쓰고 보내는 데 필요한 문서 ID·이름·기관을 함께 보여 준다. 오래된 것부터.
+ */
+async function printOpen(): Promise<void> {
+    const snap = await db.collection('feedbacks').orderBy('createdAt', 'asc').get();
+    const open = snap.docs.filter(d => !['read', 'resolved'].includes(d.data().status));
+    console.log(`대상 프로젝트: ${PROJECT_ID ?? '(미지정 — ADC 기본값. 결과를 믿지 말 것)'}`);
+    console.log(`전체 ${snap.size}건 중 답하지 않은 의견 ${open.length}건`);
+    for (const doc of open) {
+        const fb = doc.data();
+        const org = fb.organizationId ? await db.collection('organizations').doc(fb.organizationId).get() : null;
+        console.log('─'.repeat(50));
+        console.log(`ID: ${doc.id}`);
+        console.log(`시각: ${fb.createdAt?.toDate?.()?.toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' }) || '날짜 없음'}`);
+        console.log(`작성자: ${fb.userName || fb.authorName || '이름 없음'}${fb.authorUid === 'public-inquiry' ? ' (비회원)' : ''}`);
+        console.log(`기관: ${fb.organizationName || org?.data()?.name || '-'} (${fb.organizationId || '-'})`);
+        console.log(`답장 메일: ${fb.userEmail || fb.authorEmail ? '있음' : '없음'} · 분류: ${fb.type || fb.category || '-'} · 첨부: ${fb.imageUrls?.length ?? 0}장`);
+        (fb.imageUrls ?? []).forEach((url: string) => console.log(`첨부 주소: ${url}`));
+        console.log(`내용:\n${fb.message || fb.content || ''}`);
+    }
+}
+
 async function main(): Promise<void> {
+    if (OPEN) return printOpen();
+
     console.log('\n📋 피드백 조회 리포트');
     console.log('─'.repeat(50));
     // 조회 대상을 먼저 찍는다 — 0건이 "없음"인지 "엉뚱한 곳을 봤음"인지 여기서 갈린다.

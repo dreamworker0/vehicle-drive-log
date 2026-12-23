@@ -595,6 +595,14 @@ const FUNCTIONS: FunctionEntry[] = [
     auth: '시스템 자동 실행 (Firestore 트리거)',
   },
   {
+    name: 'onFeedbackReplyRequested',
+    type: 'onDocumentCreated',
+    file: 'handlers/triggers/onFeedbackReplyRequested.ts',
+    description: '운영자가 승인한 의견 답변 발송 — 의견에 답변을 저장하고 질문자에게 푸시·앱 알림·이메일을 보낸다',
+    auth: '해당 없음 (feedbackReplyRequests/{feedbackId} 생성 트리거, 클라이언트 쓰기 금지)',
+    note: '요청 문서는 scripts/send-feedback-reply.ts가 만든다',
+  },
+  {
     name: 'onSlackTaskCreated',
     type: 'onDocumentCreated',
     file: 'handlers/triggers/onSlackTaskCreated.ts',

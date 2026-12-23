@@ -135,6 +135,21 @@ Firestore 백업(90일 수명 주기), 3년 지난 운행일지 GCS 아카이브
 4. 소속 직원이 다시 로그인 가능
 ```
 
+### 2.4 의견 확인과 답장
+
+의견 관리 화면에서 답장하는 것이 기본이다. 운영자가 승인한 답장을 명령으로 보낼 수도 있다.
+
+```bash
+# 답하지 않은 의견 (문서 ID·작성자·내용)
+npx tsx scripts/check-feedbacks.ts --open
+
+# 미리보기 → 발송 (답장 파일은 커밋되지 않는 scratch/ 에 둔다)
+npx tsx scripts/send-feedback-reply.ts --id=<의견 ID> --file=scratch/답변_예시.md
+npx tsx scripts/send-feedback-reply.ts --id=<의견 ID> --file=scratch/답변_예시.md --send
+```
+
+앱 알림·푸시·이메일이 바로 나가고 되돌릴 수 없다. 같은 의견에는 한 번만 보낼 수 있다. `--send`는 운영자가 그 답장을 승인했을 때만 쓴다.
+
 ---
 
 ## 3. 장애 대응
