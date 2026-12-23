@@ -23,25 +23,30 @@ export interface FeedbackReplyResult {
 export async function deliverFeedbackReply(feedbackId: string, replyText: string): Promise<FeedbackReplyResult> {
     // 1. 피드백 문서 조회
     const feedbackRef = db.collection("feedbacks").doc(feedbackId);
-    const feedbackDoc = await feedbackRef.get();
+    // 확인과 저장을 한 트랜잭션으로 묶는다 — 화면과 스크립트가 겹쳐도 한쪽만 보낸다.
+    // 알림은 되돌릴 수 없으므로 커밋된 뒤에만 보낸다.
+    const feedbackData = await db.runTransaction(async (tx) => {
+        const feedbackDoc = await tx.get(feedbackRef);
 
-    if (!feedbackDoc.exists) {
-        throw new HttpsError("not-found", "해당 의견을 찾을 수 없습니다.");
-    }
+        if (!feedbackDoc.exists) {
+            throw new HttpsError("not-found", "해당 의견을 찾을 수 없습니다.");
+        }
 
-    const feedbackData = feedbackDoc.data()!;
+        const data = feedbackDoc.data()!;
 
-    // 이미 답변 완료된 의견인지 확인
-    if (feedbackData.status === "resolved") {
-        throw new HttpsError("already-exists", "이미 답변이 발송된 의견입니다.");
-    }
+        // 이미 답변 완료된 의견인지 확인
+        if (data.status === "resolved") {
+            throw new HttpsError("already-exists", "이미 답변이 발송된 의견입니다.");
+        }
 
-    // 2. 답변 저장
-    await feedbackRef.update({
-        reply: replyText.trim(),
-        repliedAt: FieldValue.serverTimestamp(),
-        repliedBy: "superAdmin",
-        status: "resolved",
+        // 2. 답변 저장
+        tx.update(feedbackRef, {
+            reply: replyText.trim(),
+            repliedAt: FieldValue.serverTimestamp(),
+            repliedBy: "superAdmin",
+            status: "resolved",
+        });
+        return data;
     });
 
     // 3. 질문자에게 알림 발송 (앱 내 알림 + FCM)

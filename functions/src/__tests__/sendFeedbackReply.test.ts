@@ -7,6 +7,8 @@
 
 const mockFeedbackGet = jest.fn();
 const mockFeedbackUpdate = jest.fn().mockResolvedValue(undefined);
+// 트랜잭션은 한 번에 하나씩 돈다 — 실제 Firestore가 겹친 쓰기를 직렬화하는 것을 흉내 낸다
+let mockTxQueue: Promise<unknown> = Promise.resolve();
 const mockSendPushToUser = jest.fn().mockResolvedValue(undefined);
 const mockCreateInAppNotification = jest.fn().mockResolvedValue(undefined);
 const mockSendMail = jest.fn().mockResolvedValue(undefined);
@@ -15,8 +17,16 @@ const mockIsGmailConfigured = jest.fn(() => true);
 jest.mock('firebase-admin/firestore', () => ({
     getFirestore: () => ({
         collection: jest.fn(() => ({
-            doc: jest.fn(() => ({ get: mockFeedbackGet, update: mockFeedbackUpdate })),
+            doc: jest.fn(() => ({})),
         })),
+        runTransaction: (fn: (tx: unknown) => Promise<unknown>) => {
+            const run = mockTxQueue.then(() => fn({
+                get: () => mockFeedbackGet(),
+                update: (_ref: unknown, data: unknown) => { mockFeedbackUpdate(data); },
+            }));
+            mockTxQueue = run.catch(() => undefined);
+            return run;
+        },
     }),
     FieldValue: { serverTimestamp: jest.fn(() => 'SERVER_TIMESTAMP') },
 }));
@@ -92,6 +102,24 @@ describe('sendFeedbackReply', () => {
             expect(mockFeedbackUpdate).not.toHaveBeenCalled();
             expect(mockSendPushToUser).not.toHaveBeenCalled();
         });
+    });
+
+    it('두 경로가 동시에 보내도 한 번만 발송한다', async () => {
+        let current: Record<string, unknown> = { status: 'unread', authorUid: 'u1', userEmail: 'u1@example.com' };
+        mockFeedbackGet.mockImplementation(async () => ({ exists: true, data: () => current }));
+        mockFeedbackUpdate.mockImplementation((data: Record<string, unknown>) => { current = { ...current, ...data }; });
+
+        const results = await Promise.allSettled([
+            call({ feedbackId: 'f1', replyText: '첫 답변' }),
+            call({ feedbackId: 'f1', replyText: '둘째 답변' }),
+        ]);
+        mockFeedbackGet.mockReset();
+        mockFeedbackUpdate.mockReset();
+
+        expect(results.map(r => r.status)).toEqual(['fulfilled', 'rejected']);
+        expect(mockCreateInAppNotification).toHaveBeenCalledTimes(1);
+        expect(mockSendMail).toHaveBeenCalledTimes(1);
+        expect(current.reply).toBe('첫 답변');
     });
 
     describe('발송', () => {
