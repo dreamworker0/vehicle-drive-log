@@ -61,6 +61,13 @@ describe('onFeedbackReplyRequested', () => {
         }));
     });
 
+    it('보낸 뒤 결과 기록만 실패하면 발송 실패로 바꾸지 않는다', async () => {
+        mockUpdate.mockRejectedValueOnce(new Error('unavailable'));
+        await expect(run()).rejects.toThrow('unavailable');
+        expect(mockUpdate).toHaveBeenCalledTimes(1);
+        expect(mockUpdate).not.toHaveBeenCalledWith(expect.objectContaining({ status: 'failed' }));
+    });
+
     it('빈 답변은 보내지 않는다', async () => {
         requestData = { status: 'pending', replyText: '  ' };
         await run();

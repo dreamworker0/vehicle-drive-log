@@ -43,8 +43,10 @@ async function main(): Promise<void> {
     }
 
     const requestRef = db.collection('feedbackReplyRequests').doc(feedbackId);
-    // 실패로 끝난 요청만 다시 만들 수 있다 — 진행 중이면 아래 create가 거절한다
-    if ((await requestRef.get()).data()?.status === 'failed') await requestRef.delete();
+    // 실패로 끝난 요청만 다시 만든다. 그 밖의 상태는 이미 나갔을 수 있어 다시 보내지 않는다
+    const previous = (await requestRef.get()).data()?.status;
+    if (previous === 'failed') await requestRef.delete();
+    else if (previous) throw new Error(`이 의견의 발송 요청이 이미 있습니다(상태: ${previous}). 의견 상태와 함수 로그를 먼저 확인하세요.`);
     await requestRef.create({ replyText, status: 'pending', requestedAt: FieldValue.serverTimestamp() });
 
     for (let i = 0; i < WAIT_SECONDS / 2; i++) {

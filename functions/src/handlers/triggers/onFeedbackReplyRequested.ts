@@ -9,7 +9,7 @@
  */
 import { onDocumentCreated } from "firebase-functions/v2/firestore";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
-import { deliverFeedbackReply } from "../../services/feedback/deliverFeedbackReply";
+import { deliverFeedbackReply, type FeedbackReplyResult } from "../../services/feedback/deliverFeedbackReply";
 import { GMAIL_APP_PASSWORD } from "../../core/params";
 import * as logger from "firebase-functions/logger";
 
@@ -42,14 +42,17 @@ export const onFeedbackReplyRequested = onDocumentCreated(
             finishedAt: FieldValue.serverTimestamp(),
         });
 
+        let result: FeedbackReplyResult;
         try {
             if (!replyText) throw new Error("답변 내용이 비어 있습니다.");
-            const result = await deliverFeedbackReply(feedbackId, replyText);
-            await finish({ status: "sent", ...result });
+            result = await deliverFeedbackReply(feedbackId, replyText);
         } catch (err: unknown) {
             const message = (err as Error).message;
             logger.error(`[onFeedbackReplyRequested] 답변 발송 실패: ${feedbackId}`, message);
             await finish({ status: "failed", error: message });
+            return;
         }
+        // try 밖에 둔다 — 결과 기록만 실패했는데 '발송 실패'로 뒤바뀌면 안 된다
+        await finish({ status: "sent", ...result });
     }
 );
