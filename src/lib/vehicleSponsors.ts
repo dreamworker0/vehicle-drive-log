@@ -27,7 +27,7 @@ export function filterOrgsBySponsor<T extends SponsorFields>(orgs: T[], sponsorI
     return orgs.filter(org => org.vehicleSponsors?.some(s => s.id === sponsorId));
 }
 
-/** 차량 표시 이름 — 표시명이 없으면 차량명과 번호를 함께 적는다 */
+/** 차량 이름과 번호 — 단체가 가진 명단과 맞춰 보려면 번호가 있어야 한다 */
 export function vehicleLabel(v: Pick<Vehicle, 'displayName' | 'name' | 'plateNumber'>): string {
-    return v.displayName || [v.name, v.plateNumber].filter(Boolean).join(' ');
+    return [v.displayName || v.name, v.plateNumber].filter(Boolean).join(' ');
 }

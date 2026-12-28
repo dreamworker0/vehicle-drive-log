@@ -18,7 +18,7 @@ import SponsorOrgList from '../../components/superAdmin/SponsorOrgList';
 const org = (extra: Partial<Organization> = {}) =>
     ({ id: 'org1', name: '가나복지관', applicantUid: 'u', status: 'approved', ...extra }) as Organization;
 const VEHICLES = [
-    { id: 'v1', name: '스타리아', plateNumber: '12가1234' },
+    { id: 'v1', name: '현대', displayName: '스타리아', plateNumber: '12가1234' },
     { id: 'v2', name: '레이', plateNumber: '34나5678' },
     { id: 'v3', name: '옛차', plateNumber: '56다9999', retired: { isRetired: true } },
 ];
