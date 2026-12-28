@@ -1,6 +1,6 @@
 ---
 name: data-export-pattern
-description: PDF(인쇄 레이아웃) 및 Excel(xlsx 동적 로딩) 파일 내보내기 구현 및 갱신 패턴 가이드
+description: PDF(인쇄 레이아웃) 및 Excel(hucre 동적 로딩) 파일 내보내기 구현 및 갱신 패턴 가이드
 ---
 
 # 📊 데이터 내보내기 패턴 (PDF & Excel Export)
@@ -70,14 +70,15 @@ export function downloadVehiclePdf(
 
 ---
 
-## 2. Excel 내보내기 패턴 (XLSX 동적 임포트)
+## 2. Excel 내보내기 패턴 (hucre 동적 임포트)
 
-엑셀 저장 기능은 번들 크기 최소화를 위해 `xlsx` 패키지를 전역적으로 가져오지 않고, **다운로드 함수 호출 시점에만 비동기 동적 임포트(Dynamic Import)** 해야 합니다.
+엑셀 파일은 [`src/lib/xlsxFile.ts`](../../../src/lib/xlsxFile.ts)의 `buildTableSheet`·`saveXlsxFile`로 만든다. 라이브러리(`hucre`)는 이 파일이 **내려받을 때만 동적으로** 불러오므로, 다른 곳에서 직접 import하지 않는다(타입만 가져오는 것은 괜찮다).
 
 ### 2.1 파일 통합 규칙
+*   **서식이 필요한 엑셀**: 결재란·테두리·쪽 설정이 있는 시트는 [`src/lib/driveLogPrintSheet.ts`](../../../src/lib/driveLogPrintSheet.ts)처럼 `WriteSheet`를 직접 만들어 `saveXlsxFile`에 넘긴다.
 *   **통합 파일**: 모든 엑셀 다운로드 헬퍼는 개별 파일을 새로 만들지 않고, [`src/lib/excelExport.ts`](../../../src/lib/excelExport.ts) 하나의 공용 파일 내에 함수를 추가하여 관리합니다.
 
-### 2.2 구현 5단계 및 예시 코드
+### 2.2 구현 3단계 및 예시 코드
 ```typescript
 export async function downloadDriveLogsExcel(
     records: any[],
@@ -90,10 +91,7 @@ export async function downloadDriveLogsExcel(
         return;
     }
 
-    // 2단계: xlsx 동적 임포트 (중요!)
-    const XLSX = await import('xlsx');
-
-    // 3단계: 사용자 친화적인 한글 헤더 매핑
+    // 2단계: 사용자 친화적인 한글 헤더 매핑
     const rows = records.map(rec => ({
         '일자': rec.date,
         '차량번호': rec.vehicleNumber,
@@ -102,20 +100,8 @@ export async function downloadDriveLogsExcel(
         '목적': rec.purpose
     }));
 
-    // 4단계: 워크시트 생성 및 열 너비(wch) 지정
-    const ws = XLSX.utils.json_to_sheet(rows);
-    ws['!cols'] = [
-        { wch: 12 }, // 일자
-        { wch: 15 }, // 차량번호
-        { wch: 12 }, // 운행전km
-        { wch: 12 }, // 운행후km
-        { wch: 25 }  // 목적
-    ];
-
-    // 5단계: 워크북 생성 및 파일 쓰기
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, '기록');
-    XLSX.writeFile(wb, `${filename}.xlsx`);
+    // 3단계: 열 너비와 함께 시트를 만들어 내려받기 (반출 기록 recordExport도 잊지 않는다)
+    await saveXlsxFile([buildTableSheet('기록', rows, [12, 15, 12, 12, 25])], filename);
 }
 ```
 

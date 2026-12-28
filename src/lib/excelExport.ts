@@ -1,13 +1,15 @@
 /**
  * 엑셀 다운로드 유틸리티
  * 운행일지 데이터를 엑셀 파일로 내보냅니다.
- * xlsx 라이브러리는 동적 import로 필요 시에만 로드합니다 (276KB 절약).
+ * 엑셀 라이브러리는 xlsxFile.ts가 파일을 만들 때만 불러온다.
  */
 import {
     resolveStartKm, resolveEndKm, resolveDistanceCell, resolveDateStr, resolveStartTime, resolveEndTime,
 } from './driveLogExportFields';
 import { formatTimestampTime, formatTimestampFull } from './dateUtils';
 import { recordExport } from './audit/recordExport';
+import { buildDriveLogPrintSheet, type PrintSheetOptions } from './driveLogPrintSheet';
+import { buildTableSheet, saveXlsxFile } from './xlsxFile';
 import type { AuditLog } from '../types/auditLog';
 import type { FirestoreTimestamp } from '../types/common';
 import {
@@ -15,11 +17,9 @@ import {
 } from './auditLogLabels';
 import { formatFuelAmount } from './fuelFormat';
 
-/**
- * 운행일지 데이터를 엑셀 파일로 다운로드
- * @param {Array} logs - 운행일지 배열
- * @param {string} filename - 파일명 (확장자 제외)
- */
+/** 목록 시트 이름 — 결재용 '운행일지_출력' 시트와 나란히 놓인다 */
+const DATA_SHEET_NAME = '운행일지_데이터';
+
 interface ExcelDriveLog {
     date?: string;
     timestamp?: FirestoreTimestamp;
@@ -48,7 +48,16 @@ interface ExcelDriveLog {
     notes?: string;
 }
 
-export async function downloadDriveLogsExcel(logs: ExcelDriveLog[], filename = '운행일지', { onError, includeHipass = false, includePassengers = false, includeFuel = false }: { onError?: (msg: string) => void; includeHipass?: boolean; includePassengers?: boolean; includeFuel?: boolean } = {}) {
+/**
+ * 운행일지를 시트 두 개짜리 엑셀 파일로 다운로드한다.
+ * - `운행일지_데이터`: 정리·집계용 목록 (화면과 같은 순서)
+ * - `운행일지_출력`: 결재란이 있는 PDF 양식. 파일을 열면 이 시트가 먼저 보인다
+ *
+ * @param logs - 운행일지 배열
+ * @param filename - 파일명 (확장자 제외)
+ */
+export async function downloadDriveLogsExcel(logs: ExcelDriveLog[], filename = '운행일지', { onError, ...printOptions }: { onError?: (msg: string) => void } & PrintSheetOptions = {}) {
+    const { includeHipass = false, includePassengers = false, includeFuel = false } = printOptions;
     if (!logs || logs.length === 0) {
         onError?.('다운로드할 데이터가 없습니다.');
         return false;
@@ -56,9 +65,6 @@ export async function downloadDriveLogsExcel(logs: ExcelDriveLog[], filename = '
 
     // 출발지 열은 **기록에 있을 때만** 넣는다 — 분관을 쓰지 않는 기관의 파일은 예전 그대로다.
     const includeStartLocation = logs.some(log => (log.startLocation || '').trim() !== '');
-
-    // xlsx 라이브러리 동적 로드
-    const XLSX = await import('xlsx');
 
     // 데이터 변환
     const rows = logs.map((log: ExcelDriveLog) => {
@@ -98,43 +104,41 @@ export async function downloadDriveLogsExcel(logs: ExcelDriveLog[], filename = '
         return row;
     });
 
-    // 워크시트 생성
-    const ws = XLSX.utils.json_to_sheet(rows);
-
     // 열 너비 설정
     const cols = [
-        { wch: 12 },  // 날짜
-        { wch: 10 },  // 출발시각 (이틀 이상 걸린 운행은 '9/1 17:00'처럼 날짜가 앞에 붙는다)
-        { wch: 6 },   // 도착시각
-        { wch: 10 },  // 운전자
-        { wch: 14 },  // 차량
-        ...(includeStartLocation ? [{ wch: 14 }] : []),  // 출발지
-        { wch: 28 },  // 목적지
-        { wch: 22 },  // 사용목적
-        { wch: 8 },   // 출발Km
-        { wch: 8 },   // 도착Km
-        { wch: 8 },   // 주행거리
-        { wch: 8 },   // 탑승인원
+        12,  // 날짜
+        10,  // 출발시각 (이틀 이상 걸린 운행은 '9/1 17:00'처럼 날짜가 앞에 붙는다)
+        6,   // 도착시각
+        10,  // 운전자
+        14,  // 차량
+        ...(includeStartLocation ? [14] : []),  // 출발지
+        28,  // 목적지
+        22,  // 사용목적
+        8,   // 출발Km
+        8,   // 도착Km
+        8,   // 주행거리
+        8,   // 탑승인원
     ];
     if (includeFuel) {
-        cols.push({ wch: 16 });  // 주유금액(주유량)
+        cols.push(16);  // 주유금액(주유량)
     }
     if (includeHipass) {
-        cols.push({ wch: 20 });  // 하이패스카드
-        cols.push({ wch: 12 });  // 사용전금액
-        cols.push({ wch: 12 });  // 사용후금액
+        cols.push(20);  // 하이패스카드
+        cols.push(12);  // 사용전금액
+        cols.push(12);  // 사용후금액
     }
     if (includePassengers) {
-        cols.push({ wch: 20 });  // 공동운전자
-        cols.push({ wch: 20 });  // 동행자
+        cols.push(20);  // 공동운전자
+        cols.push(20);  // 동행자
     }
-    cols.push({ wch: 20 });  // 비고
-    ws['!cols'] = cols;
+    cols.push(20);  // 비고
 
-    // 워크북 생성 및 다운로드
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, '운행일지');
-    XLSX.writeFile(wb, `${filename}.xlsx`);
+    // 데이터 시트를 앞에 둔다 — 첫 시트를 읽어 가는 매크로·프로그램이 계속 목록을 읽게 한다
+    // 열면 출력 시트가 먼저 보인다
+    await saveXlsxFile([
+        buildTableSheet(DATA_SHEET_NAME, rows, cols),
+        buildDriveLogPrintSheet(logs, printOptions),
+    ], filename, 1);
 
     // 접속기록 — 반출 사실만 남긴다(형식·대상·건수). 데이터 내용은 담지 않는다.
     recordExport('excel', 'driveLogs', logs.length);
@@ -173,8 +177,6 @@ export async function downloadMaintenanceExcel(
         return false;
     }
 
-    const XLSX = await import('xlsx');
-
     const rows = records.map((rec) => ({
         '날짜': rec.date || '',
         '차량': rec.vehicleName || '',
@@ -188,24 +190,20 @@ export async function downloadMaintenanceExcel(
         '차량차단': rec.blockVehicle ? 'O' : '',
     }));
 
-    const ws = XLSX.utils.json_to_sheet(rows);
-
-    ws['!cols'] = [
-        { wch: 12 },  // 날짜
-        { wch: 14 },  // 차량
-        { wch: 12 },  // 정비유형
-        { wch: 12 },  // 비용
-        { wch: 16 },  // 정비소
-        { wch: 10 },  // 현재km
-        { wch: 12 },  // 다음정비km
-        { wch: 12 },  // 다음정비일
-        { wch: 24 },  // 메모
-        { wch: 8 },   // 차량차단
+    const widths = [
+        12,  // 날짜
+        14,  // 차량
+        12,  // 정비유형
+        12,  // 비용
+        16,  // 정비소
+        10,  // 현재km
+        12,  // 다음정비km
+        12,  // 다음정비일
+        24,  // 메모
+        8,   // 차량차단
     ];
 
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, '정비기록');
-    XLSX.writeFile(wb, `${filename}.xlsx`);
+    await saveXlsxFile([buildTableSheet('정비기록', rows, widths)], filename);
 
     // 접속기록 — 반출 사실만 남긴다(형식·대상·건수). 데이터 내용은 담지 않는다.
     recordExport('excel', 'maintenance', records.length);
@@ -240,8 +238,6 @@ export async function downloadFuelLogsExcel(
         return false;
     }
 
-    const XLSX = await import('xlsx');
-
     const rows = records.map((rec) => {
         const timeStr = formatTimestampTime(rec.createdAt, { hour12: false });
         const isChargeable = ['electric', 'hydrogen'].includes(rec.fuelType || '');
@@ -258,22 +254,18 @@ export async function downloadFuelLogsExcel(
         };
     });
 
-    const ws = XLSX.utils.json_to_sheet(rows);
-
-    ws['!cols'] = [
-        { wch: 12 },  // 날짜
-        { wch: 8 },   // 시각
-        { wch: 14 },  // 차량
-        { wch: 10 },  // 주유/충전원
-        { wch: 12 },  // 주유미터
-        { wch: 12 },  // 주유/충전량
-        { wch: 14 },  // 주유/충전금액
-        { wch: 24 },  // 비고
+    const widths = [
+        12,  // 날짜
+        8,   // 시각
+        14,  // 차량
+        10,  // 주유/충전원
+        12,  // 주유미터
+        12,  // 주유/충전량
+        14,  // 주유/충전금액
+        24,  // 비고
     ];
 
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, '주유충전기록');
-    XLSX.writeFile(wb, `${filename}.xlsx`);
+    await saveXlsxFile([buildTableSheet('주유충전기록', rows, widths)], filename);
 
     // 접속기록 — 반출 사실만 남긴다(형식·대상·건수). 데이터 내용은 담지 않는다.
     recordExport('excel', 'fuelLogs', records.length);
@@ -306,8 +298,6 @@ export async function downloadHipassChargesExcel(
         return false;
     }
 
-    const XLSX = await import('xlsx');
-
     const rows = records.map((rec) => {
         const timeStr = formatTimestampTime(rec.createdAt, { hour12: false });
         return {
@@ -322,22 +312,18 @@ export async function downloadHipassChargesExcel(
         };
     });
 
-    const ws = XLSX.utils.json_to_sheet(rows);
-
-    ws['!cols'] = [
-        { wch: 12 },  // 날짜
-        { wch: 8 },   // 시각
-        { wch: 10 },  // 충전자
-        { wch: 14 },  // 차량
-        { wch: 20 },  // 하이패스 카드
-        { wch: 12 },  // 충전금액
-        { wch: 14 },  // 충전전잔액
-        { wch: 14 },  // 충전후잔액
+    const widths = [
+        12,  // 날짜
+        8,   // 시각
+        10,  // 충전자
+        14,  // 차량
+        20,  // 하이패스 카드
+        12,  // 충전금액
+        14,  // 충전전잔액
+        14,  // 충전후잔액
     ];
 
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, '하이패스충전기록');
-    XLSX.writeFile(wb, `${filename}.xlsx`);
+    await saveXlsxFile([buildTableSheet('하이패스충전기록', rows, widths)], filename);
 
     // 접속기록 — 반출 사실만 남긴다(형식·대상·건수). 데이터 내용은 담지 않는다.
     recordExport('excel', 'hipassCharges', records.length);
@@ -366,8 +352,6 @@ export async function downloadAuditLogsExcel(
         return false;
     }
 
-    const XLSX = await import('xlsx');
-
     const rows = logs.map((log) => ({
         '일시': formatTimestampFull(log.at) || '',
         '구분': describeEvent(log),
@@ -381,24 +365,20 @@ export async function downloadAuditLogsExcel(
         '반출 건수': typeof log.recordCount === 'number' ? log.recordCount : '',
     }));
 
-    const ws = XLSX.utils.json_to_sheet(rows);
-
-    ws['!cols'] = [
-        { wch: 18 },  // 일시
-        { wch: 16 },  // 구분
-        { wch: 14 },  // 행위자
-        { wch: 14 },  // 행위자 확인
-        { wch: 18 },  // 대상 직원
-        { wch: 24 },  // 바뀐 항목
-        { wch: 16 },  // 접속지 IP
-        { wch: 18 },  // 접속 환경
-        { wch: 22 },  // 반출 대상
-        { wch: 10 },  // 반출 건수
+    const widths = [
+        18,  // 일시
+        16,  // 구분
+        14,  // 행위자
+        14,  // 행위자 확인
+        18,  // 대상 직원
+        24,  // 바뀐 항목
+        16,  // 접속지 IP
+        18,  // 접속 환경
+        22,  // 반출 대상
+        10,  // 반출 건수
     ];
 
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, '접속기록');
-    XLSX.writeFile(wb, `${filename}.xlsx`);
+    await saveXlsxFile([buildTableSheet('접속기록', rows, widths)], filename);
 
     // 접속기록 — 반출 사실만 남긴다(형식·대상·건수). 데이터 내용은 담지 않는다.
     recordExport('excel', 'auditLogs', logs.length);

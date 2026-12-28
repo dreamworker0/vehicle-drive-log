@@ -103,6 +103,38 @@ export function resolveEndTime(log: ExportableDriveLog): string {
     return log.endTime || log.arrivalTime || '';
 }
 
+/**
+ * 결재용 양식(PDF·엑셀 출력 시트)의 행 순서 — 날짜 오름차순, 같은 날짜 안에서는 출발 시각 오름차순.
+ *
+ * 날짜 접두어가 붙지 않은 원래 시각으로 견준다 — 접두어가 붙으면 다일 운행이 문자열 비교에서
+ * 그 날짜의 맨 뒤로 밀린다.
+ */
+export function compareByDeparture(a: ExportableDriveLog, b: ExportableDriveLog): number {
+    return resolveDateStr(a).localeCompare(resolveDateStr(b))
+        || resolveStartTimeRaw(a).localeCompare(resolveStartTimeRaw(b));
+}
+
+/** 비고 칸을 만드는 데 필요한 필드 */
+export interface HipassNoteFields {
+    notes?: string;
+    hipassCardNumber?: string;
+    hipassBalanceBefore?: number;
+    hipassBalanceAfter?: number;
+}
+
+/** 결재용 양식의 비고 — 하이패스 포함이면 사용액·잔액을 비고 뒤에 붙인다 */
+export function buildExportNote(log: HipassNoteFields, includeHipass = false): string {
+    const note = log.notes || '';
+    if (!includeHipass || !log.hipassCardNumber) return note;
+    // hipassBalanceAfter는 '사용 후 잔액'(직원이 입력), hipassBalanceBefore는 '사용 전 잔액'(카드 잔액).
+    // 사용액은 before - after다 — submitDriveLog(usedAmount)·VehicleStatusSection 표시와 같은 규칙.
+    // 과거에는 after를 '사용액', before-after를 '남음'으로 인쇄해 두 값이 뒤바뀌어 나갔다.
+    const remaining = log.hipassBalanceAfter ?? 0;
+    const used = Math.max(0, (log.hipassBalanceBefore ?? 0) - remaining);
+    const hipassInfo = `[하이패스] ${used.toLocaleString()}원 사용, ${remaining.toLocaleString()}원 남음`;
+    return note ? `${note} / ${hipassInfo}` : hipassInfo;
+}
+
 /** 주유 조인에 필요한 운행일지 최소 형태 (조인 결과를 기록할 fuelSummary 포함) */
 interface FuelJoinableDriveLog extends ExportableDriveLog {
     vehicleId?: string;

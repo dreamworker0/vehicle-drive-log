@@ -10,6 +10,7 @@ import { captureError } from '../lib/sentry';
 import { notifyUser } from '../lib/notify';
 import { isStaleChunkError, STALE_CHUNK_MESSAGE } from '../lib/staleChunk';
 import { toLocalDateStr } from '../lib/dateUtils';
+import { buildTableSheet, saveXlsxFile } from '../lib/xlsxFile';
 import { recordExport } from '../lib/audit/recordExport';
 import { extractDateStr, logDistance } from './utils/aggregationUtils';
 import {
@@ -203,57 +204,46 @@ export default function useMonthlyReport() {
     const exportExcel = useCallback(async () => {
         if (filteredLogs.length === 0) return;
 
-        let XLSX: typeof import('xlsx');
+        // 출발지는 기록에 있을 때만 열을 만든다 — 분관을 쓰지 않는 기관의 파일은 예전 그대로다.
+        const includeStartLocation = filteredLogs.some(l => (l.startLocation || '').trim() !== '');
+        const rows = filteredLogs.map(l => {
+            const ts = (l.timestamp as { toDate?: () => Date })?.toDate?.();
+            return {
+                '날짜': extractDateStr(l) || (ts ? toLocalDateStr(ts) : ''),
+                '운전자': l.driverName || '',
+                '차량': l.vehicleDisplayName || l.vehicleName || '',
+                ...(includeStartLocation ? { '출발지': l.startLocation || '' } : {}),
+                '도착지': l.destination || '',
+                '출발(km)': l.startKm || 0,
+                '도착(km)': l.endKm || 0,
+                '주행거리(km)': logDistance(l),
+                '목적': l.purpose || '',
+                '출발시간': l.startTime || '',
+                '도착시간': l.endTime || '',
+            };
+        });
+        const widths = [
+            12, // 날짜
+            10, // 운전자
+            14, // 차량
+            ...(includeStartLocation ? [14] : []), // 출발지
+            16, // 도착지
+            10, // 출발(km)
+            10, // 도착(km)
+            12, // 주행거리
+            12, // 목적
+            10, // 출발시간
+            10, // 도착시간
+        ];
+
         try {
-            XLSX = await import('xlsx');
+            await saveXlsxFile([buildTableSheet('운행일지', rows, widths)], `운행통계_${startDate}_${endDate}`);
         } catch (err) {
             // 모듈을 못 받으면 아무 반응 없이 끝났다 — 배포 직후 구버전 탭이면 새로고침 안내
-            console.error('엑셀 모듈 로드 실패:', err);
+            console.error('엑셀 만들기 실패:', err);
             notifyUser(isStaleChunkError(err) ? STALE_CHUNK_MESSAGE : '엑셀 다운로드 중 오류가 발생했습니다.', 'error');
             return;
         }
-
-        // 출발지는 기록에 있을 때만 열을 만든다 — 분관을 쓰지 않는 기관의 파일은 예전 그대로다.
-        const includeStartLocation = filteredLogs.some(l => (l.startLocation || '').trim() !== '');
-        const headers = ['날짜', '운전자', '차량', ...(includeStartLocation ? ['출발지'] : []), '도착지', '출발(km)', '도착(km)', '주행거리(km)', '목적', '출발시간', '도착시간'];
-        const rows = filteredLogs.map(l => {
-            const ts = (l.timestamp as { toDate?: () => Date })?.toDate?.();
-            return [
-            extractDateStr(l) || (ts ? toLocalDateStr(ts) : ''),
-            l.driverName || '',
-            l.vehicleDisplayName || l.vehicleName || '',
-            ...(includeStartLocation ? [l.startLocation || ''] : []),
-            l.destination || '',
-            l.startKm || 0,
-            l.endKm || 0,
-            logDistance(l),
-            l.purpose || '',
-            l.startTime || '',
-            l.endTime || '',
-            ];
-        });
-
-        const wsData = [headers, ...rows];
-        const ws = XLSX.utils.aoa_to_sheet(wsData);
-
-        // 컬럼 너비 자동 설정
-        ws['!cols'] = [
-            { wch: 12 }, // 날짜
-            { wch: 10 }, // 운전자
-            { wch: 14 }, // 차량
-            ...(includeStartLocation ? [{ wch: 14 }] : []), // 출발지
-            { wch: 16 }, // 도착지
-            { wch: 10 }, // 출발(km)
-            { wch: 10 }, // 도착(km)
-            { wch: 12 }, // 주행거리
-            { wch: 12 }, // 목적
-            { wch: 10 }, // 출발시간
-            { wch: 10 }, // 도착시간
-        ];
-
-        const wb = XLSX.utils.book_new();
-        XLSX.utils.book_append_sheet(wb, ws, '운행일지');
-        XLSX.writeFile(wb, `운행통계_${startDate}_${endDate}.xlsx`);
         // 운전자·목적지·시각을 담은 파일이라 개인정보 반출이다(고시 제16조). 다른 내보내기 경로는
         // 모두 기록하는데 이 화면만 빠져 있었다(2026-10-14 감사). fire-and-forget이라 내려받기를 막지 않는다.
         recordExport('excel', 'driveLogs', filteredLogs.length);

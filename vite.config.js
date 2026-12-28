@@ -74,7 +74,6 @@ export default defineConfig({
   resolve: {
     alias: {
       '@': __dirname + 'src',
-      'xlsx': 'xlsx/dist/xlsx.mini.min.js',
     },
   },
   plugins: [
@@ -193,7 +192,6 @@ export default defineConfig({
             'react-router',
             'react-router-dom',
           ],
-          'xlsx': ['xlsx'],
           // sentryClient(재수출 파사드)를 SDK와 같은 청크에 강제 배치 — 파사드가 자체 코드가 없어
           // Rollup이 공유 청크로 접어 넣으면 SDK로의 정적 엣지가 생겨 지연 로딩이 무력화된다
           'sentry': ['@sentry/react', './src/lib/sentryClient.ts'],

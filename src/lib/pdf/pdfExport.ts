@@ -6,7 +6,8 @@ import { getPdfStyles, formatDate, formatNumber, escapeHtml, buildApprovalSignCe
 import { measurePageMetrics, paginateByHeight } from './pageFit';
 import { recordExport } from '../audit/recordExport';
 import {
-    resolveStartKm, resolveEndKm, resolveDistance, resolveDistanceCell, resolveDateStr, resolveStartTime, resolveStartTimeRaw, resolveEndTime,
+    resolveStartKm, resolveEndKm, resolveDistance, resolveDistanceCell, resolveDateStr, resolveStartTime, resolveEndTime,
+    buildExportNote, compareByDeparture,
 } from '../driveLogExportFields';
 import type { FirestoreTimestamp } from '../../types/common';
 
@@ -81,13 +82,7 @@ export function downloadDriveLogsPdf(logs: PdfLogEntry[], options: { onError?: (
     const includeStartLocation = hasStartLocation(logs);
 
     // 날짜순 정렬 (오래된 순), 같은 날짜 내 출발 시간 오름차순
-    const sorted = [...logs].sort((a, b) => {
-        const dateCmp = resolveDateStr(a).localeCompare(resolveDateStr(b));
-        if (dateCmp !== 0) return dateCmp;
-        // 날짜 접두어가 붙지 않은 원래 시각으로 견준다 — 접두어가 붙으면 다일 운행이
-        // 문자열 비교에서 그 날짜의 맨 뒤로 밀린다.
-        return resolveStartTimeRaw(a).localeCompare(resolveStartTimeRaw(b));
-    });
+    const sorted = [...logs].sort(compareByDeparture);
 
     const layout = { orgName, period, vehicleName, approvalLine, includeHipass, includePassengers, includeFuel, includeStartLocation };
 
@@ -124,17 +119,7 @@ function buildLogRow(log: PdfLogEntry, rowNo: number, includeHipass = false, inc
     const date = resolveDateStr(log, '-');
     const distance = resolveDistanceCell(log);
 
-    // 하이패스 정보를 비고에 합침
-    let noteText = log.notes || '';
-    if (includeHipass && log.hipassCardNumber) {
-        // hipassBalanceAfter는 '사용 후 잔액'(직원이 입력), hipassBalanceBefore는 '사용 전 잔액'(카드 잔액).
-        // 사용액은 before - after다 — submitDriveLog(usedAmount)·VehicleStatusSection 표시와 같은 규칙.
-        // 과거에는 after를 '사용액', before-after를 '남음'으로 인쇄해 두 값이 뒤바뀌어 나갔다.
-        const remaining = log.hipassBalanceAfter ?? 0;
-        const used = Math.max(0, (log.hipassBalanceBefore ?? 0) - remaining);
-        const hipassInfo = `[하이패스] ${used.toLocaleString()}원 사용, ${remaining.toLocaleString()}원 남음`;
-        noteText = noteText ? `${noteText} / ${hipassInfo}` : hipassInfo;
-    }
+    const noteText = buildExportNote(log, includeHipass);
 
     return `
         <tr>
