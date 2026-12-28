@@ -9,6 +9,7 @@ import { getAllDriveLogsForExport, getFuelLogs } from '../../lib/firestore';
 import { attachFuelSummary } from '../../lib/driveLogExportFields';
 import { matchesSearch } from './matchesSearch';
 import type { Organization } from '../../types/organization';
+import type { Vehicle } from '../../types/vehicle';
 
 export interface ExportFilters {
     vehicleId: string;
@@ -52,6 +53,7 @@ export function useDriveLogExport(
     orgId: string | null | undefined,
     filters: ExportFilters,
     org: Organization | null,
+    vehicles: Vehicle[] = [],
 ) {
     const { showToast } = useToast();
     const [includeHipass, setIncludeHipass] = useExportOption('hipass');
@@ -109,7 +111,11 @@ export function useDriveLogExport(
                 const useApproval = org?.hideApprovalLine
                     ? []
                     : ((org?.approvalLine?.length ?? 0) > 0 ? org!.approvalLine! : defaultApproval);
+                // 차량을 골라 뽑으면 제목에 차량명을 적는다(차량별로 결재받는 기관이 구분하기 쉽게).
+                // 목록에서 못 찾는 차량(삭제 등)이면 이름을 알 수 없으므로 차량 열이 있는 양식 그대로 둔다.
+                const vehicle = filters.vehicleId ? vehicles.find(v => v.id === filters.vehicleId) : undefined;
                 downloadDriveLogsPdf(finalLogs, {
+                    vehicleName: vehicle?.displayName || vehicle?.name || '',
                     orgName: org?.name || '',
                     period,
                     approvalLine: useApproval,

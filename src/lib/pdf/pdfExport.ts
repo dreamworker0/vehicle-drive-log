@@ -66,14 +66,15 @@ function hasStartLocation(logs: PdfLogEntry[]) {
  * @param {Object} options - 옵션
  * @param {string} options.orgName - 기관명
  * @param {string} options.period - 기간 문자열
+ * @param {string} options.vehicleName - 한 차량만 골라 뽑을 때의 차량명. 제목에 적고 차량 열을 뺀다
  */
-export function downloadDriveLogsPdf(logs: PdfLogEntry[], options: { onError?: (msg: string) => void; orgName?: string; period?: string; approvalLine?: ApprovalEntry[]; includeHipass?: boolean; includePassengers?: boolean; includeFuel?: boolean } = {}) {
+export function downloadDriveLogsPdf(logs: PdfLogEntry[], options: { onError?: (msg: string) => void; orgName?: string; period?: string; vehicleName?: string; approvalLine?: ApprovalEntry[]; includeHipass?: boolean; includePassengers?: boolean; includeFuel?: boolean } = {}) {
     if (!logs || logs.length === 0) {
         options.onError?.('다운로드할 데이터가 없습니다.');
         return false;
     }
 
-    const { orgName = '', period = '', approvalLine = [], includeHipass = false, includePassengers = false, includeFuel = false } = options;
+    const { orgName = '', period = '', vehicleName = '', approvalLine = [], includeHipass = false, includePassengers = false, includeFuel = false } = options;
 
     // 출발지 열은 **기록에 있을 때만** 넣는다. 분관을 쓰지 않는 기관의 출력물은 예전과 한 칸도
     // 달라지지 않아야 한다(관공서에 그대로 제출하는 서식이다).
@@ -88,7 +89,7 @@ export function downloadDriveLogsPdf(logs: PdfLogEntry[], options: { onError?: (
         return resolveStartTimeRaw(a).localeCompare(resolveStartTimeRaw(b));
     });
 
-    const layout = { orgName, period, approvalLine, includeHipass, includePassengers, includeFuel, includeStartLocation };
+    const layout = { orgName, period, vehicleName, approvalLine, includeHipass, includePassengers, includeFuel, includeStartLocation };
 
     // 페이지 분할 — 행 높이가 내용에 따라 달라지므로 실제로 재서 나눈다 (pageFit.ts)
     const pages = splitPages(sorted, layout);
@@ -119,7 +120,7 @@ export function downloadDriveLogsPdf(logs: PdfLogEntry[], options: { onError?: (
 /**
  * 운행일지 데이터 행을 HTML TR로 변환
  */
-function buildLogRow(log: PdfLogEntry, rowNo: number, includeHipass = false, includePassengers = false, includeFuel = false, includeStartLocation = false) {
+function buildLogRow(log: PdfLogEntry, rowNo: number, includeHipass = false, includePassengers = false, includeFuel = false, includeStartLocation = false, includeVehicle = true) {
     const date = resolveDateStr(log, '-');
     const distance = resolveDistanceCell(log);
 
@@ -142,7 +143,7 @@ function buildLogRow(log: PdfLogEntry, rowNo: number, includeHipass = false, inc
             <td class="center col-time">${escapeHtml(resolveStartTime(log))}</td>
             <td class="center col-time">${escapeHtml(resolveEndTime(log))}</td>
             <td class="center">${escapeHtml(log.driverName || '')}</td>
-            <td class="center">${escapeHtml(log.vehicleDisplayName || log.vehicleName || '')}</td>
+            ${includeVehicle ? `<td class="center">${escapeHtml(log.vehicleDisplayName || log.vehicleName || '')}</td>` : ''}
             ${includeStartLocation ? `<td>${escapeHtml(log.startLocation || '')}</td>` : ''}
             <td>${escapeHtml(log.destination || '')}</td>
             <td>${escapeHtml(log.purpose || '')}</td>
@@ -163,13 +164,14 @@ function buildLogRow(log: PdfLogEntry, rowNo: number, includeHipass = false, inc
  * 칸이 전부 비어 있으므로 조건부 열을 어느 위치에 넣든 인쇄 결과는 같다 — **개수만** 헤더와
  * 맞으면 된다(열 너비는 헤더의 class가 정한다).
  */
-function buildEmptyRows(count: number, includePassengers = false, includeFuel = false, includeStartLocation = false) {
+function buildEmptyRows(count: number, includePassengers = false, includeFuel = false, includeStartLocation = false, includeVehicle = true) {
     return Array(count).fill(null).map(() => `
         <tr>
             <td class="center">&nbsp;</td>
             <td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td>
             <td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td>
-            <td>&nbsp;</td><td>&nbsp;</td><td>&nbsp;</td>
+            <td>&nbsp;</td><td>&nbsp;</td>
+            ${includeVehicle ? '<td>&nbsp;</td>' : ''}
             ${includeStartLocation ? '<td>&nbsp;</td>' : ''}
             ${includeFuel ? '<td>&nbsp;</td>' : ''}
             ${includePassengers ? '<td>&nbsp;</td>' : ''}
@@ -208,9 +210,10 @@ function buildApprovalHtml(approvalLine: ApprovalEntry[], hidden = false) {
  * 들어가는 다섯 칸이 목적지·사용목적과 남는 폭을 똑같이 나눠 가졌다. 그만큼 목적지가 좁아져
  * 주소가 3줄로 접혔다. 폭은 pdfStyles.ts의 col-* 클래스가 정한다(auto 칸이 나머지를 나눈다).
  */
-function buildColGroup(includeStartLocation = false, includeFuel = false, includePassengers = false) {
+function buildColGroup(includeStartLocation = false, includeFuel = false, includePassengers = false, includeVehicle = true) {
     const classes = [
-        'col-no', 'col-date', 'col-time', 'col-time', 'col-driver', 'col-vehicle',
+        'col-no', 'col-date', 'col-time', 'col-time', 'col-driver',
+        ...(includeVehicle ? ['col-vehicle'] : []),
         ...(includeStartLocation ? ['col-dest'] : []),
         'col-dest', 'col-purpose', 'col-km', 'col-km', 'col-km', 'col-passenger',
         ...(includeFuel ? ['col-fuel'] : []),
@@ -223,22 +226,24 @@ function buildColGroup(includeStartLocation = false, includeFuel = false, includ
 /**
  * 단일 페이지 HTML 생성
  */
-function buildPageHtml(page: PageContent, pageIdx: number, totalPages: number, { orgName, period, approvalLine, includeHipass = false, includePassengers = false, includeFuel = false, includeStartLocation = false, totalAllDistance = null }: { orgName: string; period: string; approvalLine: ApprovalEntry[]; includeHipass?: boolean; includePassengers?: boolean; includeFuel?: boolean; includeStartLocation?: boolean; totalAllDistance?: number | null }) {
+function buildPageHtml(page: PageContent, pageIdx: number, totalPages: number, { orgName, period, vehicleName = '', approvalLine, includeHipass = false, includePassengers = false, includeFuel = false, includeStartLocation = false, totalAllDistance = null }: { orgName: string; period: string; vehicleName?: string; approvalLine: ApprovalEntry[]; includeHipass?: boolean; includePassengers?: boolean; includeFuel?: boolean; includeStartLocation?: boolean; totalAllDistance?: number | null }) {
     const pageNum = pageIdx + 1;
+    // 한 차량만 골랐으면 모든 행의 차량이 같다 — 제목에 크게 적고 열은 뺀다
+    const includeVehicle = !vehicleName;
     const pageTotalDistance = page.rows.reduce((sum, log) => sum + resolveDistance(log), 0);
     // 거리를 적은 행이 하나라도 있으면 합이 0이어도 0으로 적는다 (모두 0km 운행인 페이지)
     const pageHasDistance = page.rows.some(log => resolveDistanceCell(log) !== null);
 
-    const rowsHtml = page.rows.map((log: PdfLogEntry, idx: number) => buildLogRow(log, page.start + idx + 1, includeHipass, includePassengers, includeFuel, includeStartLocation)).join('');
-    const emptyRowsHtml = buildEmptyRows(page.emptyCount, includePassengers, includeFuel, includeStartLocation);
-    // 소계·합계 라벨이 덮는 칸 수 — 출발지 열이 붙으면 한 칸 늘어난다(안 늘리면 주행거리 합계가 밀린다)
-    const totalLabelSpan = 10 + (includeStartLocation ? 1 : 0);
+    const rowsHtml = page.rows.map((log: PdfLogEntry, idx: number) => buildLogRow(log, page.start + idx + 1, includeHipass, includePassengers, includeFuel, includeStartLocation, includeVehicle)).join('');
+    const emptyRowsHtml = buildEmptyRows(page.emptyCount, includePassengers, includeFuel, includeStartLocation, includeVehicle);
+    // 소계·합계 라벨이 덮는 칸 수 — 출발지 열이 붙으면 한 칸 늘고 차량 열이 빠지면 한 칸 준다(안 맞추면 주행거리 합계가 밀린다)
+    const totalLabelSpan = 9 + (includeVehicle ? 1 : 0) + (includeStartLocation ? 1 : 0);
     const approvalHtml = buildApprovalHtml(approvalLine, pageIdx > 0);
 
     return `
         <div class="page">
             <div class="header-area">
-                <h1 class="title">차량운행일지</h1>
+                <h1 class="title">차량운행일지${vehicleName ? ` <span class="title-vehicle">(${escapeHtml(vehicleName)})</span>` : ''}</h1>
                 ${approvalHtml}
             </div>
             <div class="info-row">
@@ -253,14 +258,14 @@ function buildPageHtml(page: PageContent, pageIdx: number, totalPages: number, {
                 </div>
             </div>
             <table class="log-table">
-                ${buildColGroup(includeStartLocation, includeFuel, includePassengers)}
+                ${buildColGroup(includeStartLocation, includeFuel, includePassengers, includeVehicle)}
                 <thead>
                     <tr>
                         <th rowspan="2" class="col-no">No.</th>
                         <th rowspan="2" class="col-date">날짜</th>
                         <th colspan="2">시각</th>
                         <th rowspan="2" class="col-driver">운전자</th>
-                        <th rowspan="2" class="col-vehicle">차량</th>
+                        ${includeVehicle ? '<th rowspan="2" class="col-vehicle">차량</th>' : ''}
                         ${includeStartLocation ? '<th rowspan="2" class="col-dest">출발지</th>' : ''}
                         <th rowspan="2" class="col-dest">목적지</th>
                         <th rowspan="2" class="col-purpose">사용목적</th>
@@ -311,7 +316,7 @@ function buildPageHtml(page: PageContent, pageIdx: number, totalPages: number, {
  * 전체 행을 한 페이지에 담은 측정용 문서를 숨은 iframe에 그려 행별 높이를 재고, 남은
  * 높이만큼만 담는다. 측정이 불가능한 환경에서는 예전처럼 고정 행 수로 나눈다.
  */
-function splitPages(sorted: PdfLogEntry[], layout: { orgName: string; period: string; approvalLine: ApprovalEntry[]; includeHipass?: boolean; includePassengers?: boolean; includeFuel?: boolean; includeStartLocation?: boolean }): PageContent[] {
+function splitPages(sorted: PdfLogEntry[], layout: { orgName: string; period: string; vehicleName?: string; approvalLine: ApprovalEntry[]; includeHipass?: boolean; includePassengers?: boolean; includeFuel?: boolean; includeStartLocation?: boolean }): PageContent[] {
     // 측정용: 전체 행 + 빈 행 1개(기준 높이) + 소계 + 합계가 한 페이지에 담긴 문서
     const probe = buildPdfHtml([{ rows: sorted, start: 0, emptyCount: 1 }], layout);
     const metrics = measurePageMetrics(probe, sorted.length);
@@ -336,7 +341,7 @@ function splitPages(sorted: PdfLogEntry[], layout: { orgName: string; period: st
 /**
  * 전체 HTML 문서 생성
  */
-function buildPdfHtml(pages: PageContent[], options: { orgName: string; period: string; approvalLine: ApprovalEntry[]; includeHipass?: boolean; includePassengers?: boolean; includeFuel?: boolean; includeStartLocation?: boolean }) {
+function buildPdfHtml(pages: PageContent[], options: { orgName: string; period: string; vehicleName?: string; approvalLine: ApprovalEntry[]; includeHipass?: boolean; includePassengers?: boolean; includeFuel?: boolean; includeStartLocation?: boolean }) {
     const totalPages = pages.length;
     // 전체 페이지에 걸친 총 주행거리 합계
     // 거리를 적은 행이 하나도 없으면 null — 합계 칸을 비운다
@@ -353,7 +358,7 @@ function buildPdfHtml(pages: PageContent[], options: { orgName: string; period: 
 <html lang="ko">
 <head>
     <meta charset="UTF-8">
-    <title>차량운행일지 - ${escapeHtml(options.orgName)}</title>
+    <title>차량운행일지${options.vehicleName ? ` (${escapeHtml(options.vehicleName)})` : ''} - ${escapeHtml(options.orgName)}</title>
     <style>${getPdfStyles()}</style>
 </head>
 <body>

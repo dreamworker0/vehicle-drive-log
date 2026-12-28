@@ -74,6 +74,7 @@ export function getPdfStyles() {
         .approval-table {
             border-collapse: collapse;
             float: right;
+            flex-shrink: 0;
             margin-top: 4px;
         }
 
@@ -124,6 +125,13 @@ export function getPdfStyles() {
             font-weight: 800;
             letter-spacing: 6px;
             padding-top: 8px;
+        }
+
+        /* 한 차량만 골라 뽑을 때 제목 옆에 붙는 차량명 — 길면 통째로 다음 줄로 내려가 결재란을 밀지 않는다 */
+        .title-vehicle {
+            display: inline-block;
+            letter-spacing: 0;
+            overflow-wrap: anywhere;
         }
 
         /* 기관/기간 정보 */

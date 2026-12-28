@@ -17,8 +17,14 @@ vi.mock('../../lib/firestore', () => ({
     getAllDriveLogsForExport: (...args: unknown[]) => mockGetAllDriveLogsForExport(...args),
 }));
 
+const mockDownloadPdf = vi.fn();
+vi.mock('../../lib/pdf/pdfExport', () => ({
+    downloadDriveLogsPdf: (...args: unknown[]) => mockDownloadPdf(...args),
+}));
+
 import { useDriveLogExport, EXPORT_OPTIONS_KEY, type ExportFilters } from '../../hooks/driveLogList/useDriveLogExport';
 import type { Organization } from '../../types/organization';
+import type { Vehicle } from '../../types/vehicle';
 
 const baseFilters: ExportFilters = {
     vehicleId: '',
@@ -103,6 +109,33 @@ describe('useDriveLogExport', () => {
         });
 
         expect(mockShowToast).toHaveBeenCalledWith(expect.stringContaining('추출할 데이터가 없'), 'warning');
+    });
+});
+
+describe('useDriveLogExport — PDF 제목의 차량명', () => {
+    const vehicles = [
+        { id: 'v1', name: '스타리아', displayName: '스타리아4347' },
+        { id: 'v2', name: '레이', displayName: '레이1234' },
+    ] as Vehicle[];
+
+    async function exportPdf(vehicleId: string) {
+        vi.clearAllMocks();
+        mockGetAllDriveLogsForExport.mockResolvedValue([{ id: 'log1', date: '2026-03-02' }]);
+        const { result } = renderHook(() =>
+            useDriveLogExport('org1', { ...baseFilters, vehicleId }, testOrg, vehicles),
+        );
+        await act(async () => { result.current.handleExportPdf(); });
+        await vi.waitFor(() => expect(mockDownloadPdf).toHaveBeenCalledTimes(1));
+        return mockDownloadPdf.mock.calls[0][1].vehicleName;
+    }
+
+    it('고른 차량의 표시명을 넘긴다', async () => {
+        expect(await exportPdf('v2')).toBe('레이1234');
+    });
+
+    it('차량을 고르지 않았거나 목록에 없는 차량이면 비워 둔다', async () => {
+        expect(await exportPdf('')).toBe('');
+        expect(await exportPdf('deleted')).toBe('');
     });
 });
 
