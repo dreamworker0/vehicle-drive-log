@@ -210,3 +210,6 @@ export { manageExternalApiKey } from "./handlers/callable/manageExternalApiKey";
 
 // 기관 관리 — 멤버별 마지막 접속 시각 (Firebase Auth 기록, superAdmin 전용)
 export { getOrgMemberActivity } from "./handlers/callable/getOrgMemberActivity";
+
+// 차량 지원 단체 — 자기 단체를 고른 기관·지원 차량 목록 (지정된 기관의 관리자 전용)
+export { getSponsoredOrgs } from "./handlers/callable/getSponsoredOrgs";

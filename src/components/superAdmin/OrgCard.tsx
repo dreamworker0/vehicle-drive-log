@@ -6,9 +6,10 @@
 import { memo, useState } from 'react';
 import { formatTimestampFull } from '../../lib/dateUtils';
 import OrgDocumentViewer from './OrgDocumentViewer';
+import { VEHICLE_SPONSORS } from '../../lib/vehicleSponsors';
 import { hasOrgDocument } from '../../lib/orgDocument';
 import OrgCardHeader from './orgCard/OrgCardHeader';
-import OrgEditForm from './orgCard/OrgEditForm';
+import OrgEditForm, { type OrgEdit } from './orgCard/OrgEditForm';
 import OrgMemberTable from './orgCard/OrgMemberTable';
 import OrgRestoreForm from './orgCard/OrgRestoreForm';
 import type { Organization } from '../../types';
@@ -25,7 +26,7 @@ interface OrgCardProps {
     lastActive?: MemberLastActiveMap | 'error';
     onToggle: (orgId: string) => void;
     onDelete: (org: Organization) => void;
-    onEditOrg: (orgId: string, updates: { name: string; address: string }) => Promise<void>;
+    onEditOrg: (orgId: string, updates: OrgEdit) => Promise<void>;
     onRoleChange: (member: User, orgId: string, newRole: UserRole) => void;
     onRemoveMember: (member: User, orgId: string) => void;
     onRestoreUser: (email: string, orgId: string, name: string) => Promise<void>;
@@ -41,6 +42,8 @@ export default memo(function OrgCard({
 
     // 익명 계정 필터링 (이름이 없거나 '-'인 계정 제외)
     const visibleMembers = members.filter(m => m.name && m.name !== '-');
+
+    const actsAs = VEHICLE_SPONSORS.find(s => s.id === org.actsAsSponsorId);
 
     return (
         <div className="glass-card overflow-hidden transition-shadow hover:shadow-glass-lg">
@@ -64,6 +67,7 @@ export default memo(function OrgCard({
                                 orgId={org.id}
                                 initialName={org.name || ''}
                                 initialAddress={org.address || ''}
+                                initialSponsorId={org.actsAsSponsorId || ''}
                                 onSave={async (id, updates) => {
                                     await onEditOrg(id, updates);
                                     setEditing(false);
@@ -81,8 +85,8 @@ export default memo(function OrgCard({
                                             setEditing(true);
                                         }}
                                         className="p-3 min-h-[48px] min-w-[48px] flex items-center justify-center rounded-lg text-surface-500 dark:text-surface-400 hover:text-primary-500 dark:hover:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-900/30 transition-colors"
-                                        title="기관명·주소 편집"
-                                        aria-label="기관명·주소 편집"
+                                        title="기관 정보 편집"
+                                        aria-label="기관 정보 편집"
                                     >
                                         <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor">
                                             <path strokeLinecap="round" strokeLinejoin="round" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L10.582 16.07a4.5 4.5 0 0 1-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 0 1 1.13-1.897l8.932-8.931Zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0 1 15.75 21H5.25A2.25 2.25 0 0 1 3 18.75V8.25A2.25 2.25 0 0 1 5.25 6H10" />
@@ -117,6 +121,12 @@ export default memo(function OrgCard({
                                         </>
                                     )}
                                 </div>
+
+                                {actsAs && (
+                                    <p className="text-sm font-medium text-primary-600 dark:text-primary-400">
+                                        차량 지원 단체로 지정됨: {actsAs.name}
+                                    </p>
+                                )}
 
                                 {org.address && (
                                     <p className="text-sm text-surface-500 dark:text-surface-400 flex items-center gap-1.5">

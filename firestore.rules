@@ -293,6 +293,8 @@ service cloud.firestore {
       //     Gemini·TMAP 호출과 승인 이메일·알림톡 발송이 상한 없이 반복된다.
       //   - status·approvedAt·rejectedAt·deletedAt: 승인 상태는 superAdmin과 서버 배치만 바꾼다.
       //   - applicant*·uniqueNumber: 신청 시 확정된 신원 정보. 알림톡·이메일 수신처가 여기서 나온다.
+      //   - actsAsSponsorId: 다른 기관의 이름·지원 차량을 보는 자격이라 superAdmin만 정한다. 승인 전에 미리
+      //     심어 두지 못하게 신청자 경로에서도 막는다.
       // superAdmin(승인·반려·복구)과 신청자 경로(pending 상태의 본인 신청)는 종전과 같다.
       allow update: if !request.resource.data.diff(resource.data).affectedKeys().hasAny(['consent'])
                     && (
@@ -301,9 +303,10 @@ service cloud.firestore {
                             'inviteCode', 'status', 'approvedAt', 'rejectedAt', 'deletedAt', 'deletedBy', 'createdAt',
                             'aiVerified', 'aiVerifyDetail', 'ocrPrescreen',
                             'uniqueNumber', 'uniqueNumberImagePath', 'uniqueNumberImageUrl',
-                            'applicantUid', 'applicantEmail', 'applicantName', 'applicantPhone'
+                            'applicantUid', 'applicantEmail', 'applicantName', 'applicantPhone',
+                            'actsAsSponsorId'
                           ]))
-                      || (isSignedIn() && resource.data.status == 'pending' && resource.data.applicantUid == request.auth.uid && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['status', 'role']))
+                      || (isSignedIn() && resource.data.status == 'pending' && resource.data.applicantUid == request.auth.uid && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['status', 'role', 'actsAsSponsorId']))
                     );
       allow delete: if isSuperAdmin();
 

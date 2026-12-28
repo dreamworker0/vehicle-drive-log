@@ -85,7 +85,7 @@ export default function Settings() {
                 saving={savingSites}
             />
 
-            {/* 차량 지원 단체 — 재단 등에서 지원받은 차량 표시 */}
+            {/* 지원단체관리 — 재단 등에서 지원받은 차량 표시 */}
             {orgId && <VehicleSponsorSection orgId={orgId} org={org} />}
 
             {/* 기능 사용 설정 */}

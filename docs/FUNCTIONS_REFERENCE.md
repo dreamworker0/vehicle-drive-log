@@ -2,9 +2,9 @@
 
 > **자동 생성 문서** — `scripts/generate-functions-doc.ts`로 생성됨
 >
-> 마지막 업데이트: 2026. 12. 23. 오후 10:08:10
+> 마지막 업데이트: 2026. 12. 28. 오후 9:18:04
 >
-> 총 함수 수: **86개**
+> 총 함수 수: **87개**
 
 ---
 
@@ -23,7 +23,7 @@
 
 ## 📞 onCall (클라이언트 직접 호출)
 
-> 총 45개
+> 총 46개
 
 ### `ocrDashboard`
 
@@ -64,6 +64,15 @@
 | **인증** | superAdmin 전용 |
 | **요청 파라미터** | `{ orgId: string }` |
 | **반환값** | `{ lastActive: Record<uid, ISO 문자열 | null> }` |
+
+### `getSponsoredOrgs`
+
+| 항목 | 내용 |
+|------|------|
+| **파일** | `functions/src/handlers/callable/getSponsoredOrgs.ts` |
+| **설명** | 차량 지원 단체가 보는 지원 기관 목록. 자기 단체를 고른 승인 기관의 이름과 지원 차량의 이름·번호만 돌려준다(운행 기록·직원·예약은 다루지 않음). |
+| **인증** | 운영자가 지원 단체로 지정한(actsAsSponsorId) 기관의 관리자 |
+| **반환값** | `{ orgs: { name: string, vehicles: { name: string, plateNumber: string }[] }[] }` |
 
 ### `createReservationSafe`
 

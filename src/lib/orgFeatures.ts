@@ -59,6 +59,8 @@ export interface OrgFeatures {
      * `quickDriveWithApproval`을 끈 기관만 꺼진다. 기관 관리자는 이 값과 무관하게 쓸 수 있다.
      */
     quickDrive: boolean;
+    /** 이 기관이 차량 지원 단체로 지정됐는가 — 관리자 메뉴에 '지원 기관'이 나온다. 운영자가 정한다 */
+    sponsorView: boolean;
 }
 
 /** 전 기능 켜짐 기본값(슈퍼관리자·기관 미구독 등). */
@@ -85,6 +87,8 @@ export const ALL_FEATURES_ON: OrgFeatures = {
     driverAllowList: true,
     driverAllowSearch: true,
     quickDrive: true,
+    // 기능이 아니라 자격이다 — 지정된 기관에서만 켜진다
+    sponsorView: false,
 };
 
 type OrgFeatureFields = Pick<
@@ -94,7 +98,7 @@ type OrgFeatureFields = Pick<
     | 'passengerAllowList' | 'passengerAllowSearch' | 'passengerAllowCount' | 'reservationPassengerEnabled'
     | 'refuelFlagEnabled' | 'externalLoanEnabled' | 'externalApiEnabled' | 'time24hEnabled' | 'purposeRequiredEnabled'
     | 'driverAllowList' | 'driverAllowSearch'
-    | 'requireReservationApproval' | 'quickDriveWithApproval'
+    | 'requireReservationApproval' | 'quickDriveWithApproval' | 'actsAsSponsorId'
 >;
 
 /**
@@ -136,6 +140,7 @@ export function resolveOrgFeatures(org?: Partial<OrgFeatureFields> | null): OrgF
         driverAllowSearch: org?.driverAllowSearch !== false,
         // 승인이 꺼진 기관은 바로 운행을 막을 이유가 없다 — 하위 설정이 남아 있어도 무시한다
         quickDrive: !(org?.requireReservationApproval === true && org?.quickDriveWithApproval === false),
+        sponsorView: Boolean(org?.actsAsSponsorId),
     };
 }
 
