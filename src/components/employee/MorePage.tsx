@@ -20,6 +20,7 @@ import Toggle from '../common/Toggle';
 import { VEHICLE_TYPE_ICONS, getVehicleColor } from '../../lib/constants';
 import type { Vehicle } from '../../types/vehicle';
 import InstallAppButton from '../common/InstallAppButton';
+import MyNameEditor from './MyNameEditor';
 
 export default function MorePage() {
     const { user, userData } = useAuth();
@@ -54,15 +55,12 @@ export default function MorePage() {
             <h1 className="text-lg font-bold text-surface-900 dark:text-surface-100 mb-2">더보기</h1>
 
             {/* 로그인 계정 정보 */}
-            <div className="glass-card p-4 flex items-center gap-3">
+            <div className="glass-card p-4 flex flex-wrap items-center gap-3">
                 <div className="w-10 h-10 bg-primary-100 dark:bg-primary-900/40 rounded-full flex items-center justify-center flex-shrink-0">
                     <svg aria-hidden="true" className="w-5 h-5 text-primary-600 dark:text-primary-400" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.501 20.118a7.5 7.5 0 0 1 14.998 0A17.933 17.933 0 0 1 12 21.75c-2.676 0-5.216-.584-7.499-1.632Z" /></svg>
                 </div>
-                <div className="min-w-0 flex-1">
-                    <p className="text-sm font-semibold text-surface-800 dark:text-surface-200 truncate">{userData?.name || user?.displayName || '사용자'}</p>
-                    <p className="text-xs text-surface-500 dark:text-surface-400 truncate">{user?.email || ''}</p>
-                </div>
-                <button onClick={logout} className="flex-shrink-0 flex items-center justify-center gap-1.5 text-xs text-red-500 dark:text-red-400 hover:text-red-600 dark:hover:text-red-300 px-3 py-2 min-h-[48px] rounded-lg hover:bg-red-50 dark:hover:bg-red-900/30 transition-colors">
+                <MyNameEditor uid={userData ? user?.uid : undefined} name={userData?.name || user?.displayName || ''} email={user?.email || ''} />
+                <button onClick={logout} className="ml-auto flex-shrink-0 flex items-center justify-center gap-1.5 text-xs text-red-500 dark:text-red-400 hover:text-red-600 dark:hover:text-red-300 px-3 py-2 min-h-[48px] rounded-lg hover:bg-red-50 dark:hover:bg-red-900/30 transition-colors">
                     <svg aria-hidden="true" className="w-4 h-4" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0 0 13.5 3h-6a2.25 2.25 0 0 0-2.25 2.25v13.5A2.25 2.25 0 0 0 7.5 21h6a2.25 2.25 0 0 0 2.25-2.25V15m3 0 3-3m0 0-3-3m3 3H9" /></svg>
                     로그아웃
                 </button>

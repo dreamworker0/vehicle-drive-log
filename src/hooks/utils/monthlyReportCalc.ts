@@ -47,10 +47,18 @@ export function calcDriveStats(
     const runsChange = changeOrNull(totalRuns, prevRuns);
     const distanceChange = changeOrNull(totalDistance, prevDistance);
 
-    // 직원별
+    // 직원별 — 이름은 기록마다 쓴 시점의 것이 남는다. 기간 중에 이름을 고친 직원이 두 줄로
+    // 갈리지 않도록 같은 uid의 기록은 가장 최근 기록의 이름으로 모은다.
+    const latestName = new Map<string, { at: string; name: string }>();
+    filteredLogs.forEach(l => {
+        if (!l.driverUid || !l.driverName) return;
+        const at = `${extractDateStr(l) || ''} ${l.startTime || ''}`;
+        const prev = latestName.get(l.driverUid);
+        if (!prev || at > prev.at) latestName.set(l.driverUid, { at, name: l.driverName });
+    });
     const byDriver: Record<string, { count: number; distance: number }> = {};
     filteredLogs.forEach(l => {
-        const key = l.driverName || '(이름 없음)';
+        const key = (l.driverName && latestName.get(l.driverUid)?.name) || l.driverName || '(이름 없음)';
         if (!byDriver[key]) byDriver[key] = { count: 0, distance: 0 };
         byDriver[key].count++;
         byDriver[key].distance += logDistance(l);

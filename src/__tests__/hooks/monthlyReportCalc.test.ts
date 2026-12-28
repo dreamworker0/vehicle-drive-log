@@ -118,6 +118,23 @@ describe('calcDriveStats', () => {
         expect(calcDriveStats(prev, cur, '2026-03-01', '2026-03-31').distanceChange).toBe(-50);
     });
 
+    it('기간 중에 이름을 고친 직원은 가장 최근 이름 한 줄로 모은다 — 기록 순서와 무관', () => {
+        const s = calcDriveStats(
+            [
+                log({ id: 'b', date: '2026-03-20', driverName: '홍길동' }),
+                log({ id: 'a', date: '2026-03-05', driverName: '별명' }),
+                log({ id: 'c', date: '2026-03-06', driverUid: 'u2', driverName: '별명' }),
+                // 외부 대여는 uid가 없다 — 적힌 이름 그대로 둔다
+                log({ id: 'd', driverUid: '', driverName: '(외부) 가 기관' }),
+                log({ id: 'e', driverUid: '', driverName: '(외부) 나 기관' }),
+            ],
+            [], '2026-03-01', '2026-03-31',
+        );
+        expect(Object.fromEntries(Object.entries(s.byDriver).map(([k, v]) => [k, v.count]))).toEqual({
+            '홍길동': 2, '별명': 1, '(외부) 가 기관': 1, '(외부) 나 기관': 1,
+        });
+    });
+
     it('직원·차량·목적별로 나눠 담고, 이름이 없으면 미지정으로 묶는다', () => {
         const s = calcDriveStats(
             [
