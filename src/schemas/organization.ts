@@ -174,6 +174,14 @@ export const organizationSchema = z.object({
         name: z.string().catch(''),
         address: z.string().catch(''),
     })).optional().catch(undefined),
+    /**
+     * 차량을 지원한 외부 단체와 그 단체가 지원한 차량. 단체 id는 `src/lib/vehicleSponsors.ts` 목록의 값이다.
+     * 지원받은 사실의 표시일 뿐, 단체에 운행 기록을 열어 주는 동의가 아니다.
+     */
+    vehicleSponsors: z.array(z.object({
+        id: z.string().catch(''),
+        vehicleIds: z.array(z.string()).catch([]),
+    })).optional().catch(undefined),
     /** 지도 표시용 위도 */
     lat: z.coerce.number().optional().catch(undefined),
     /** 지도 표시용 경도 */

@@ -16,6 +16,7 @@ import OrgSitesSection from './settings/OrgSitesSection';
 import FeatureToggleSection from './settings/FeatureToggleSection';
 import ApprovalLineSection from './settings/ApprovalLineSection';
 import AccountSection from './settings/AccountSection';
+import VehicleSponsorSection from './settings/VehicleSponsorSection';
 import SlackIntegrationSection from './settings/SlackIntegrationSection';
 import ExternalApiSection from './settings/ExternalApiSection';
 
@@ -83,6 +84,9 @@ export default function Settings() {
                 onSaveSites={handleSaveSites}
                 saving={savingSites}
             />
+
+            {/* 차량 지원 단체 — 재단 등에서 지원받은 차량 표시 */}
+            {orgId && <VehicleSponsorSection orgId={orgId} org={org} />}
 
             {/* 기능 사용 설정 */}
             <FeatureToggleSection

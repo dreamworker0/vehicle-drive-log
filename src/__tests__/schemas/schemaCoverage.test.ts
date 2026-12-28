@@ -172,6 +172,17 @@ describe('스키마가 앱이 실제로 쓰는 필드를 모두 담는다', () =
         expect(result.sites).toEqual([{ id: 'site_1', name: '제2분관', address: '서울시 ○○구 ○○로 12' }]);
     });
 
+    it('기관: 차량 지원 단체가 컨버터를 통과한다', () => {
+        const result = readThrough(organizationSchema, {
+            name: '테스트기관',
+            applicantUid: 'u1',
+            status: 'approved',
+            vehicleSponsors: [{ id: 'babo', vehicleIds: ['v1'] }],
+        });
+
+        expect(result.vehicleSponsors).toEqual([{ id: 'babo', vehicleIds: ['v1'] }]);
+    });
+
     it('차량: 출발지 지정(siteId)이 컨버터를 통과한다', () => {
         const result = readThrough(vehicleSchema, {
             organizationId: 'org1',

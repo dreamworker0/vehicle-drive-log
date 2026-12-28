@@ -11,11 +11,13 @@ import { useToast } from '../../hooks/useToast';
 import { useConfirm } from '../../hooks/useConfirm';
 import OrgCard from './OrgCard';
 import DeletedOrgCard from './DeletedOrgCard';
+import SponsorOrgList from './SponsorOrgList';
 import type { Organization } from '../../types';
 import { WITHDRAW_REASON_LABELS } from '../../types/organization';
 import type { WithdrawReason } from '../../types/organization';
 import type { User, UserRole } from '../../types/user';
 import { toDateOrNull } from '../../lib/dateUtils';
+import { getSelectedSponsor } from '../../lib/vehicleSponsors';
 import { fetchOrgMemberActivity, type MemberLastActiveMap } from '../../lib/orgMemberActivity';
 
 export default function OrgManagement() {
@@ -30,7 +32,7 @@ export default function OrgManagement() {
     const [expandedOrg, setExpandedOrg] = useState<string | null>(null);
     const [searchQuery, setSearchQuery] = useState('');
     const [changingRole, setChangingRole] = useState<string | null>(null);
-    const [activeTab, setActiveTab] = useState<'active' | 'inactive' | 'deleted'>('active');
+    const [activeTab, setActiveTab] = useState<'active' | 'inactive' | 'sponsor' | 'deleted'>('active');
     const [deletingOrgId, setDeletingOrgId] = useState<string | null>(null);
     const { showToast } = useToast();
     const { confirm } = useConfirm();
@@ -298,21 +300,28 @@ export default function OrgManagement() {
             <div className="flex gap-1 mb-4 bg-surface-100 dark:bg-surface-800 rounded-xl p-1">
                 <button
                     onClick={() => setActiveTab('active')}
-                    className={`flex-1 py-2 px-4 min-h-[48px] rounded-lg text-sm font-medium transition-all
+                    className={`flex-1 py-2 px-1 sm:px-4 min-h-[48px] break-keep rounded-lg text-sm font-medium transition-all
                         ${activeTab === 'active' ? 'bg-white dark:bg-surface-700 text-surface-900 dark:text-surface-100 shadow-sm' : 'text-surface-600 dark:text-surface-400 hover:text-surface-700 dark:text-surface-300'}`}
                 >
                     활성 기관 ({activeOrgs.length})
                 </button>
                 <button
                     onClick={() => setActiveTab('inactive')}
-                    className={`flex-1 py-2 px-4 min-h-[48px] rounded-lg text-sm font-medium transition-all
+                    className={`flex-1 py-2 px-1 sm:px-4 min-h-[48px] break-keep rounded-lg text-sm font-medium transition-all
                         ${activeTab === 'inactive' ? 'bg-white dark:bg-surface-700 text-amber-600 dark:text-amber-400 shadow-sm' : 'text-surface-600 dark:text-surface-400 hover:text-surface-700 dark:text-surface-300'}`}
                 >
                     미활성 기관 ({inactiveOrgs.length})
                 </button>
                 <button
+                    onClick={() => setActiveTab('sponsor')}
+                    className={`flex-1 py-2 px-1 sm:px-4 min-h-[48px] break-keep rounded-lg text-sm font-medium transition-all
+                        ${activeTab === 'sponsor' ? 'bg-white dark:bg-surface-700 text-surface-900 dark:text-surface-100 shadow-sm' : 'text-surface-600 dark:text-surface-400 hover:text-surface-700 dark:text-surface-300'}`}
+                >
+                    지원 단체 ({organizations.filter(org => getSelectedSponsor(org)).length})
+                </button>
+                <button
                     onClick={() => setActiveTab('deleted')}
-                    className={`flex-1 py-2 px-4 min-h-[48px] rounded-lg text-sm font-medium transition-all
+                    className={`flex-1 py-2 px-1 sm:px-4 min-h-[48px] break-keep rounded-lg text-sm font-medium transition-all
                         ${activeTab === 'deleted' ? 'bg-white dark:bg-surface-700 text-red-600 dark:text-red-400 shadow-sm' : 'text-surface-600 dark:text-surface-400 hover:text-surface-700 dark:text-surface-300'}`}
                 >
                     삭제된 기관 ({deletedOrgs.length})
@@ -383,6 +392,9 @@ export default function OrgManagement() {
                     </div>
                 )
             )}
+
+            {/* 지원 단체 탭 — 차량을 지원한 단체별 기관·차량 */}
+            {activeTab === 'sponsor' && <SponsorOrgList organizations={organizations} />}
 
             {/* 삭제된 기관 탭 */}
             {activeTab === 'deleted' && (
