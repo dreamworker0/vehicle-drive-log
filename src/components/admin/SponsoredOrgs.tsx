@@ -35,7 +35,7 @@ export default function SponsoredOrgs() {
         <div className="max-w-3xl mx-auto animate-fade-in">
             <h1 className="text-2xl font-bold text-surface-900 dark:text-surface-100">지원 기관</h1>
             <p className="text-sm text-surface-500 dark:text-surface-400 mt-1 mb-6 break-keep">
-                [설정]의 [차량 지원 단체]에서 우리 단체를 고른 기관과 지원 차량입니다. 운행 기록은 보이지 않습니다.
+                [설정]의 [지원단체관리]에서 우리 단체를 고른 기관과 지원 차량입니다. 운행 기록은 보이지 않습니다.
             </p>
 
             {failed === 'denied' ? (
@@ -52,7 +52,7 @@ export default function SponsoredOrgs() {
             ) : orgs.length === 0 ? (
                 <div className="glass-card p-6">
                     <p className="text-sm text-surface-600 dark:text-surface-300 break-keep">
-                        아직 우리 단체를 고른 기관이 없습니다. 기관이 앱에 가입한 뒤 [설정]의 [차량 지원 단체]에서 고르면 여기에 나옵니다.
+                        아직 우리 단체를 고른 기관이 없습니다. 기관이 앱에 가입한 뒤 [설정]의 [지원단체관리]에서 고르면 여기에 나옵니다.
                     </p>
                 </div>
             ) : (

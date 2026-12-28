@@ -1,5 +1,5 @@
 /**
- * VehicleSponsorSection — 설정의 '차량 지원 단체' 카드
+ * VehicleSponsorSection — 설정의 '지원단체관리' 카드
  *
  * 외부 단체가 지원한 차량을 표시해 둔다. 고르지 않은 기관에는 아무 변화가 없다.
  * 로직은 useVehicleSponsor 훅에 위임.
@@ -21,7 +21,7 @@ export default function VehicleSponsorSection({ orgId, org }: VehicleSponsorSect
 
     return (
         <div className="glass-card p-6 mb-6">
-            <h2 className="text-lg font-semibold text-surface-900 dark:text-surface-100 mb-4">차량 지원 단체</h2>
+            <h2 className="text-lg font-semibold text-surface-900 dark:text-surface-100 mb-4">지원단체관리</h2>
             <p className="text-xs text-surface-500 dark:text-surface-400 mb-4 break-keep">
                 재단 등에서 지원받은 차량이 있으면 단체와 차량을 골라 주세요. 해당하지 않는 기관은 그대로 두시면 됩니다.
             </p>

@@ -1,5 +1,5 @@
 /**
- * useVehicleSponsor — 설정의 '차량 지원 단체' 카드 상태와 저장
+ * useVehicleSponsor — 설정의 '지원단체관리' 카드 상태와 저장
  */
 import { useCallback, useEffect, useState } from 'react';
 import { getVehicles, updateOrganization } from '../lib/firestore';
@@ -57,10 +57,10 @@ export function useVehicleSponsor(orgId: string, org: Organization | null) {
             });
             setSaved({ sponsorId, vehicleIds: nextIds });
             setVehicleIds(nextIds);
-            showToast('차량 지원 단체를 저장했습니다.', 'success');
+            showToast('지원 단체를 저장했습니다.', 'success');
         } catch {
             // 오류 보고는 updateOrganization이 한다
-            showToast('차량 지원 단체를 저장하지 못했습니다. 다시 시도해주세요.', 'error');
+            showToast('지원 단체를 저장하지 못했습니다. 다시 시도해주세요.', 'error');
         } finally {
             setSaving(false);
         }

@@ -52,7 +52,7 @@ export default function SponsorOrgList({ organizations }: { organizations: Organ
                         </p>
                         {orgs.length === 0 ? (
                             <p className="text-sm text-surface-500 dark:text-surface-400">
-                                아직 이 단체를 고른 기관이 없습니다. 기관 관리자가 [설정]의 [차량 지원 단체]에서 고르면 여기에 나옵니다.
+                                아직 이 단체를 고른 기관이 없습니다. 기관 관리자가 [설정]의 [지원단체관리]에서 고르면 여기에 나옵니다.
                             </p>
                         ) : (
                             <ul className="divide-y divide-surface-100 dark:divide-surface-700">
