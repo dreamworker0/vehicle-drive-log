@@ -8,7 +8,7 @@ import { useToast } from '../../../hooks/useToast';
 import { logout } from '../../../lib/auth';
 
 export default function AccountSection() {
-    const { user } = useAuth();
+    const { user, userData } = useAuth();
     const { permission, requestPermission } = useNotification();
     const { showToast } = useToast();
     const notifApiAvailable = typeof window !== 'undefined' && 'Notification' in window;
@@ -38,7 +38,7 @@ export default function AccountSection() {
                     </svg>
                 </div>
                 <div className="min-w-0 flex-1">
-                    <p className="text-sm font-semibold text-surface-900 dark:text-surface-100 truncate">{user?.displayName || '이름 없음'}</p>
+                    <p className="text-sm font-semibold text-surface-900 dark:text-surface-100 truncate">{userData?.name || user?.displayName || '이름 없음'}</p>
                     <p className="text-xs text-surface-500 dark:text-surface-400 truncate">{user?.email}</p>
                 </div>
                 <button

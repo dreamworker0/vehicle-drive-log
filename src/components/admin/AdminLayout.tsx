@@ -58,7 +58,7 @@ function NavItem({ to, icon, label, badge, onClick }: NavItemProps) {
 }
 
 export default function AdminLayout() {
-    const { user, isSuperAdmin, orgFeatures } = useAuth();
+    const { user, userData, isSuperAdmin, orgFeatures } = useAuth();
     const [sidebarOpen, setSidebarOpen] = useState(false);
     const navigate = useNavigate();
     const location = useLocation();
@@ -178,7 +178,7 @@ export default function AdminLayout() {
                         </div>
                         <div className="min-w-0 flex-1">
                             <p className="font-semibold text-surface-900 dark:text-surface-100 text-sm truncate">차량 운행일지</p>
-                            <p className="text-xs text-surface-500 dark:text-surface-400 truncate">{user?.displayName || user?.email}</p>
+                            <p className="text-xs text-surface-500 dark:text-surface-400 truncate">{userData?.name || user?.displayName || user?.email}</p>
                         </div>
                         {/* 좁은 화면에서 덮여 열린 사이드바를 닫는 버튼 — 여는 버튼과 같은 패널 모양 */}
                         <button onClick={() => setSidebarOpen(false)} className="btn-icon lg:hidden min-h-[48px] min-w-[48px] -my-1 -mr-2 shrink-0" aria-label="메뉴 닫기" title="메뉴 닫기">
