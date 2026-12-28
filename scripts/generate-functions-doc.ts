@@ -71,6 +71,14 @@ const FUNCTIONS: FunctionEntry[] = [
     params: '{ orgId: string }',
     returns: '{ lastActive: Record<uid, ISO 문자열 | null> }',
   },
+  {
+    name: 'getSponsoredOrgs',
+    type: 'onCall',
+    file: 'handlers/callable/getSponsoredOrgs.ts',
+    description: '차량 지원 단체가 보는 지원 기관 목록. 자기 단체를 고른 승인 기관의 이름과 지원 차량의 이름·번호만 돌려준다(운행 기록·직원·예약은 다루지 않음).',
+    auth: '운영자가 지원 단체로 지정한(actsAsSponsorId) 기관의 관리자',
+    returns: '{ orgs: { name: string, vehicles: { name: string, plateNumber: string }[] }[] }',
+  },
 
   // ── 예약 ──
   {

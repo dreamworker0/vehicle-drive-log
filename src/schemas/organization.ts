@@ -176,12 +176,17 @@ export const organizationSchema = z.object({
     })).optional().catch(undefined),
     /**
      * 차량을 지원한 외부 단체와 그 단체가 지원한 차량. 단체 id는 `src/lib/vehicleSponsors.ts` 목록의 값이다.
-     * 지원받은 사실의 표시일 뿐, 단체에 운행 기록을 열어 주는 동의가 아니다.
+     * 단체에는 기관 이름과 이 차량의 이름·번호만 보인다. 운행 기록을 열어 주는 동의가 아니다.
      */
     vehicleSponsors: z.array(z.object({
         id: z.string().catch(''),
         vehicleIds: z.array(z.string()).catch([]),
     })).optional().catch(undefined),
+    /**
+     * 이 기관이 **차량을 지원하는 단체 자신**일 때의 단체 id(없거나 빈 값이면 보통 기관). 운영자만 정한다(Rules).
+     * 이 기관의 관리자는 그 단체를 고른 기관의 이름과 지원 차량을 본다(getSponsoredOrgs).
+     */
+    actsAsSponsorId: z.string().optional().catch(undefined),
     /** 지도 표시용 위도 */
     lat: z.coerce.number().optional().catch(undefined),
     /** 지도 표시용 경도 */

@@ -520,6 +520,8 @@ describe('Firestore Security Rules for Multi-Tenant Isolation', () => {
     });
     const applicantDb = setupContext('applicant_1', { role: 'employee' }).firestore();
     await assertSucceeds(applicantDb.collection('organizations').doc('org-pending').update({ address: '서울시' }));
+    // 승인되기 전에 지원 단체 자격을 미리 심어 둘 수 없다
+    await assertFails(applicantDb.collection('organizations').doc('org-pending').update({ actsAsSponsorId: 'babo' }));
     await assertFails(applicantDb.collection('organizations').doc('org-pending').update({
       consent: { terms: true, privacy: true, termsVersion: '2026-08-05', privacyVersion: '2026-08-05' },
     }));
@@ -568,16 +570,20 @@ describe('Firestore Security Rules for Multi-Tenant Isolation', () => {
     await assertFails(orgA.update({ uniqueNumber: '999-82-99999' }));
     await assertFails(orgA.update({ applicantEmail: 'attacker@evil.com' }));
     await assertFails(orgA.update({ applicantPhone: '010-0000-0000' }));
+    // 지원 단체 지정 — 다른 기관의 이름·지원 차량을 보는 자격이라 스스로 줄 수 없다
+    await assertFails(orgA.update({ actsAsSponsorId: 'babo' }));
     // 허용 필드와 섞어도 차단 (한 필드라도 걸리면 전체 거부)
     await assertFails(orgA.update({ hipassEnabled: false, inviteCode: 'BBBBBB' }));
 
     // 정상: 설정 화면이 저장하는 필드는 계속 허용
     await assertSucceeds(orgA.update({ name: '기관A 수정', phone: '02-000-0000', hipassEnabled: false }));
     await assertSucceeds(orgA.update({ approvalLine: [{ title: '팀장' }], sites: [] }));
+    await assertSucceeds(orgA.update({ vehicleSponsors: [{ id: 'babo', vehicleIds: ['v1'] }] }));
 
     // superAdmin은 승인·반려·복구 경로가 있으므로 종전대로 쓸 수 있다
     const superDb = setupContext('super_1', { role: 'superAdmin' }).firestore();
     await assertSucceeds(superDb.collection('organizations').doc('org-A').update({ inviteCode: 'CCCCCC' }));
+    await assertSucceeds(superDb.collection('organizations').doc('org-A').update({ actsAsSponsorId: 'babo' }));
     await assertSucceeds(superDb.collection('organizations').doc('org-A').update({ status: 'rejected', rejectedAt: new Date() }));
   });
 

@@ -178,7 +178,10 @@ describe('스키마가 앱이 실제로 쓰는 필드를 모두 담는다', () =
             applicantUid: 'u1',
             status: 'approved',
             vehicleSponsors: [{ id: 'babo', vehicleIds: ['v1'] }],
+            actsAsSponsorId: 'babo',
         });
+
+        expect(result.actsAsSponsorId).toBe('babo');
 
         expect(result.vehicleSponsors).toEqual([{ id: 'babo', vehicleIds: ['v1'] }]);
     });

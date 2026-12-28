@@ -39,11 +39,17 @@ export default function SponsorOrgList({ organizations }: { organizations: Organ
             {VEHICLE_SPONSORS.map(sponsor => {
                 const orgs = filterOrgsBySponsor(organizations, sponsor.id)
                     .sort((a, b) => a.name.localeCompare(b.name, 'ko'));
+                const viewers = organizations.filter(org => org.actsAsSponsorId === sponsor.id);
                 return (
                     <section key={sponsor.id} className="glass-card p-6">
                         <h2 className="text-lg font-semibold text-surface-900 dark:text-surface-100 mb-4">
                             {sponsor.name} ({orgs.length}곳)
                         </h2>
+                        <p className="text-sm text-surface-600 dark:text-surface-300 mb-4 break-keep">
+                            {viewers.length > 0
+                                ? `이 목록을 볼 수 있는 단체 계정: ${viewers.map(o => o.name).join(', ')}`
+                                : '단체 계정이 아직 지정되지 않았습니다. 그 기관 카드의 연필 버튼에서 지정할 수 있습니다.'}
+                        </p>
                         {orgs.length === 0 ? (
                             <p className="text-sm text-surface-500 dark:text-surface-400">
                                 아직 이 단체를 고른 기관이 없습니다. 기관 관리자가 [설정]의 [차량 지원 단체]에서 고르면 여기에 나옵니다.

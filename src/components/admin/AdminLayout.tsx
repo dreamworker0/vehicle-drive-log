@@ -26,6 +26,7 @@ const ReservationCalendar = lazyWithRetry(() => import('../common/ReservationCal
 const Settings = lazyWithRetry(() => import('./Settings'));
 const AnalyticsDashboard = lazyWithRetry(() => import('./AnalyticsDashboard'));
 const HipassManager = lazyWithRetry(() => import('./HipassManager'));
+const SponsoredOrgs = lazyWithRetry(() => import('./SponsoredOrgs'));
 const AuditLogViewer = lazyWithRetry(() => import('./AuditLogViewer'));
 
 
@@ -93,6 +94,12 @@ export default function AdminLayout() {
             icon: <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="M3.75 6A2.25 2.25 0 0 1 6 3.75h2.25A2.25 2.25 0 0 1 10.5 6v2.25a2.25 2.25 0 0 1-2.25 2.25H6a2.25 2.25 0 0 1-2.25-2.25V6ZM3.75 15.75A2.25 2.25 0 0 1 6 13.5h2.25a2.25 2.25 0 0 1 2.25 2.25V18a2.25 2.25 0 0 1-2.25 2.25H6A2.25 2.25 0 0 1 3.75 18v-2.25ZM13.5 6a2.25 2.25 0 0 1 2.25-2.25H18A2.25 2.25 0 0 1 20.25 6v2.25A2.25 2.25 0 0 1 18 10.5h-2.25a2.25 2.25 0 0 1-2.25-2.25V6ZM13.5 15.75a2.25 2.25 0 0 1 2.25-2.25H18a2.25 2.25 0 0 1 2.25 2.25V18A2.25 2.25 0 0 1 18 20.25h-2.25a2.25 2.25 0 0 1-2.25-2.25v-2.25Z" /></svg>,
         },
         {
+            // 차량 지원 단체로 지정된 기관에만 보인다
+            to: '/admin/sponsored-orgs',
+            label: '지원 기관',
+            icon: <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="M2.25 21h19.5M3.75 3v18m16.5-18v18M5.25 3h13.5M9 6.75h1.5m-1.5 3h1.5m-1.5 3h1.5m3-6H15m-1.5 3H15m-1.5 3H15M9 21v-3.375c0-.621.504-1.125 1.125-1.125h3.75c.621 0 1.125.504 1.125 1.125V21" /></svg>,
+        },
+        {
             to: '/admin/vehicles',
             label: '차량 관리',
             icon: <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="M8.25 18.75a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m3 0h6m-9 0H3.375a1.125 1.125 0 0 1-1.125-1.125V14.25m17.25 4.5a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m3 0h1.125c.621 0 1.129-.504 1.09-1.124a17.902 17.902 0 0 0-3.213-9.193 2.056 2.056 0 0 0-1.58-.86H14.25M16.5 18.75h-2.25m0-11.177v-.958c0-.568-.422-1.048-.987-1.106a48.554 48.554 0 0 0-10.026 0 1.106 1.106 0 0 0-.987 1.106v7.635m12-6.677v6.677m0 4.5v-4.5m0 0h-12" /></svg>,
@@ -149,6 +156,7 @@ export default function AdminLayout() {
         },
     ].filter(item => {
         // 기관 설정에서 꺼진 기능의 메뉴는 숨긴다
+        if (item.to === '/admin/sponsored-orgs' && !orgFeatures.sponsorView) return false;
         if (item.to === '/admin/hipass' && !orgFeatures.hipass) return false;
         if (item.to === '/admin/maintenance' && !orgFeatures.maintenance) return false;
         return true;
@@ -315,6 +323,7 @@ export default function AdminLayout() {
                                 <Route path="analytics" element={<AnalyticsDashboard />} />
                                 <Route path="maintenance" element={<MaintenanceLog />} />
                                 <Route path="reservations" element={<ReservationCalendar isAdmin />} />
+                                <Route path="sponsored-orgs" element={<SponsoredOrgs />} />
                                 <Route path="settings" element={<Settings />} />
                                 {/* 접속기록 점검 — 왼쪽 메뉴와 설정 카드 양쪽에서 진입한다 */}
                                 <Route path="audit-logs" element={<AuditLogViewer />} />

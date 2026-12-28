@@ -10,6 +10,7 @@ import { captureError } from '../../lib/sentry';
 import { useToast } from '../../hooks/useToast';
 import { useConfirm } from '../../hooks/useConfirm';
 import OrgCard from './OrgCard';
+import type { OrgEdit } from './orgCard/OrgEditForm';
 import DeletedOrgCard from './DeletedOrgCard';
 import SponsorOrgList from './SponsorOrgList';
 import type { Organization } from '../../types';
@@ -17,7 +18,7 @@ import { WITHDRAW_REASON_LABELS } from '../../types/organization';
 import type { WithdrawReason } from '../../types/organization';
 import type { User, UserRole } from '../../types/user';
 import { toDateOrNull } from '../../lib/dateUtils';
-import { getSelectedSponsor } from '../../lib/vehicleSponsors';
+import { VEHICLE_SPONSORS, getSelectedSponsor } from '../../lib/vehicleSponsors';
 import { fetchOrgMemberActivity, type MemberLastActiveMap } from '../../lib/orgMemberActivity';
 
 export default function OrgManagement() {
@@ -200,9 +201,15 @@ export default function OrgManagement() {
         }
     }, [confirm, showToast]);
 
-    const handleEditOrg = useCallback(async (orgId: string, updates: { name: string; address: string }) => {
+    const handleEditOrg = useCallback(async (orgId: string, updates: OrgEdit) => {
+        const org = organizations.find(o => o.id === orgId);
+        const sponsor = VEHICLE_SPONSORS.find(s => s.id === updates.actsAsSponsorId);
+        // 다른 기관의 정보를 보는 자격을 주는 일이라 한 번 더 묻는다. 취소하면 편집 폼을 그대로 둔다
+        if (sponsor && org?.actsAsSponsorId !== sponsor.id && !await confirm({
+            message: `${updates.name}을(를) 차량 지원 단체 '${sponsor.name}'(으)로 지정하시겠습니까?\n\n이 기관의 관리자가 '${sponsor.name}'을(를) 고른 기관들의 이름과 지원 차량을 볼 수 있게 됩니다.`,
+        })) throw new Error('cancelled');
         try {
-            await updateOrganization(orgId, updates as Record<string, unknown>);
+            await updateOrganization(orgId, { ...updates });
             setOrganizations(prev => prev.map(o =>
                 o.id === orgId ? { ...o, ...updates } : o
             ));
@@ -212,7 +219,7 @@ export default function OrgManagement() {
             showToast('기관 정보 수정에 실패했습니다.', 'error');
             throw err;
         }
-    }, [showToast]);
+    }, [showToast, confirm, organizations]);
 
     const handleRestoreUser = useCallback(async (email: string, orgId: string, name: string) => {
         if (!await confirm({ message: `${email} 계정을 복원하시겠습니까?\n\n• Auth 계정이 다시 활성화됩니다.\n• 이 기관의 직원으로 복원됩니다.` })) return;
