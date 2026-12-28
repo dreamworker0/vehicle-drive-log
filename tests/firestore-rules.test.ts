@@ -1764,6 +1764,9 @@ describe('Firestore Security Rules for Multi-Tenant Isolation', () => {
     it('#10 직원·관리자는 자기 문서의 역할을 올리거나 기관을 바꿀 수 없다 (탈퇴·자기 강등은 허용)', async () => {
       const empDb = emp('A', 1);
       const self = empDb.collection('users').doc('emp_A1');
+      // 본인 이름 고치기(더보기) — 본인 것만 된다
+      await assertSucceeds(self.update({ name: '새이름', lastEditedByUid: 'emp_A1' }));
+      await assertFails(empDb.collection('users').doc('admin_A').update({ name: '새이름', lastEditedByUid: 'emp_A1' }));
       await assertFails(self.update({ role: 'admin' }));
       await assertFails(self.update({ role: 'superAdmin' }));
       await assertFails(self.update({ organizationId: 'org-B' }));
