@@ -396,6 +396,49 @@ describe('downloadDriveLogsPdf — 조건부 컬럼 정합성', () => {
     });
 });
 
+describe('downloadDriveLogsPdf — 한 차량만 골랐을 때', () => {
+    it.each([
+        { label: '기본', opts: {}, extra: {}, expected: 12 },
+        { label: '주유+동행자', opts: { includeFuel: true, includePassengers: true }, extra: {}, expected: 14 },
+        { label: '출발지+주유+동행자', opts: { includeFuel: true, includePassengers: true }, extra: { startLocation: '본관' }, expected: 15 },
+    ])('$label: 차량 열을 빼도 모든 행의 열 수가 맞는다', ({ opts, extra, expected }) => {
+        const stub = stubPrintWindow();
+        downloadDriveLogsPdf([log(extra), log({ date: '2026-07-02', ...extra })], { ...opts, vehicleName: '스타리아4347' });
+
+        const table = pageTables(stub.doc())[0];
+        expect(columnCount(table)).toBe(expected);
+        expectUniformColumns(table, '차량 열을 뺀 운행일지 표');
+        expect(table.querySelectorAll('colgroup col')).toHaveLength(expected);
+        expect(table.querySelector('.col-vehicle')).toBeNull();
+    });
+
+    it('모든 장의 제목과 문서 이름에 차량명을 적는다', () => {
+        const stub = stubPrintWindow();
+        downloadDriveLogsPdf(Array.from({ length: ROWS_PER_PAGE + 1 }, () => log()), { vehicleName: '스타리아4347', orgName: '테스트기관' });
+
+        const doc = stub.doc();
+        expect(Array.from(doc.querySelectorAll('h1.title')).map(h => h.textContent))
+            .toEqual(['차량운행일지 (스타리아4347)', '차량운행일지 (스타리아4347)']);
+        expect(doc.title).toBe('차량운행일지 (스타리아4347) - 테스트기관');
+    });
+
+    it('차량을 고르지 않으면 제목과 차량 열이 예전 그대로다', () => {
+        const stub = stubPrintWindow();
+        downloadDriveLogsPdf([log()], { orgName: '테스트기관' });
+
+        const doc = stub.doc();
+        expect(doc.querySelector('h1.title')?.textContent).toBe('차량운행일지');
+        expect(doc.title).toBe('차량운행일지 - 테스트기관');
+        expect(cellsOf(dataRows(doc)[0])[5]).toBe('12가3456');
+    });
+
+    it('차량명에 섞인 마크업을 이스케이프한다', () => {
+        const stub = stubPrintWindow();
+        downloadDriveLogsPdf([log()], { vehicleName: XSS_PAYLOAD });
+        expectNoLiveInjection(stub);
+    });
+});
+
 describe('downloadDriveLogsPdf — 하이패스 비고 병합', () => {
     // hipassBalanceAfter = 사용 후 잔액, 사용액 = before - after.
     // submitDriveLog(usedAmount)·VehicleStatusSection 표시와 동일한 규칙이어야 한다.

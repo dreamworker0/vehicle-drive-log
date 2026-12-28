@@ -245,7 +245,7 @@ export default function useDriveLogList() {
         includePassengers, setIncludePassengers,
         includeFuel, setIncludeFuel,
         handleExportExcel, handleExportPdf,
-    } = useDriveLogExport(orgId, filters, org);
+    } = useDriveLogExport(orgId, filters, org, vehicles);
 
     return {
         // 상태
