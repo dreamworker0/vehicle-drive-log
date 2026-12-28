@@ -40,10 +40,10 @@ vi.mock('../../lib/audit/recordExport', () => ({
     recordExport: (...args: unknown[]) => mockRecordExport(...args),
 }));
 
-const mockWriteFile = vi.fn();
-vi.mock('xlsx', () => ({
-    utils: { aoa_to_sheet: () => ({}), book_new: () => ({}), book_append_sheet: vi.fn() },
-    writeFile: (...args: unknown[]) => mockWriteFile(...args),
+const mockSaveXlsxFile = vi.fn();
+vi.mock('../../lib/xlsxFile', async (importOriginal) => ({
+    ...await importOriginal<typeof import('../../lib/xlsxFile')>(),
+    saveXlsxFile: (...args: unknown[]) => mockSaveXlsxFile(...args),
 }));
 
 import useMonthlyReport from '../../hooks/useMonthlyReport';
@@ -131,7 +131,7 @@ describe('useMonthlyReport', () => {
 
         await act(async () => { await result.current.exportExcel(); });
 
-        expect(mockWriteFile).toHaveBeenCalledTimes(1);
+        expect(mockSaveXlsxFile).toHaveBeenCalledTimes(1);
         expect(mockRecordExport).toHaveBeenCalledWith('excel', 'driveLogs', result.current.filteredLogs.length);
     });
 

@@ -9,19 +9,14 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-vi.mock('xlsx', () => ({
-    utils: {
-        json_to_sheet: vi.fn().mockReturnValue({}),
-        book_new: vi.fn().mockReturnValue({}),
-        book_append_sheet: vi.fn(),
-    },
-    writeFile: vi.fn(),
-}));
-
-const mocks = vi.hoisted(() => ({ recordExport: vi.fn() }));
+const mocks = vi.hoisted(() => ({ recordExport: vi.fn(), saveXlsxFile: vi.fn() }));
 vi.mock('../../lib/audit/recordExport', () => ({ recordExport: mocks.recordExport }));
 
-import * as XLSX from 'xlsx';
+vi.mock('../../lib/xlsxFile', async (importOriginal) => ({
+    ...await importOriginal<typeof import('../../lib/xlsxFile')>(),
+    saveXlsxFile: mocks.saveXlsxFile,
+}));
+
 import { downloadAuditLogsExcel } from '../../lib/excelExport';
 import type { AuditLog } from '../../types/auditLog';
 
@@ -43,8 +38,11 @@ const log = (over: Partial<AuditLog>): AuditLog => ({
 
 const nameOf = (uid?: string | null) => (uid === 'u1' ? '김간사' : uid === 'u2' ? '이팀장' : '알 수 없음');
 
-/** json_to_sheet에 넘어간 행 배열 */
-const rows = () => vi.mocked(XLSX.utils.json_to_sheet).mock.calls[0][0] as Array<Record<string, unknown>>;
+/** 파일에 담은 행을 머리글 → 값 객체로 (빈 칸은 '') */
+const rows = () => {
+    const [head, ...body] = mocks.saveXlsxFile.mock.calls[0][0][0].rows as unknown[][];
+    return body.map(row => Object.fromEntries(head.map((key, i) => [key, row[i] ?? '']))) as Array<Record<string, unknown>>;
+};
 
 beforeEach(() => {
     vi.clearAllMocks();
@@ -57,7 +55,7 @@ describe('downloadAuditLogsExcel', () => {
 
         expect(result).toBe(false);
         expect(onError).toHaveBeenCalledWith('다운로드할 데이터가 없습니다.');
-        expect(XLSX.writeFile).not.toHaveBeenCalled();
+        expect(mocks.saveXlsxFile).not.toHaveBeenCalled();
         // 만들지 않은 파일의 반출을 기록하면 점검 결과가 부풀려진다
         expect(mocks.recordExport).not.toHaveBeenCalled();
     });
@@ -75,7 +73,7 @@ describe('downloadAuditLogsExcel', () => {
             '접속지 IP': '203.0.113.7',
             '접속 환경': 'Chrome / Android',
         });
-        expect(XLSX.writeFile).toHaveBeenCalledWith({}, '접속기록.xlsx');
+        expect(mocks.saveXlsxFile).toHaveBeenCalledWith([expect.objectContaining({ name: '접속기록' })], '접속기록');
     });
 
     it('변경 기록은 바뀐 항목 이름과 대상 직원을 한글로 적고, 값은 담지 않는다', async () => {

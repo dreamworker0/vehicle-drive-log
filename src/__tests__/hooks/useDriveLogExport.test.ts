@@ -22,6 +22,11 @@ vi.mock('../../lib/pdf/pdfExport', () => ({
     downloadDriveLogsPdf: (...args: unknown[]) => mockDownloadPdf(...args),
 }));
 
+const mockDownloadExcel = vi.fn();
+vi.mock('../../lib/excelExport', () => ({
+    downloadDriveLogsExcel: (...args: unknown[]) => mockDownloadExcel(...args),
+}));
+
 import { useDriveLogExport, EXPORT_OPTIONS_KEY, type ExportFilters } from '../../hooks/driveLogList/useDriveLogExport';
 import type { Organization } from '../../types/organization';
 import type { Vehicle } from '../../types/vehicle';
@@ -131,6 +136,24 @@ describe('useDriveLogExport — PDF 제목의 차량명', () => {
 
     it('고른 차량의 표시명을 넘긴다', async () => {
         expect(await exportPdf('v2')).toBe('레이1234');
+    });
+
+    it('엑셀에도 PDF와 같은 양식 정보(차량명·기관명·기간·결재란)를 넘긴다', async () => {
+        vi.clearAllMocks();
+        mockGetAllDriveLogsForExport.mockResolvedValue([{ id: 'log1', date: '2026-03-02' }]);
+        const { result } = renderHook(() =>
+            useDriveLogExport('org1', { ...baseFilters, vehicleId: 'v1' }, testOrg, vehicles),
+        );
+        await act(async () => { result.current.handleExportExcel(); });
+        await vi.waitFor(() => expect(mockDownloadExcel).toHaveBeenCalledTimes(1));
+
+        expect(mockDownloadExcel.mock.calls[0][1]).toBe('운행일지_2026-03-01~2026-03-31');
+        expect(mockDownloadExcel.mock.calls[0][2]).toMatchObject({
+            vehicleName: '스타리아4347',
+            orgName: '테스트기관',
+            period: '2026-03-01 ~ 2026-03-31',
+            approvalLine: [{ title: '담당' }, { title: '팀장' }],
+        });
     });
 
     it('차량을 고르지 않았거나 목록에 없는 차량이면 비워 둔다', async () => {
