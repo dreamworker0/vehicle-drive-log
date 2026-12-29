@@ -27,6 +27,11 @@ const mockApprovalAlimtalk = jest.fn().mockResolvedValue({ success: true });
 jest.mock('firebase-admin/firestore', () => ({
     getFirestore: () => ({ doc: mockDocPath, collection: () => ({ where: mockWhere }) }),
 }));
+const mockSendDiscordAlert = jest.fn().mockResolvedValue(undefined);
+jest.mock('../core/discord', () => ({
+    sendDiscordAlert: (...a: unknown[]) => mockSendDiscordAlert(...a),
+    escapeDiscordMarkdown: (v: string) => v,
+}));
 jest.mock('../core/gemini', () => ({ generateAiContent: (...a: unknown[]) => mockGenerateAiContent(...a) }));
 // AI 설정은 기본(Gemini) — 공급자 전환은 aiRoute.test가 본다
 jest.mock('../core/aiSettings', () => ({ getAiProvider: jest.fn().mockResolvedValue('gemini') }));
@@ -277,5 +282,43 @@ describe('판독', () => {
         mockDownload.mockRejectedValueOnce(new Error('경로가 기관 폴더 밖입니다'));
         await expect(run(null, applied())).resolves.toBeUndefined();
         expect(mockOrgUpdate).not.toHaveBeenCalled();
+    });
+});
+
+describe("'대기 중'으로 남으면 디스코드로 알린다", () => {
+    const pass = { documentType: '고유번호증', uniqueNumber: '123-82-12345', extractedName: '행복복지관', nameMatch: true };
+
+    it('자동 승인하지 못한 신청은 기관명·사유와 함께 알린다', async () => {
+        gemini({ ...pass, extractedName: '다른단체', nameMatch: false });
+        await run(null, applied());
+        expect(lastUpdate().status).toBeUndefined();
+        expect(mockSendDiscordAlert).toHaveBeenCalledTimes(1);
+        const alert = mockSendDiscordAlert.mock.calls[0][0];
+        expect(alert.title).toContain('직접 심사');
+        expect(alert.description).toContain('행복복지관');
+        expect(alert.description).toContain('단체명이 같은지');
+    });
+
+    it('비영리 증빙으로 확인되지 않은 서류도 알린다', async () => {
+        gemini({ documentType: '판독불가' });
+        await run(null, applied());
+        expect(mockSendDiscordAlert.mock.calls[0][0].description).toContain('비영리 증빙서류');
+    });
+
+    it('분석이 실패해도 대기로 남으므로 알린다', async () => {
+        mockGenerateAiContent.mockRejectedValueOnce(new Error('quota'));
+        await run(null, applied());
+        expect(mockSendDiscordAlert).toHaveBeenCalledTimes(1);
+        expect(mockSendDiscordAlert.mock.calls[0][0].description).toContain('오류');
+    });
+
+    it.each([
+        ['자동 승인', () => gemini(pass), 'approved'],
+        ['영리 서류 거절', () => gemini({ documentType: '사업자등록증(영리)' }), 'rejected'],
+    ])('%s이면 보내지 않는다(승인·거절 알림은 notifyNewApplication이 맡는다)', async (_l, arrange, status) => {
+        arrange();
+        await run(null, applied());
+        expect(lastUpdate().status).toBe(status);
+        expect(mockSendDiscordAlert).not.toHaveBeenCalled();
     });
 });

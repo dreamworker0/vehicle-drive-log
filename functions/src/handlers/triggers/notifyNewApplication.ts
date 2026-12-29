@@ -38,10 +38,15 @@ export const notifyNewApplication = onDocumentWritten(
 
         // 1. 신규 기관 신청
         if (isNewApplication) {
+            // 새 신청은 곧바로 AI가 심사한다(autoVerifyDocument) — 직접 심사할 건은 거기서 따로 알린다.
+            // 거절된 신청을 대기로 되돌린 때는 AI가 다시 돌지 않으므로 바로 심사를 부탁한다.
+            const nextStep = before
+                ? "신청 관리에서 심사를 진행해주세요."
+                : "AI가 서류를 확인하고 있으며, 직접 심사가 필요하면 따로 알려드립니다.";
             // 디스코드 알림
             await sendDiscordAlert({
                 title: `🏢 🆕 새 기관 신청 접수`,
-                description: `**${escapeDiscordMarkdown(orgName)}** (이름: ${escapeDiscordMarkdown(applicantName)}) 기관이 사용 신청을 했습니다. 관리자 대시보드에서 승인을 진행해주세요.`,
+                description: `**${escapeDiscordMarkdown(orgName)}** (이름: ${escapeDiscordMarkdown(applicantName)}) 기관이 사용 신청을 했습니다. ${nextStep}`,
                 color: 3447003, // 파란색 계열
                 fields: [
                     { name: "신청자 연락처", value: escapeDiscordMarkdown(orgPhone), inline: true },
