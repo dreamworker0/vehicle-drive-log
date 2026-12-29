@@ -8,6 +8,8 @@
 // ⚠️ firebase.json이 *.js를 1년 immutable로 서빙하므로 프리캐시(vite.config.js globPatterns)에
 //    있어야 고친 내용이 클라이언트에 닿는다.
 (function () {
+    // JS가 도는 브라우저라는 표시 — 봇용으로 HTML에 넣어 둔 본문을 숨긴다(index.css의 .static-page).
+    document.documentElement.classList.add('js');
     try {
         var s = localStorage.getItem('theme-preference');
         var d = s === 'dark' || (s !== 'light' && window.matchMedia('(prefers-color-scheme:dark)').matches);

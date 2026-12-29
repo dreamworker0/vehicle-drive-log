@@ -7,6 +7,7 @@
  *  패키지와 Provider를 걷어냈다 — 2026-11-25)
  * 선택적으로 JSON-LD 구조화 데이터를 주입할 수 있다(본문에 남는다 — 검색엔진은 위치를 가리지 않는다).
  */
+import { useEffect } from 'react';
 
 const BASE_URL = 'https://drivelog.socialprism.co.kr';
 const DEFAULT_OG_IMAGE = `${BASE_URL}/icons/icon-512.png`;
@@ -28,6 +29,15 @@ interface SEOHeadProps {
 export default function SEOHead({ title, description, path, jsonLd, isHome }: SEOHeadProps) {
   const fullTitle = isHome ? title : `${title} - ${SITE_NAME}`;
   const canonicalUrl = `${BASE_URL}${path}`;
+
+  // HTML에 미리 적어 둔 태그(data-static-seo)는 JS를 실행하지 않는 봇·링크 미리보기용이다.
+  // 화면이 뜨면 아래 태그가 대신하므로 걷어 낸다 — 두면 설명·canonical이 두 개씩 남는다.
+  useEffect(() => {
+    document.head.querySelectorAll('[data-static-seo]').forEach((el) => el.remove());
+    // 제목은 비우지 않고 셸의 기본값으로 — SEOHead가 없는 화면으로 옮겨 가면 이 제목이 보인다.
+    const staticTitle = document.head.querySelector('title[data-static-title]');
+    if (staticTitle) staticTitle.textContent = SITE_NAME;
+  }, []);
 
   return (
     <>

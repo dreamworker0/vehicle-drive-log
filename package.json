@@ -15,7 +15,7 @@
     "check:functions-catalog": "tsx scripts/check-functions-catalog.ts",
     "prebuild": "tsx scripts/check-node-version.ts && tsx scripts/generate-sw-config.ts",
     "build": "vite build",
-    "postbuild": "tsx scripts/check-bundle-size.ts && tsx scripts/generate-seo.ts",
+    "postbuild": "tsx scripts/prerender-public-pages.ts && tsx scripts/check-bundle-size.ts && tsx scripts/generate-seo.ts",
     "screenshots": "tsx scripts/generate-screenshots.ts",
     "diagram:organization": "tsx scripts/render-organization-journey.ts",
     "lint": "eslint . --max-warnings=0",

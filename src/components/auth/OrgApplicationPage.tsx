@@ -1,7 +1,7 @@
 import { useId } from 'react';
 import { useNavigate } from 'react-router-dom';
 import useOrgApplication from '../../hooks/useOrgApplication';
-import SEOHead from '../common/SEOHead';
+import { ApplyNotice, ApplySeo, ApplyTitle } from './OrgApplicationIntro';
 
 // 이 페이지는 다른 공개 페이지와 달리 다크모드를 지원한다(최상위 배경부터 폼 요소까지
 // dark: 변형이 온전히 갖춰져 있음) → useForceLightMode를 쓰지 않고 사용자 테마를 따른다.
@@ -49,11 +49,7 @@ export default function OrgApplicationPage() {
     // ─── 신청 폼 ───
     return (
         <div className="min-h-screen bg-gradient-to-br from-surface-50 to-primary-50 dark:from-surface-950 dark:to-surface-900 py-8 px-4">
-            <SEOHead
-                title="기관 사용 신청"
-                description="사회복지기관·비영리단체라면 무료로 차량 운행일지 서비스를 신청하세요."
-                path="/apply"
-            />
+            <ApplySeo />
             <div className="w-full max-w-lg mx-auto animate-fade-in">
                 {/* 뒤로가기 */}
                 <button
@@ -66,21 +62,11 @@ export default function OrgApplicationPage() {
                     </svg>
                     돌아가기
                 </button>
-                <div className="text-center mb-8">
-                    <h1 className="text-2xl font-bold text-surface-900 dark:text-surface-100 mb-1">기관 사용 신청</h1>
-                    <p className="text-sm text-surface-500 dark:text-surface-400">차량 운행일지 서비스를 시작하세요</p>
-                </div>
+                <ApplyTitle />
 
                 <form onSubmit={handleSubmit} className="glass-card p-6 space-y-5">
                     {/* 안내 사항 */}
-                    <div className="bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 text-sm text-amber-800 dark:bg-amber-900/20 dark:border-amber-700/40 dark:text-amber-200">
-                        <p className="font-semibold mb-1">📌 신청 전 확인해주세요</p>
-                        <ul className="list-disc list-inside space-y-0.5">
-                            <li>본 서비스는 <strong>사회복지기관, 비영리단체</strong>를 대상으로 <strong>무료</strong>로 제공됩니다.</li>
-                            <li>영리 기업 및 종교단체, 학교, 병원은 신청이 <strong>반려</strong>될 수 있습니다.</li>
-                            <li>업로드한 서류가 비영리 증빙으로 확인되지 않으면 <strong>접수되지 않습니다.</strong> 신청 버튼을 누르면 AI가 서류를 먼저 확인합니다.</li>
-                        </ul>
-                    </div>
+                    <ApplyNotice />
 
                     {/* 신청자 정보 */}
                     <div className="space-y-4">

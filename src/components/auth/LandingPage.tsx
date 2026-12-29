@@ -6,93 +6,13 @@ import { useNavigate } from 'react-router-dom';
 import useForceLightMode from '../../hooks/useForceLightMode';
 import SEOHead from '../common/SEOHead';
 import PublicNav from '../common/PublicNav';
+import { APPROVAL_TIME, ELIGIBLE_EXCLUDED, FEATURES, LANDING_DESCRIPTION, LANDING_JSON_LD, STEPS, SUB_FEATURES } from '../../lib/landingContent';
 /**
  * 문의 모달은 **열기 전까지 필요 없다.** 정적으로 두면 이 모달이 끌어오는 `lib/firebase`
  * 때문에 Firestore SDK(전송 164KB)가 랜딩 첫 화면의 임계 경로에 얹힌다 —
  * 랜딩만 보고 나가는 사람이 쓰지도 않을 것을 내려받는 셈이다(2026-08-09 Lighthouse 측정).
  */
 const PublicFeedbackModal = lazy(() => import('../common/PublicFeedbackModal'));
-
-interface Feature {
-    icon: string;
-    title: string;
-    desc: string;
-}
-
-const FEATURES: Feature[] = [
-    {
-        icon: '🤖',
-        title: 'AI 계기판 인식',
-        desc: '계기판을 촬영하면 Gemini AI가 주행거리를 자동으로 읽어 입력합니다. 전기차 배터리 잔량도 한 번에 인식.',
-    },
-    {
-        icon: '📝',
-        title: '운행일지 자동화',
-        desc: '즐겨찾기·바로 운행으로 반복 입력은 터치 한 번에. 예약 연동 시 차량·목적지·시간이 자동으로 채워집니다.',
-    },
-    {
-        icon: '📅',
-        title: '차량 예약 시스템',
-        desc: '타임라인에서 빈 시간을 골라 예약하면 끝. 구글 캘린더와 양방향 동기화되어 일정 관리가 더 편리합니다.',
-    },
-    {
-        icon: '🗺️',
-        title: '길안내 앱 연동',
-        desc: '네이버맵·카카오맵·티맵 중 원하는 앱을 골라 길안내를 시작하세요. 예상 거리·시간·톨비도 미리 확인.',
-    },
-    {
-        icon: '📊',
-        title: '통계·분석·출력',
-        desc: '월별 운행 추이, 차량별 연비·정비비, 이상 운행 감지까지 분석 리포트로 한눈에. PDF·Excel로 바로 다운로드하세요.',
-    },
-    {
-        icon: '🔧',
-        title: '정비 기록 관리',
-        desc: '정기 점검, 부품 교체, 수리 이력을 차량별로 체계적으로 관리합니다. 정비 중 차량 사용 자동 차단.',
-    },
-];
-
-interface Step {
-    num: string;
-    title: string;
-    desc: string;
-}
-
-const STEPS: Step[] = [
-    {
-        num: '1',
-        title: '기관 신청',
-        desc: '고유번호증 사진 한 장이면 AI가 자동 심사합니다. 빠르면 즉시 승인!',
-    },
-    {
-        num: '2',
-        title: '직원 초대',
-        desc: '링크를 직원에게 공유하세요. 구글 로그인만으로 바로 합류.',
-    },
-    {
-        num: '3',
-        title: '바로 사용',
-        desc: '차량 등록 후 예약하고, 운행하고, 일지를 자동 작성하세요.',
-    },
-];
-
-interface SubFeature {
-    icon: string;
-    label: string;
-}
-
-const SUB_FEATURES: SubFeature[] = [
-    { icon: '⭐', label: '즐겨찾기·바로 운행' },
-    { icon: '📆', label: '구글 캘린더 연동' },
-    { icon: '🔔', label: '푸시 알림' },
-    { icon: '📴', label: '오프라인 지원' },
-    { icon: '🌙', label: '다크 모드' },
-    { icon: '🔠', label: '글꼴 크기 조절' },
-    { icon: '🔒', label: '기관별 데이터 격리' },
-    { icon: '💾', label: '매일 자동 백업' },
-    { icon: '📖', label: '사용 매뉴얼·영상 가이드' },
-    { icon: '💬', label: '의견 보내기' },
-];
 
 export default function LandingPage() {
     const [isFeedbackModalOpen, setIsFeedbackModalOpen] = useState(false);
@@ -111,9 +31,10 @@ export default function LandingPage() {
         <div className="min-h-screen flex flex-col bg-gradient-to-br from-primary-600 via-primary-700 to-primary-900 text-white">
             <SEOHead
                 title="차량 운행일지 - 사회복지기관·비영리단체 전용"
-                description="AI 계기판 인식, 예약, 길안내, 정비, 통계, 출력까지. 사회복지기관을 위한 무료 차량 관리 서비스."
+                description={LANDING_DESCRIPTION}
                 path="/"
                 isHome
+                jsonLd={LANDING_JSON_LD}
             />
             {/* 배경 장식 */}
             <div className="absolute inset-0 overflow-hidden pointer-events-none">
@@ -268,7 +189,7 @@ export default function LandingPage() {
                     </p>
                     <div className="inline-flex items-center gap-2 bg-amber-50 dark:bg-amber-900/30 border border-amber-200 dark:border-amber-800/50 text-amber-800 dark:text-amber-200 rounded-xl px-4 py-2 text-sm">
                         <span>⚠️</span>
-                        <span>영리 기업 및 종교단체, 학교, 병원은 이용 대상이 아닙니다</span>
+                        <span>{ELIGIBLE_EXCLUDED}</span>
                     </div>
                 </div>
             </section>
@@ -276,7 +197,7 @@ export default function LandingPage() {
             {/* ─── CTA ─── */}
             <section className="relative bg-primary-800 text-white px-4 py-12 sm:py-16 text-center">
                 <h2 className="text-xl font-bold mb-2">지금 바로 든든한 차량 관리를 시작해볼까요?</h2>
-                <p className="text-primary-300 text-sm mb-6">신청 후 영업일 기준 1~2일 안에 꼼꼼히 확인하고 승인해 드립니다.</p>
+                <p className="text-primary-300 text-sm mb-6">{APPROVAL_TIME}</p>
                 <button
                     onClick={() => navigate('/apply')}
                     className="btn bg-white dark:bg-surface-800 text-primary-700 dark:text-primary-300 font-bold hover:bg-primary-50 dark:hover:bg-primary-900/30 shadow-lg hover:shadow-xl transition-all min-h-[48px]"
