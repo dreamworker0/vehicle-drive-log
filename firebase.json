@@ -102,6 +102,26 @@
         }
       },
       {
+        "source": "/apply",
+        "destination": "/apply.html"
+      },
+      {
+        "source": "/terms",
+        "destination": "/terms.html"
+      },
+      {
+        "source": "/privacy",
+        "destination": "/privacy.html"
+      },
+      {
+        "source": "/release-notes",
+        "destination": "/release-notes.html"
+      },
+      {
+        "source": "/faq",
+        "destination": "/faq.html"
+      },
+      {
         "source": "**",
         "destination": "/index.html"
       }

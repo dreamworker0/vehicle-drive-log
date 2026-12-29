@@ -18,7 +18,7 @@
     href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🚗</text></svg>" />
   <meta name="viewport"
     content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="description" content="AI 계기판 인식, 예약, 길안내, 정비, 통계, 출력까지. 사회복지기관·비영리단체를 위한 무료 차량 관리 서비스." />
+  <meta name="description" content="AI 계기판 인식, 예약, 길안내, 정비, 통계, 출력까지. 사회복지기관·비영리단체를 위한 무료 차량 관리 서비스." data-static-seo />
   <meta name="theme-color" content="#f8fafc" />
   <!--
     canonical은 여기 두지 않는다 — 공개 페이지마다 SEOHead가 자기 주소로 붙인다. 정적으로 두면
@@ -56,12 +56,14 @@
     media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2)"
     href="/icons/icon-512.png" />
   <!-- Open Graph (카카오톡, 페이스북 등 링크 미리보기) -->
-  <meta property="og:type" content="website" />
-  <meta property="og:title" content="차량 운행일지" />
-  <meta property="og:description" content="AI 계기판 인식, 예약, 길안내, 정비, 통계, 출력까지. 사회복지기관·비영리단체를 위한 무료 차량 관리 서비스." />
-  <meta property="og:image" content="https://drivelog.socialprism.co.kr/icons/icon-512.png" />
-  <meta property="og:url" content="https://drivelog.socialprism.co.kr/" />
+  <meta property="og:type" content="website" data-static-seo />
+  <meta property="og:title" content="차량 운행일지" data-static-seo />
+  <meta property="og:description" content="AI 계기판 인식, 예약, 길안내, 정비, 통계, 출력까지. 사회복지기관·비영리단체를 위한 무료 차량 관리 서비스." data-static-seo />
+  <meta property="og:image" content="https://drivelog.socialprism.co.kr/icons/icon-512.png" data-static-seo />
+  <meta property="og:url" content="https://drivelog.socialprism.co.kr/" data-static-seo />
   <title>차량 운행일지</title>
+  <!-- JS가 꺼진 브라우저에만 정적 본문을 보인다 (기본 숨김은 index.css의 .static-page) -->
+  <noscript><style>.static-page { display: block !important }</style></noscript>
   <!-- 서비스 워커 강제 퍼지 (외부 스크립트) -->
   <script src="/sw-purge.js" defer></script>
 </head>

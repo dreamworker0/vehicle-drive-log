@@ -5,10 +5,15 @@ import useForceLightMode from '../../hooks/useForceLightMode';
 import SEOHead from '../common/SEOHead';
 import PublicNav from '../common/PublicNav';
 
-export default function ReleaseNotesPage() {
+interface ReleaseNotesPageProps {
+    /** 빌드 때 정적 HTML을 만들 때만 넘긴다 — 화면에서는 비워 두고 데이터를 받아 온다 */
+    initialNotes?: ReleaseNote[];
+}
+
+export default function ReleaseNotesPage({ initialNotes }: ReleaseNotesPageProps = {}) {
     useForceLightMode();
-    const [notes, setNotes] = useState<ReleaseNote[]>([]);
-    const [loading, setLoading] = useState(true);
+    const [notes, setNotes] = useState<ReleaseNote[]>(initialNotes ?? []);
+    const [loading, setLoading] = useState(!initialNotes);
 
     useEffect(() => {
         loadReleaseNotes().then((data) => {

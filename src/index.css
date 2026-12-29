@@ -510,3 +510,16 @@ html.font-large .text-sm {
     animation-iteration-count: infinite !important;
   }
 }
+
+/*
+ * 빌드 때 HTML에 넣어 두는 공개 페이지 본문(scripts/prerender-public-pages.ts).
+ * JS를 실행하지 않는 봇·브라우저만 읽는다. index.html은 로그인한 직원 화면의 셸이기도 해서,
+ * 보이면 앱을 열 때마다 소개 글이 번쩍인다 — 기본은 숨기고 index.html의 <noscript>가 보이게 한다.
+ * (스크립트로 숨기면 1년 캐시된 옛 theme-init.js를 쓰는 브라우저에서 새어 나온다.)
+ */
+.static-page {
+  display: none;
+  max-width: 48rem;
+  margin: 0 auto;
+  padding: 1.5rem;
+}
