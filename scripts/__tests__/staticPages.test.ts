@@ -73,9 +73,11 @@ describe('공개 페이지 정적 HTML', () => {
         }
     });
 
-    it('JS가 도는 브라우저에서는 숨긴다', () => {
-        expect(read('public/theme-init.js')).toContain("classList.add('js')");
-        expect(read('src/index.css')).toMatch(/html\.js \.static-page\s*\{\s*display: none/);
+    it('기본은 숨기고 JS가 꺼진 브라우저에만 보인다', () => {
+        expect(read('src/index.css')).toMatch(/\.static-page\s*\{\s*display: none/);
+        for (const p of pages) {
+            expect(buildStaticHtml(shell, p)).toMatch(/<noscript><style>\.static-page \{ display: block !important \}<\/style><\/noscript>/);
+        }
     });
 });
 

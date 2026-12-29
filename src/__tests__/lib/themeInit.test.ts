@@ -11,9 +11,6 @@ import INDEX_HTML from '../../../index.html?raw';
 
 type Env = { stored: string | null; prefersDark: boolean; storageThrows?: boolean };
 
-/** 스크립트가 <html>에 붙인 클래스 */
-const rootClasses = new Set<string>();
-
 function run(env: Env): string {
     const meta = { content: '#f8fafc' };
     const localStorage = {
@@ -23,18 +20,12 @@ function run(env: Env): string {
         },
     };
     const window = { matchMedia: () => ({ matches: env.prefersDark }) };
-    const document = { documentElement: { classList: { add: (c: string) => rootClasses.add(c) } }, querySelector: (sel: string) => (sel === 'meta[name="theme-color"]' ? meta : null) };
+    const document = { querySelector: (sel: string) => (sel === 'meta[name="theme-color"]' ? meta : null) };
     new Function('localStorage', 'window', 'document', SOURCE)(localStorage, window, document);
     return meta.content;
 }
 
 describe('theme-init.js', () => {
-    it('봇용 정적 본문을 숨기도록 JS가 돈다고 표시한다', () => {
-        rootClasses.clear();
-        run({ stored: null, prefersDark: false });
-        expect(rootClasses.has('js')).toBe(true);
-    });
-
     it.each([
         { stored: 'dark', prefersDark: false, expected: '#020617' },
         { stored: 'light', prefersDark: true, expected: '#f8fafc' },
