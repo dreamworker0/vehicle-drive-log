@@ -84,7 +84,7 @@ export default memo(function OrgEditForm({ orgId, initialName, initialAddress, i
                     {VEHICLE_SPONSORS.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
                 </select>
                 <p className="text-xs text-surface-500 dark:text-surface-400 mt-1 break-keep">
-                    지정하면 이 기관의 관리자가 그 단체를 고른 기관들의 이름과 지원 차량을 볼 수 있습니다.
+                    지정하면 이 기관의 관리자와 직원이 그 단체를 고른 기관들의 이름과 지원 차량을 볼 수 있습니다.
                 </p>
             </div>
             <div className="flex gap-2">

@@ -1,7 +1,8 @@
 /**
  * SponsoredOrgs — 차량 지원 단체의 '지원 기관' 화면
  *
- * 운영자가 지원 단체로 지정한 기관의 관리자에게만 메뉴가 보인다. 실제 권한은 서버가 확인한다.
+ * 운영자가 지원 단체로 지정한 기관에만 메뉴가 보인다(관리자는 왼쪽 메뉴, 직원은 더보기).
+ * 실제 권한은 서버가 확인한다.
  */
 import { useCallback, useEffect, useState } from 'react';
 import { fetchSponsoredOrgs, type SponsoredOrg } from '../../lib/sponsoredOrgs';
@@ -40,7 +41,7 @@ export default function SponsoredOrgs() {
 
             {failed === 'denied' ? (
                 <div className="glass-card p-6" role="alert">
-                    <p className="text-sm text-surface-700 dark:text-surface-300">차량 지원 단체로 지정된 기관의 관리자만 볼 수 있습니다.</p>
+                    <p className="text-sm text-surface-700 dark:text-surface-300">차량 지원 단체로 지정된 기관만 볼 수 있습니다.</p>
                 </div>
             ) : failed ? (
                 <div className="glass-card p-6 flex flex-wrap items-center justify-between gap-3" role="alert">

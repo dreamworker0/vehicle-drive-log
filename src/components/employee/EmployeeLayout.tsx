@@ -23,6 +23,7 @@ const PurposeFavoritesManager = lazyWithRetry(() => import('./PurposeFavoritesMa
 const VehicleHistory = lazyWithRetry(() => import('./VehicleHistory'));
 const FuelLogTab = lazyWithRetry(() => import('./FuelLogTab'));
 const MorePage = lazyWithRetry(() => import('./MorePage'));
+const SponsoredOrgs = lazyWithRetry(() => import('../common/SponsoredOrgs'));
 
 interface NavItem {
     to: string;
@@ -186,6 +187,7 @@ export default function EmployeeLayout() {
                         <Route path="favorites" element={<FavoritesManager />} />
                         <Route path="purposes" element={<PurposeFavoritesManager />} />
                         <Route path="vehicle-history" element={<VehicleHistory />} />
+                        <Route path="sponsored-orgs" element={<SponsoredOrgs />} />
                         <Route path="more" element={<MorePage />} />
                         <Route path="" element={<Navigate to="today" replace />} />
                     </Routes>

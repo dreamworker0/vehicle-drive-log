@@ -1,7 +1,7 @@
 /**
  * getSponsoredOrgs.test.ts — 차량 지원 단체가 보는 지원 기관 목록
  *
- * 지키는 것: 지정된 기관의 관리자만, 단체는 요청이 아니라 소속에서 정함, 기관 이름·차량 이름·번호 외에는
+ * 지키는 것: 지정된 기관의 관리자·직원만, 단체는 요청이 아니라 소속에서 정함, 기관 이름·차량 이름·번호 외에는
  * 내보내지 않음, 남의 기관 차량 id를 적어 넣어도 새지 않음
  */
 jest.mock('../utils/rateLimit', () => ({ checkRateLimitByUid: jest.fn().mockResolvedValue(undefined) }));
@@ -59,14 +59,22 @@ beforeEach(() => {
 
 describe('getSponsoredOrgs', () => {
     it.each([
-        ['지정된 기관의 직원', { role: 'employee', orgId: 'sponsor' }],
+        ['지정되지 않은 기관의 직원', { role: 'employee', orgId: 'plain' }],
         ['지정되지 않은 기관의 관리자', { role: 'admin', orgId: 'plain' }],
         ['소속이 없는 관리자', { role: 'admin' }],
+        ['지정된 기관이지만 역할이 없는 사용자', { orgId: 'sponsor' }],
         ['역할이 없는 사용자', {}],
     ])('%s는 거부한다', async (_label, token) => {
         mockOrgs.plain = { name: '보통기관', status: 'approved', actsAsSponsorId: '' };
         await expect(call(token)).rejects.toMatchObject({ code: 'permission-denied' });
         expect(mockWhere).not.toHaveBeenCalled();
+    });
+
+    it('지정된 기관의 직원도 관리자와 같은 목록을 본다', async () => {
+        mockOrgs.a = { name: '가복지관', status: 'approved', vehicleSponsors: pick(['v1']) };
+        const expected = await call(viewer);
+        expect(expected.orgs).toHaveLength(1);
+        await expect(call({ role: 'employee', orgId: 'sponsor' })).resolves.toEqual(expected);
     });
 
     it('해지된 지원 단체는 거부한다', async () => {

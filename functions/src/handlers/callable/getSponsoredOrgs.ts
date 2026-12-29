@@ -7,7 +7,7 @@
  * 여기서 **기관 이름과 지원 차량의 이름·번호만** 골라 돌려준다. 운행 기록·직원·예약은 다루지 않는다.
  *
  * ## 누가 볼 수 있나
- * 운영자가 지원 단체로 지정한(`organizations.actsAsSponsorId`) 승인된 기관의 관리자. 지정 칸은
+ * 운영자가 지원 단체로 지정한(`organizations.actsAsSponsorId`) 승인된 기관의 관리자와 직원. 지정 칸은
  * Rules가 기관관리자·신청자의 쓰기를 막는다. 어느 단체인지는 요청이 아니라 호출자의 소속에서 정한다.
  */
 import { onCall, HttpsError } from "firebase-functions/v2/https";
@@ -15,6 +15,8 @@ import { getFirestore, type DocumentReference } from "firebase-admin/firestore";
 import { wrapCallableHandler } from "../../utils/helpers";
 
 const db = getFirestore();
+
+const VIEWER_ROLES: unknown[] = ["admin", "employee", "superAdmin"];
 
 /** 한 기관이 고른 차량 중 읽을 상한 — 기관관리자가 쓰는 배열이라 길이를 믿지 않는다 */
 const MAX_VEHICLES_PER_ORG = 50;
@@ -43,8 +45,8 @@ export const getSponsoredOrgs = onCall(
         { rateLimitKey: "getSponsoredOrgs" },
         async (request) => {
             const { role, orgId } = request.auth!.token as { role?: unknown; orgId?: unknown };
-            const denied = () => new HttpsError("permission-denied", "차량 지원 단체의 관리자만 볼 수 있습니다.");
-            if ((role !== "admin" && role !== "superAdmin") || typeof orgId !== "string" || !orgId) throw denied();
+            const denied = () => new HttpsError("permission-denied", "차량 지원 단체로 지정된 기관만 볼 수 있습니다.");
+            if (!VIEWER_ROLES.includes(role) || typeof orgId !== "string" || !orgId) throw denied();
 
             const mySnap = await db.collection("organizations").doc(orgId).get();
             const my = mySnap.data();

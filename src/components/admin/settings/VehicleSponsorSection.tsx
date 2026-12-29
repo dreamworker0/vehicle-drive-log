@@ -71,7 +71,7 @@ export default function VehicleSponsorSection({ orgId, org }: VehicleSponsorSect
                         </div>
                     ))}
                     <p className="text-xs text-surface-500 dark:text-surface-400 mt-3 break-keep">
-                        저장하면 지원 단체가 우리 기관의 이름과 체크한 차량의 이름·번호를 볼 수 있습니다. 운행 기록은 공개되지 않습니다.
+                        저장하면 지원 단체의 직원들이 우리 기관의 이름과 체크한 차량의 이름·번호를 볼 수 있습니다. 운행 기록은 공개되지 않습니다.
                     </p>
                 </fieldset>
             )}
