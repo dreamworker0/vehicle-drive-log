@@ -6,7 +6,7 @@ vi.mock('../../lib/sponsoredOrgs', () => ({ fetchSponsoredOrgs: () => fetchSpons
 const captureError = vi.fn();
 vi.mock('../../lib/sentry', () => ({ captureError: (...args: unknown[]) => captureError(...args) }));
 
-import SponsoredOrgs from '../../components/admin/SponsoredOrgs';
+import SponsoredOrgs from '../../components/common/SponsoredOrgs';
 import OrgEditForm from '../../components/superAdmin/orgCard/OrgEditForm';
 import { resolveOrgFeatures, ALL_FEATURES_ON } from '../../lib/orgFeatures';
 
@@ -36,7 +36,7 @@ describe('자격이 없을 때', () => {
     it('자격 안내를 보이고 오류로 보고하지 않는다', async () => {
         fetchSponsoredOrgs.mockRejectedValue(Object.assign(new Error('x'), { code: 'functions/permission-denied' }));
         render(<SponsoredOrgs />);
-        expect(await screen.findByText(/지정된 기관의 관리자만/)).toBeInTheDocument();
+        expect(await screen.findByText(/지정된 기관만 볼 수/)).toBeInTheDocument();
         expect(screen.queryByRole('button', { name: '다시 시도' })).toBeNull();
         expect(captureError).not.toHaveBeenCalled();
     });

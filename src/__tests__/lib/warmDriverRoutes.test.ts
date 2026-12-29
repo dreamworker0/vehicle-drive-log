@@ -59,6 +59,9 @@ afterEach(() => {
     vi.restoreAllMocks();
 });
 
+/** 서버에서만 읽는 화면이라 오프라인에서 열 이유가 없고, 지원 단체 한두 곳만 쓴다 — 전 직원에게 미리 받게 하지 않는다. */
+const ONLINE_ONLY = ['SponsoredOrgs'];
+
 describe('warmDriverRoutes', () => {
     it('온라인·정상 회선이면 워밍을 예약하고, 호출 직후에는 아무것도 받지 않는다', () => {
         warmDriverRoutes();
@@ -114,7 +117,8 @@ describe('warmDriverRoutes', () => {
     it('워밍 목록이 EmployeeLayout의 지연 로드 라우트와 일치한다', () => {
         // EmployeeLayout의 `lazyWithRetry(() => import('...'))`에서 모듈 이름만 뽑는다.
         const routeModules = [...LAYOUT_SOURCE.matchAll(/lazyWithRetry\(\(\)\s*=>\s*import\('([^']+)'\)\)/g)]
-            .map(m => m[1].split('/').pop() as string);
+            .map(m => m[1].split('/').pop() as string)
+            .filter(m => !ONLINE_ONLY.includes(m));
         expect(routeModules.length).toBeGreaterThan(0); // 추출 규칙이 죽으면 통과시키지 않는다
 
         const warmed = [...WARM_SOURCE.matchAll(/import\('([^']+)'\)/g)].map(m => m[1].split('/').pop() as string);

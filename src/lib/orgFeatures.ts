@@ -59,7 +59,7 @@ export interface OrgFeatures {
      * `quickDriveWithApproval`을 끈 기관만 꺼진다. 기관 관리자는 이 값과 무관하게 쓸 수 있다.
      */
     quickDrive: boolean;
-    /** 이 기관이 차량 지원 단체로 지정됐는가 — 관리자 메뉴에 '지원 기관'이 나온다. 운영자가 정한다 */
+    /** 이 기관이 차량 지원 단체로 지정됐는가 — 관리자 메뉴와 직원 더보기에 '지원 기관'이 나온다. 운영자가 정한다 */
     sponsorView: boolean;
 }
 

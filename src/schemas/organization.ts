@@ -184,7 +184,7 @@ export const organizationSchema = z.object({
     })).optional().catch(undefined),
     /**
      * 이 기관이 **차량을 지원하는 단체 자신**일 때의 단체 id(없거나 빈 값이면 보통 기관). 운영자만 정한다(Rules).
-     * 이 기관의 관리자는 그 단체를 고른 기관의 이름과 지원 차량을 본다(getSponsoredOrgs).
+     * 이 기관의 관리자와 직원은 그 단체를 고른 기관의 이름과 지원 차량을 본다(getSponsoredOrgs).
      */
     actsAsSponsorId: z.string().optional().catch(undefined),
     /** 지도 표시용 위도 */

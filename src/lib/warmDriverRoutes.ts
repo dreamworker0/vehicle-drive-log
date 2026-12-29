@@ -24,6 +24,7 @@
  * 워밍 대상 — `EmployeeLayout`이 지연 로딩하는 화면과 **같은 모듈 지정자**를 쓴다.
  * 지정자가 같아야 Rollup이 같은 청크로 묶어 워밍이 실제 내비게이션에 재사용된다.
  * 경로를 바꿀 때는 EmployeeLayout의 `lazyWithRetry` 목록과 함께 고친다.
+ * 예외: 서버에서만 읽는 '지원 기관'(SponsoredOrgs)은 오프라인에서 쓸 일이 없어 뺐다.
  */
 const DRIVER_ROUTE_LOADERS: Array<() => Promise<unknown>> = [
     () => import('../components/employee/TodayDashboard'),

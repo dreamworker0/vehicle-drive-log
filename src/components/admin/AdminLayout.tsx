@@ -26,7 +26,7 @@ const ReservationCalendar = lazyWithRetry(() => import('../common/ReservationCal
 const Settings = lazyWithRetry(() => import('./Settings'));
 const AnalyticsDashboard = lazyWithRetry(() => import('./AnalyticsDashboard'));
 const HipassManager = lazyWithRetry(() => import('./HipassManager'));
-const SponsoredOrgs = lazyWithRetry(() => import('./SponsoredOrgs'));
+const SponsoredOrgs = lazyWithRetry(() => import('../common/SponsoredOrgs'));
 const AuditLogViewer = lazyWithRetry(() => import('./AuditLogViewer'));
 
 

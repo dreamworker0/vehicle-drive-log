@@ -206,7 +206,7 @@ export default function OrgManagement() {
         const sponsor = VEHICLE_SPONSORS.find(s => s.id === updates.actsAsSponsorId);
         // 다른 기관의 정보를 보는 자격을 주는 일이라 한 번 더 묻는다. 취소하면 편집 폼을 그대로 둔다
         if (sponsor && org?.actsAsSponsorId !== sponsor.id && !await confirm({
-            message: `${updates.name}을(를) 차량 지원 단체 '${sponsor.name}'(으)로 지정하시겠습니까?\n\n이 기관의 관리자가 '${sponsor.name}'을(를) 고른 기관들의 이름과 지원 차량을 볼 수 있게 됩니다.`,
+            message: `${updates.name}을(를) 차량 지원 단체 '${sponsor.name}'(으)로 지정하시겠습니까?\n\n이 기관의 관리자와 직원이 '${sponsor.name}'을(를) 고른 기관들의 이름과 지원 차량을 볼 수 있게 됩니다.`,
         })) throw new Error('cancelled');
         try {
             await updateOrganization(orgId, { ...updates });
