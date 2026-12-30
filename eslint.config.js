@@ -4,22 +4,30 @@ import reactHooks from 'eslint-plugin-react-hooks'
 import reactRefresh from 'eslint-plugin-react-refresh'
 import tseslint from 'typescript-eslint'
 import { defineConfig, globalIgnores } from 'eslint/config'
-import jsxA11y from 'eslint-plugin-jsx-a11y'
 import requireOrganizationFilter from './eslint-rules/require-organization-filter.js'
 import { createRequire } from 'node:module'
 
 // eslint-plugin-jsx-a11y(6.10.2)는 minimatch를 `require('minimatch').default`로 부르는데, 보안 경고 때문에
 // overrides로 고정한 minimatch 11(#586)에는 default export가 없다. 그래서 label-has-associated-control이
 // 실행 중 `minimatch is not a function`으로 죽었고, 이 규칙을 꺼 둘 수밖에 없었다.
-// 플러그인이 받는 바로 그 모듈 객체에 default 별칭만 붙인다(동작은 같은 함수). 플러그인이
-// named import로 바뀌면(또는 minimatch가 default를 되살리면) 이 블록을 지운다.
+// 플러그인이 받는 모듈에 default 별칭만 붙인다(동작은 같은 함수). 요즘 minimatch 11은 require()에 고칠 수 없는
+// ESM 네임스페이스를 돌려주므로, require 캐시의 exports를 별칭이 든 사본으로 바꾼다. `__esModule`이 있어야
+// 플러그인의 Babel interop이 default를 읽는다. 플러그인은 불릴 때 minimatch를 잡아 두므로 **이 블록 뒤에
+// require로 부른다**(import로 바꾸면 먼저 실행돼 별칭이 먹지 않는다). 플러그인이 named import로
+// 바뀌면(또는 minimatch가 default를 되살리면) 이 블록을 지우고 import로 되돌린다.
+const require = createRequire(import.meta.url)
 {
-  const requireFromA11y = createRequire(createRequire(import.meta.url).resolve('eslint-plugin-jsx-a11y'))
+  const requireFromA11y = createRequire(require.resolve('eslint-plugin-jsx-a11y'))
   const minimatchModule = requireFromA11y('minimatch')
   if (typeof minimatchModule.default !== 'function' && typeof minimatchModule.minimatch === 'function') {
-    minimatchModule.default = minimatchModule.minimatch
+    requireFromA11y.cache[requireFromA11y.resolve('minimatch')].exports = {
+      ...minimatchModule,
+      __esModule: true,
+      default: minimatchModule.minimatch,
+    }
   }
 }
+const jsxA11y = require('eslint-plugin-jsx-a11y')
 
 export default defineConfig([
   // '.claude/worktrees'는 백그라운드 작업이 만드는 저장소 사본이다. 무시하지 않으면 lint가
