@@ -84,9 +84,10 @@ describe('claude-review.yml', () => {
         expect(config).not.toContain('pull_request_target');
     });
 
-    it('포크·초안·리뷰 SDK 갱신 PR에서는 잡을 건너뛴다', () => {
+    it('포크·초안·리뷰 SDK 갱신·액션 갱신 PR에서는 잡을 건너뛴다', () => {
         expect(config).toContain('github.event.pull_request.head.repo.full_name == github.repository');
         expect(config).toContain("!startsWith(github.head_ref, 'dependabot/npm_and_yarn/scripts/claude-review/')");
+        expect(config).toContain("!startsWith(github.head_ref, 'dependabot/github_actions/')");
         expect(config).toContain('!github.event.pull_request.draft');
     });
 

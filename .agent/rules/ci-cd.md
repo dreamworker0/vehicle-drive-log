@@ -48,8 +48,8 @@ nodejs24를 지원하지 않아 배포가 깨졌다. diff만 보면 문제가 �
   lockfile 그대로 `npm ci --ignore-scripts`로. 루트 의존성 설치·빌드·테스트는 넣지 않는다(테스트가 막는다).
   SDK 버전은 package.json에 정확히 고정하고, 갱신은 그 폴더 전용 Dependabot PR로만 들어온다.
 - **시크릿 `ANTHROPIC_API_KEY`가 저장소 시크릿과 Dependabot 시크릿 두 곳에 필요하다.** Dependabot PR은
-  Dependabot 시크릿만 받는다. 없으면 리뷰를 건너뛰고 `::warning`을 남긴다. 포크 PR·초안 PR과 **리뷰 SDK를
-  올리는 Dependabot PR**(검증 안 된 새 SDK가 키와 함께 돌게 된다)은 잡을 건너뛴다. Functions가 쓰는 Claude 키와 별개 키·별개 워크스페이스이고, Console에서 월 사용 한도를 건다.
+  Dependabot 시크릿만 받는다. 없으면 리뷰를 건너뛰고 `::warning`을 남긴다. 포크 PR·초안 PR과 **리뷰 SDK나
+  GitHub 액션을 올리는 Dependabot PR**(검증 안 된 새 코드가 키와 함께 돌게 된다)은 잡을 건너뛴다. Functions가 쓰는 Claude 키와 별개 키·별개 워크스페이스이고, Console에서 월 사용 한도를 건다.
 - **코멘트 끝에 회당 토큰 수와 어림 비용을 적는다.** 한도를 조정하거나 모델(Sonnet)·effort를 바꿀 때
   이 숫자를 근거로 삼는다. 지금은 effort `medium`(Opus 5.5 기본값)이다.
 - 스크립트는 SDK를 `callClaude` 안에서만, 모듈 이름을 변수로 두고 불러온다. 글자 그대로 import하면
