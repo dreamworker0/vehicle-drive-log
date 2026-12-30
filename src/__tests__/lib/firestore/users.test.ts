@@ -283,6 +283,16 @@ describe('firestore/users', () => {
             expect(fs.where).toHaveBeenCalledWith('organizationId', '==', 'org2');
             expect(result).toEqual({ org1: 3, org2: 7 });
         });
+
+        it('곧바로 다시 부르면(왼쪽 메뉴 배지와 기관 관리 화면) 다시 세지 않는다', async () => {
+            vi.mocked(fs.getCountFromServer).mockResolvedValue({ data: () => ({ count: 5 }) } as never);
+
+            const [first, second] = await Promise.all([getOrgMemberCounts(['org9']), getOrgMemberCounts(['org9'])]);
+            const third = await getOrgMemberCounts(['org9']);
+
+            expect([first, second, third]).toEqual([{ org9: 5 }, { org9: 5 }, { org9: 5 }]);
+            expect(fs.getCountFromServer).toHaveBeenCalledTimes(1);
+        });
     });
 
 });

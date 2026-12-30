@@ -12,6 +12,7 @@ import type { Organization } from '../../types/organization';
 import type { WithServerTimestamps } from '../../types/common';
 import { createZodConverter, organizationSchema } from '../../schemas';
 import { captureError } from '../sentry';
+import { invalidateCache } from './cache';
 
 const orgConverter = createZodConverter(organizationSchema);
 
@@ -156,6 +157,8 @@ export const deleteOrganization = async (orgId: string) => {
             deletedBy: 'superAdmin',
         });
         await batch.commit();
+        // 직원 문서를 함께 지웠다 — 곧바로 복구하면 지우기 전 인원수가 보이지 않게 한다
+        invalidateCache(`orgMemberCount:${orgId}`);
     } catch (error) {
         captureError(error, { context: 'deleteOrganization', orgId });
         throw error;
@@ -312,7 +315,8 @@ const APPLICANT_FIELDS = ['applicantName', 'applicantEmail', 'applicantPhone'] a
  * 연락처는 기관 직원 누구나 읽는 기관 문서에서 떼어 운영자만 읽는 하위 문서로 옮겼다
  * (2026-12-13 보안 점검 11번). 화면은 종전처럼 `org.applicantName` 등을 그대로 쓴다.
  * 하위 문서 값이 우선이고, 아직 옮기지 않은 옛 문서는 기관 문서의 값이 남는다.
- * 기관마다 문서 1건을 더 읽으므로 연락처를 보여 주는 화면(신청 목록·기관 관리)에서만 부른다.
+ * 기관마다 문서 1건을 더 읽는다. 목록이 긴 화면에서는 이것을 기다렸다가 그리지 말고, 필요한 기관만
+ * 넘긴다(기관 관리는 카드를 펼치거나 검색할 때 부른다 — 전체를 먼저 읽어 화면이 늦게 떴다, 2026-12-30).
  */
 export const attachApplicantContacts = async (orgs: Organization[]): Promise<Organization[]> => {
     return Promise.all(orgs.map(async (org) => {
