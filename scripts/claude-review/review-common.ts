@@ -1,27 +1,17 @@
 /**
- * Gemini PR 리뷰어 — PR diff를 Gemini에 보내 리뷰 코멘트를 남긴다.
+ * PR 리뷰 공용 함수 — PR diff를 읽고, 이 저장소의 규칙을 붙여 프롬프트를 만들고, 코멘트를 남긴다.
+ * Claude 리뷰어(claude-pr-review.ts)가 쓴다.
  *
  * 범용 리뷰봇과 다른 점은 **이 저장소의 규칙을 근거로 판단한다**는 것이다. CLAUDE.md의 절대
  * 규칙과 `.agent/rules/`의 도메인 규칙을 변경 경로에 맞춰 골라 프롬프트에 넣는다(규칙 파일이
  * 단일 원본이므로 규칙을 고치면 리뷰 기준도 함께 따라온다 — 프롬프트에 규칙을 베껴 두면
  * 한쪽만 갱신돼 어긋난다).
  *
- * 실행 환경: 의존성이 없다. Node 24의 TS 타입 스트리핑과 내장 fetch만 쓴다(워크플로에서
- * `npm ci` 없이 `node scripts/gemini-pr-review.ts`로 바로 돈다 — Actions 분량 절약).
- * 그래서 타입 스트리핑이 지원하지 않는 문법(enum·namespace·파라미터 프로퍼티)은 쓰지 않는다.
- *
- * 실패해도 CI를 빨갛게 만들지 않는다(항상 exit 0). 리뷰는 게이트가 아니라 참고이고,
- * 실패가 일상이 되면 진짜 실패를 못 알아본다.
- *
- * 필요 환경변수: GEMINI_API_KEY(없으면 조용히 종료) · GITHUB_TOKEN · GITHUB_REPOSITORY · PR_NUMBER
+ * 의존성이 없다 — Node 24의 TS 타입 스트리핑과 내장 fetch만 쓴다. 타입 스트리핑이 지원하지 않는
+ * 문법(enum·namespace·파라미터 프로퍼티)은 쓰지 않는다.
  */
 import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
-
-const MODEL = 'gemini-3.1-flash-lite';
-/** 코멘트를 새로 쌓지 않고 갈아쓰기 위한 식별자. */
-const MARKER = '<!-- gemini-pr-review -->';
 
 /** 비용·컨텍스트 상한. 넘으면 잘라내고 잘렸다는 사실을 리뷰 본문에 밝힌다. */
 const MAX_FILES = 60;
@@ -189,8 +179,8 @@ export function buildPrompt(opts: {
         '이 PR은 `.github/` 설정을 건드린다. 다음을 반드시 확인하라.',
         '- `pull_request_target` 트리거가 새로 생기거나, 그런 워크플로에 PR head 체크아웃',
         '  (`ref: ...head.sha`·`head.ref`)이 추가되지 않았는가(신뢰되지 않은 코드가 시크릿과 함께 실행된다)',
-        '- 시크릿을 쓰는 PR 워크플로(예: gemini-review.yml)에 의존성 설치·빌드·테스트가 추가되지 않았는가',
-        '  (claude-review.yml의 `scripts/claude-review` 폴더 `npm ci --ignore-scripts` 한 번은 의도된 예외다.',
+        '- 시크릿을 쓰는 PR 워크플로(claude-review.yml)에 의존성 설치·빌드·테스트가 추가되지 않았는가',
+        '  (`scripts/claude-review` 폴더 `npm ci --ignore-scripts` 한 번은 의도된 예외다.',
         '  그 범위를 넘는 설치 — 루트 설치·`--ignore-scripts` 제거·다른 폴더 — 는 지적하라)',
         '- PR이 제어하는 텍스트(제목·본문·브랜치명)를 `${{ }}`로 `run:`에 끼워 넣지 않는가',
         '- `permissions:`가 필요 이상으로 넓어지지 않았는가',
@@ -261,30 +251,6 @@ export function buildPrompt(opts: {
     ].join('\n');
 }
 
-async function callGemini(prompt: string): Promise<string> {
-    const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`,
-        {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'x-goog-api-key': env('GEMINI_API_KEY'),
-            },
-            body: JSON.stringify({
-                contents: [{ role: 'user', parts: [{ text: prompt }] }],
-                generationConfig: { temperature: 0.2, maxOutputTokens: 2048 },
-            }),
-        },
-    );
-    if (!res.ok) throw new Error(`Gemini API → ${res.status} ${await res.text()}`);
-    const data = (await res.json()) as {
-        candidates?: { content?: { parts?: { text?: string }[] } }[];
-    };
-    const text = data.candidates?.[0]?.content?.parts?.map((p) => p.text ?? '').join('') ?? '';
-    if (!text.trim()) throw new Error('Gemini 응답이 비었습니다.');
-    return text.trim();
-}
-
 /**
  * 같은 PR에 코멘트를 쌓지 않고 이전 리뷰를 갈아쓴다.
  *
@@ -293,15 +259,11 @@ async function callGemini(prompt: string): Promise<string> {
  * 남겨 두는 것만으로 리뷰 대상을 자기 코멘트로 돌릴 수 있다(`pull-requests: write` 토큰은
  * 남의 코멘트도 수정할 수 있고, find는 가장 먼저 매칭된 것을 고른다). 그렇게 되면 진짜 리뷰가
  * 공격자가 다시 편집할 수 있는 코멘트에 실린다. 봇이 쓴 코멘트만 갈아쓰고, 없으면 새로 만든다.
- *
- * `marker`는 리뷰어마다 다르다 — Claude 심층 리뷰(`scripts/claude-review/`)가 같은 함수로
- * 자기 코멘트만 갈아쓴다.
  */
 /**
  * 갈아쓸 자기 코멘트를 고른다 — 봇이 썼고 **본문이 마커로 시작하는** 것만.
- * `includes`로 고르면 안 된다: 두 리뷰어가 같은 `github-actions[bot]`으로 쓰고, 리뷰 본문은 diff를
- * 인용하므로 리뷰어 코드를 고치는 PR에서는 상대 리뷰어의 마커가 본문 중간에 글자 그대로 실린다
- * (#670에서 Claude 코멘트가 Gemini 마커를 인용). 그러면 다음 실행이 남의 리뷰를 덮어쓴다.
+ * `includes`로 고르면 안 된다: 다른 워크플로도 같은 `github-actions[bot]`으로 쓰고, 코멘트가 diff를
+ * 인용하면 마커가 본문 중간에 글자 그대로 실릴 수 있다(#670에서 실제로 인용됨). 그러면 남의 코멘트를 덮어쓴다.
  */
 export function findOwnComment<T extends { body?: string; user?: { type?: string } }>(
     comments: T[],
@@ -310,7 +272,7 @@ export function findOwnComment<T extends { body?: string; user?: { type?: string
     return comments.find((c) => c.user?.type === 'Bot' && (c.body ?? '').trimStart().startsWith(marker));
 }
 
-export async function upsertComment(repo: string, pr: string, body: string, marker: string = MARKER): Promise<void> {
+export async function upsertComment(repo: string, pr: string, body: string, marker: string): Promise<void> {
     const comments: { id: number; body?: string; user?: { type?: string } }[] = [];
     for (let page = 1; page <= 5; page++) {
         const res = await gh(`/repos/${repo}/issues/${pr}/comments?per_page=100&page=${page}`);
@@ -332,71 +294,4 @@ export async function upsertComment(repo: string, pr: string, body: string, mark
         body: JSON.stringify({ body }),
     });
     console.log('리뷰 코멘트 생성');
-}
-
-async function main(): Promise<void> {
-    if (!process.env.GEMINI_API_KEY) {
-        console.log('GEMINI_API_KEY가 없어 리뷰를 건너뜁니다 — 저장소 시크릿에 등록하면 활성화됩니다.');
-        return;
-    }
-    const repo = env('GITHUB_REPOSITORY');
-    const pr = env('PR_NUMBER');
-
-    const prRes = await gh(`/repos/${repo}/pulls/${pr}`);
-    const prData = (await prRes.json()) as { title: string; body?: string };
-    const files = await fetchPrFiles(repo, pr);
-    const { text: diff, notes } = buildDiffSection(files);
-
-    if (!diff) {
-        console.log('리뷰 대상 diff가 없어 건너뜁니다.');
-        return;
-    }
-
-    const depsOnly = isDepsOnly(files);
-    const ciConfig = touchesCiConfig(files);
-    const rules = collectRules(files.map((f) => f.filename));
-    console.log(
-        `파일 ${files.length}건 · diff ${diff.length}자 · 규칙 ${rules.length}개` +
-            `${depsOnly ? ' · 의존성 모드' : ''}`,
-    );
-
-    const review = await callGemini(
-        buildPrompt({
-            title: prData.title,
-            body: prData.body ?? '',
-            files,
-            diff,
-            claudeMd: readIfExists('CLAUDE.md'),
-            rules,
-            depsOnly,
-            ciConfig,
-        }),
-    );
-
-    const footer = [
-        '',
-        '<sub>',
-        `\`${MODEL}\` 자동 리뷰 · 근거: CLAUDE.md + ${rules.map((r) => r.name).join(', ')}`,
-        notes.length ? ` · ${notes.join(' · ')}` : '',
-        '</sub>',
-        '',
-        '<sub>기계 판정이라 틀릴 수 있고, **머지를 막지 않습니다**. lint·타입·테스트·Rules·E2E·번들 예산은 CI가 따로 검사합니다.</sub>',
-    ].join('\n');
-
-    await upsertComment(repo, pr, `${MARKER}\n## 🤖 Gemini 코드 리뷰\n\n${review}\n${footer}`);
-}
-
-// 직접 실행일 때만 돈다 — 순수 함수를 단위 테스트에서 import할 수 있게 분리한다.
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-    main().catch((err: unknown) => {
-        // 리뷰 실패로 CI를 빨갛게 만들지 않는다 — 게이트가 아니라 참고다.
-        //
-        // 단, **조용히 넘기지도 않는다.** 모델 ID 오타나 API 형식 변경처럼 항상 실패하는 고장은
-        // exit 0만 하면 "리뷰가 원래 안 붙는 것"과 구별되지 않아 몇 달을 모르고 지나간다
-        // (이 저장소가 Phase 114에서 겪은 fail-open과 같은 함정이다). Actions 주석으로 남겨
-        // 실행 요약에 뜨게 하되 잡은 초록으로 끝낸다.
-        const msg = err instanceof Error ? err.message : String(err);
-        console.log(`::warning title=Gemini 리뷰 실패::${msg.replace(/\r?\n/g, ' ')}`);
-        console.warn(`Gemini 리뷰 실패(무시하고 종료): ${msg}`);
-    });
 }

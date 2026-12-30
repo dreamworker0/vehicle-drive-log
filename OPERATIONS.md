@@ -27,7 +27,7 @@
 | 위치 | 이름 | 교체 절차 |
 |---|---|---|
 | GCP Secret Manager | `GEMINI_API_KEY` · `ANTHROPIC_API_KEY` · `GMAIL_APP_PASSWORD` · `EMAILJS_PRIVATE_KEY` · `ALIMTALK_PROXY_TOKEN` · `SLACK_CLIENT_ID` · `SLACK_CLIENT_SECRET` · `SLACK_SIGNING_SECRET` · `SLACK_STATE_SECRET` · `SLACK_TOKEN_ENC_KEY` | 새 버전 추가 → master에 아무 변경이나 머지해 재배포(함수는 배포 시점의 최신 버전을 쓴다) → 옛 버전 비활성화 → 하루 뒤 삭제. 비활성 버전도 삭제 전까지는 보관 요금이 나올 수 있다 |
-| GitHub Actions Secrets | `ENV_FILE`(프론트 `.env`) · `FUNCTIONS_ENV_FILE`(`functions/.env`) · `FIREBASE_SERVICE_ACCOUNT` · `SENTRY_AUTH_TOKEN` · `GEMINI_API_KEY`(PR 리뷰용) | 저장소 Settings → Secrets에서 교체. 다음 배포부터 반영 |
+| GitHub Actions Secrets | `ENV_FILE`(프론트 `.env`) · `FUNCTIONS_ENV_FILE`(`functions/.env`) · `FIREBASE_SERVICE_ACCOUNT` · `SENTRY_AUTH_TOKEN` · `ANTHROPIC_API_KEY`(PR 리뷰용) | 저장소 Settings → Secrets에서 교체. 다음 배포부터 반영 |
 | `functions/.env` 값 | `DISCORD_WEBHOOK_URL` · `TMAP_API_KEY` · `HOLIDAY_API_KEY` 등 (목록은 `functions/.env.example`) | `FUNCTIONS_ENV_FILE` Secret을 고친다 — 로컬 파일은 배포에 쓰이지 않는다 |
 
 ### 0.3 외부 서비스 — 키를 발급한 곳
