@@ -2,8 +2,11 @@
  * OrgManagement — 기관 관리 페이지
  * 활성 기관 카드: OrgCard, 삭제된 기관 카드: DeletedOrgCard 서브 컴포넌트 사용
  * 멤버 데이터는 기관 카드를 펼칠 때 레이지 로딩
+ *
+ * 기관 목록이 오면 바로 그린다. 기관마다 조회가 1번씩 나가는 것(직원 수·신청자 연락처)은 목록을
+ * 막지 않는다 — 직원 수는 뒤이어 채우고, 연락처는 카드를 펼치거나 검색할 때만 읽는다.
  */
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { getApprovedOrganizations, attachApplicantContacts, deleteOrganization, getDeletedOrganizations, restoreOrganization, permanentDeleteOrganization, getOrganizationMembers, updateUser, leaveOrganization, updateOrganization, getOrgMemberCounts } from '../../lib/firestore';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { captureError } from '../../lib/sentry';
@@ -21,12 +24,20 @@ import { toDateOrNull } from '../../lib/dateUtils';
 import { VEHICLE_SPONSORS, getSelectedSponsor } from '../../lib/vehicleSponsors';
 import { fetchOrgMemberActivity, type MemberLastActiveMap } from '../../lib/orgMemberActivity';
 
+type ApplicantContact = Pick<Organization, 'applicantName' | 'applicantEmail' | 'applicantPhone'>;
+
 export default function OrgManagement() {
-    const [organizations, setOrganizations] = useState<Organization[]>([]);
+    const [rawOrganizations, setOrganizations] = useState<Organization[]>([]);
+    // 신청자 연락처 — 운영자 전용 하위 문서(보안 점검 11번)에서 필요한 기관만 읽어 붙인다
+    const [contactMap, setContactMap] = useState<Record<string, ApplicantContact>>({});
+    const [loadingContacts, setLoadingContacts] = useState(false);
+    const requestedContactsRef = useRef(new Set<string>());
+    const [searchUsed, setSearchUsed] = useState(false);
     const [deletedOrgs, setDeletedOrgs] = useState<Organization[]>([]);
     const [loading, setLoading] = useState(true);
     const [membersMap, setMembersMap] = useState<Record<string, User[]>>({});
-    const [memberCountMap, setMemberCountMap] = useState<Record<string, number>>({});
+    // null = 아직 세는 중(또는 세지 못함). 그동안은 활성·미활성을 가를 수 없어 모두 활성 탭에 보인다
+    const [memberCountMap, setMemberCountMap] = useState<Record<string, number> | null>(null);
     const [loadingMembers, setLoadingMembers] = useState<Record<string, boolean>>({});
     // 멤버별 마지막 접속 (Auth 기록) — 멤버 목록과 따로 불러와 표가 기다리지 않게 한다
     const [activityMap, setActivityMap] = useState<Record<string, MemberLastActiveMap | 'error'>>({});
@@ -37,6 +48,34 @@ export default function OrgManagement() {
     const [deletingOrgId, setDeletingOrgId] = useState<string | null>(null);
     const { showToast } = useToast();
     const { confirm } = useConfirm();
+
+    const organizations = useMemo(
+        () => rawOrganizations.map(org => contactMap[org.id] ? { ...org, ...contactMap[org.id] } : org),
+        [rawOrganizations, contactMap],
+    );
+
+    /** 아직 읽지 않은 기관의 신청자 연락처만 읽는다 */
+    const loadContacts = useCallback(async (orgs: Organization[]) => {
+        const targets = orgs.filter(org => !requestedContactsRef.current.has(org.id));
+        if (targets.length === 0) return;
+        targets.forEach(org => requestedContactsRef.current.add(org.id));
+        // attachApplicantContacts는 기관별 실패를 안에서 보고하고 삼킨다 — 던지지 않는다
+        const loaded = await attachApplicantContacts(targets);
+        setContactMap(prev => {
+            const next = { ...prev };
+            for (const { id, applicantName, applicantEmail, applicantPhone } of loaded) {
+                next[id] = { applicantName, applicantEmail, applicantPhone };
+            }
+            return next;
+        });
+    }, []);
+
+    // 검색은 신청자 이름·이메일·전화번호도 찾으므로, 검색 칸을 쓰기 시작하면 전체 연락처를 읽는다
+    useEffect(() => {
+        if (!searchUsed) return;
+        setLoadingContacts(true);
+        void loadContacts(rawOrganizations).finally(() => setLoadingContacts(false));
+    }, [searchUsed, rawOrganizations, loadContacts]);
 
     const fetchOrganizations = useCallback(async () => {
         setLoading(true);
@@ -50,20 +89,13 @@ export default function OrgManagement() {
                         return [];
                     })
                 ]);
-                
-                const counts = await getOrgMemberCounts((orgs as Organization[]).map(o => o.id)).catch((err: unknown) => {
-                    console.warn('멤버 수 조회 실패:', err);
-                    return {};
-                });
 
-                // 신청자 연락처는 운영자 전용 하위 문서에 있다(보안 점검 11번) — 카드 표시·검색에 쓴다
-                const [orgsWithContact, deletedWithContact] = await Promise.all([
-                    attachApplicantContacts(orgs as Organization[]),
-                    attachApplicantContacts(deleted as Organization[]),
-                ]);
-                setOrganizations(orgsWithContact);
-                setDeletedOrgs(deletedWithContact);
-                setMemberCountMap(counts);
+                setOrganizations(orgs as Organization[]);
+                setDeletedOrgs(deleted as Organization[]);
+                // 직원 수는 기다리지 않는다 — 목록을 먼저 보이고 뒤이어 채운다
+                getOrgMemberCounts((orgs as Organization[]).map(o => o.id))
+                    .then(setMemberCountMap)
+                    .catch((err: unknown) => console.warn('멤버 수 조회 실패:', err));
                 break; // 성공 시 루프 탈출
             } catch (err) {
                 // 일시적 연결 실패 시 자동 재시도 (최대 2회, 지수 백오프)
@@ -121,7 +153,8 @@ export default function OrgManagement() {
             }
             return next;
         });
-    }, [membersMap, loadMembers]);
+        void loadContacts(rawOrganizations.filter(o => o.id === orgId));
+    }, [membersMap, loadMembers, loadContacts, rawOrganizations]);
 
     const handleDelete = useCallback(async (org: Organization) => {
         if (!await confirm({ message: `${org.name} 기관을 삭제하시겠습니까?\n\n• 30일 내 복구 가능합니다.\n• 소속 직원은 기능 접근이 차단됩니다.`, confirmColor: 'danger' })) return;
@@ -270,13 +303,14 @@ export default function OrgManagement() {
     // 직원 1명 이상 = 활성 기관, 0명 = 미활성 기관 (페이지 로드 시 일괄 조회한 memberCountMap 기반)
     // 활성 기관은 생성일(createdAt) 최신순 정렬
     const activeOrgs = organizations
-        .filter(org => memberCountMap[org.id] > 0)
+        .filter(org => !memberCountMap || memberCountMap[org.id] > 0)
         .sort((a, b) => {
             const aTime = toDateOrNull(a.createdAt)?.getTime() ?? 0;
             const bTime = toDateOrNull(b.createdAt)?.getTime() ?? 0;
             return bTime - aTime; // 최신순
         });
-    const inactiveOrgs = organizations.filter(org => !memberCountMap[org.id] || memberCountMap[org.id] === 0);
+    const inactiveOrgs = organizations.filter(org => memberCountMap && !memberCountMap[org.id]);
+    const countLabel = (count: number) => memberCountMap ? count : '…';
 
     // 검색 기준 목록 결정
     const baseOrgs = activeTab === 'active' ? activeOrgs : activeTab === 'inactive' ? inactiveOrgs : organizations;
@@ -310,14 +344,14 @@ export default function OrgManagement() {
                     className={`flex-1 py-2 px-1 sm:px-4 min-h-[48px] break-keep rounded-lg text-sm font-medium transition-all
                         ${activeTab === 'active' ? 'bg-white dark:bg-surface-700 text-surface-900 dark:text-surface-100 shadow-sm' : 'text-surface-600 dark:text-surface-400 hover:text-surface-700 dark:text-surface-300'}`}
                 >
-                    활성 기관 ({activeOrgs.length})
+                    활성 기관 ({countLabel(activeOrgs.length)})
                 </button>
                 <button
                     onClick={() => setActiveTab('inactive')}
                     className={`flex-1 py-2 px-1 sm:px-4 min-h-[48px] break-keep rounded-lg text-sm font-medium transition-all
                         ${activeTab === 'inactive' ? 'bg-white dark:bg-surface-700 text-amber-600 dark:text-amber-400 shadow-sm' : 'text-surface-600 dark:text-surface-400 hover:text-surface-700 dark:text-surface-300'}`}
                 >
-                    미활성 기관 ({inactiveOrgs.length})
+                    미활성 기관 ({countLabel(inactiveOrgs.length)})
                 </button>
                 <button
                     onClick={() => setActiveTab('sponsor')}
@@ -345,7 +379,8 @@ export default function OrgManagement() {
                         <input
                             type="text"
                             value={searchQuery}
-                            onChange={e => setSearchQuery(e.target.value)}
+                            onFocus={() => setSearchUsed(true)}
+                            onChange={e => { setSearchUsed(true); setSearchQuery(e.target.value); }}
                             className="input pl-10"
                             placeholder="기관명, 고유번호, 주소, 신청자 검색"
                         />
@@ -357,7 +392,9 @@ export default function OrgManagement() {
             {(activeTab === 'active' || activeTab === 'inactive') && (
                 baseOrgs.length === 0 ? (
                     <div className="glass-card p-12 text-center">
-                        {activeTab === 'inactive' ? (
+                        {activeTab === 'inactive' && !memberCountMap ? (
+                            <p className="text-surface-500 dark:text-surface-400 font-medium">직원 수를 세는 중입니다…</p>
+                        ) : activeTab === 'inactive' ? (
                             <>
                                 <div className="text-4xl mb-3">🎉</div>
                                 <p className="text-surface-500 dark:text-surface-400 text-lg font-medium">모든 기관에 직원이 등록되어 있습니다</p>
@@ -374,7 +411,9 @@ export default function OrgManagement() {
                 ) : filteredOrgs.length === 0 ? (
                     <div className="glass-card p-12 text-center">
                         <div className="text-4xl mb-3">🔍</div>
-                        <p className="text-surface-500 dark:text-surface-400 font-medium">검색 결과가 없습니다</p>
+                        <p className="text-surface-500 dark:text-surface-400 font-medium">
+                            {loadingContacts ? '신청자 정보까지 찾는 중입니다…' : '검색 결과가 없습니다'}
+                        </p>
                     </div>
                 ) : (
                     <div className="grid gap-2">
@@ -383,7 +422,7 @@ export default function OrgManagement() {
                                 key={org.id}
                                 org={org}
                                 members={membersMap[org.id] || []}
-                                memberCount={memberCountMap[org.id] || 0}
+                                memberCount={memberCountMap ? memberCountMap[org.id] || 0 : undefined}
                                 isExpanded={expandedOrg === org.id}
                                 changingRole={changingRole}
                                 loadingMembers={loadingMembers[org.id] || false}

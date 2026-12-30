@@ -175,6 +175,10 @@ export const getOrganizationAdmins = async (orgId: string) => {
     }
 };
 
+// 기관별 직원 수는 왼쪽 메뉴 배지와 기관 관리 화면이 거의 동시에 센다 — 기관마다 조회 1번이라
+// 따로 세면 수백 번이 두 배가 된다. 잠깐 담아 두어 한 번만 센다.
+const ORG_MEMBER_COUNT_TTL_MS = 60_000;
+
 // 전체 기관별 유효 멤버 수 조회 (미활성 기관 판별용)
 export const getOrgMemberCounts = async (orgIds?: string[]): Promise<Record<string, number>> => {
     try {
@@ -188,12 +192,14 @@ export const getOrgMemberCounts = async (orgIds?: string[]): Promise<Record<stri
         // note: name != '-' 조건은 복합 인덱스 필요 → organizationId 단일 조건으로 조회 후 클라이언트 필터링
         await Promise.all(
             orgIds.map(async (orgId) => {
-                const q = query(
-                    collection(db, 'users'),
-                    where('organizationId', '==', orgId)
-                );
-                const snap = await getCountFromServer(q);
-                counts[orgId] = snap.data().count;
+                counts[orgId] = await cachedQuery(`orgMemberCount:${orgId}`, async () => {
+                    const q = query(
+                        collection(db, 'users'),
+                        where('organizationId', '==', orgId)
+                    );
+                    const snap = await getCountFromServer(q);
+                    return snap.data().count;
+                }, ORG_MEMBER_COUNT_TTL_MS);
             })
         );
         

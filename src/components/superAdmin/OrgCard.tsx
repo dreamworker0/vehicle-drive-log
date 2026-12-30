@@ -19,7 +19,8 @@ import type { MemberLastActiveMap } from '../../lib/orgMemberActivity';
 interface OrgCardProps {
     org: Organization;
     members: User[];
-    memberCount: number;
+    /** 아직 세는 중이면 undefined */
+    memberCount?: number;
     isExpanded: boolean;
     changingRole: string | null;
     loadingMembers: boolean;
