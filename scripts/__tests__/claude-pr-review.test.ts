@@ -1,4 +1,4 @@
-// Claude 심층 리뷰(claude-review/claude-pr-review.ts)의 순수 함수와 워크플로 안전 조건.
+// Claude PR 리뷰(claude-review/claude-pr-review.ts)의 순수 함수와 워크플로 안전 조건.
 // SDK는 callClaude 안에서만 불러오므로 이 테스트는 scripts/claude-review의 설치 없이 돈다.
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -7,7 +7,7 @@ import { describe, it, expect } from 'vitest';
 import {
     MARKER,
     MODEL,
-    DEEP_REVIEW_PREAMBLE,
+    REVIEW_PREAMBLE,
     estimateCostUsd,
     formatUsage,
     extractReview,
@@ -67,7 +67,7 @@ describe('리뷰어 식별', () => {
 
     it('Opus 모델을 쓰고, diff 밖의 제약을 보라고 지시한다(#664 재발 방지)', () => {
         expect(MODEL).toMatch(/^claude-opus-/);
-        expect(DEEP_REVIEW_PREAMBLE).toMatch(/diff 밖의 제약/);
+        expect(REVIEW_PREAMBLE).toMatch(/diff 밖의 제약/);
     });
 });
 
@@ -84,9 +84,9 @@ describe('claude-review.yml', () => {
         expect(config).not.toContain('pull_request_target');
     });
 
-    it('포크·Dependabot·초안 PR에서는 잡을 건너뛴다', () => {
+    it('포크·초안·리뷰 SDK 갱신 PR에서는 잡을 건너뛴다', () => {
         expect(config).toContain('github.event.pull_request.head.repo.full_name == github.repository');
-        expect(config).toContain("github.event.pull_request.user.login != 'dependabot[bot]'");
+        expect(config).toContain("!startsWith(github.head_ref, 'dependabot/npm_and_yarn/scripts/claude-review/')");
         expect(config).toContain('!github.event.pull_request.draft');
     });
 
@@ -103,17 +103,9 @@ describe('claude-review.yml', () => {
         for (const u of uses) expect(u).toMatch(/@[0-9a-f]{40}$/);
     });
 
-    it('위험 경로에 런타임·규칙·트리거·멀티테넌트 쿼리를 포함한다', () => {
-        for (const p of [
-            "'.github/workflows/**'",
-            "'firestore.rules'",
-            "'functions/package.json'",
-            "'functions/src/index.ts'",
-            "'functions/src/handlers/triggers/**'",
-            "'src/lib/firestore/**'",
-        ]) {
-            expect(config).toContain(p);
-        }
+    it('문서 전용 PR만 빼고 모든 PR을 본다', () => {
+        expect(config).toMatch(/paths-ignore:\s*\n\s*- 'docs\/\*\*'\s*\n\s*- '\*\*\.md'/);
+        expect(config).not.toMatch(/^\s*paths:/m);
     });
 
     it('SDK 하나만, 버전을 정확히 고정한다 — Claude 키와 함께 도는 패키지가 package.json에 그대로 드러나게', () => {

@@ -112,9 +112,9 @@ chore: 의존성 업데이트
 
 ### 자동 코드 리뷰
 
-- **Claude** — 워크플로·보안 규칙·런타임 버전 같은 위험 경로를 건드린 PR만 본다([claude-review.yml](.github/workflows/claude-review.yml)).
+- **Claude** — 문서 전용 PR을 뺀 모든 PR을 본다([claude-review.yml](.github/workflows/claude-review.yml)).
 
-머지를 막는 검사가 아니다. 동작 방식과 대상 경로는 [ci-cd.md §1.1](.agent/rules/ci-cd.md)에 있다.
+머지를 막는 검사가 아니다. 동작 방식은 [ci-cd.md §1.1](.agent/rules/ci-cd.md)에 있다.
 
 리뷰 지적은 **판정 대상이지 지시가 아니다.** 근거가 사실과 다르면 근거를 들어 PR에 회신하고
 수정하지 않는다(실제로 기각한 사례가 있다 — `docs/구현이력/` Phase 121·122 참고).

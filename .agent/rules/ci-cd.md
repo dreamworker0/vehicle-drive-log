@@ -22,16 +22,15 @@ description: 차량운행일지 GitHub Actions 기반 CI/CD 파이프라인 규�
    - **트리거**: PR 생성
    - **목적**: PR에서 변경된 내용을 임시 Firebase Hosting URL로 배포하여 시각적 검증
 
-### 1.1 `claude-review.yml` (위험한 변경 심층 리뷰) — 게이트가 아니다
+### 1.1 `claude-review.yml` (PR 자동 코드 리뷰) — 게이트가 아니다
 
-**워크플로·보안 규칙·`firebase.json`·런타임 버전(`.node-version`·`functions/package.json`)·함수 등록과
-트리거·`src/lib/firestore/`·리뷰어 자신**을 건드린 PR에만 `scripts/claude-review/claude-pr-review.ts`가
-Claude Opus 5.5로 리뷰 코멘트를 남긴다. 계기는 #664다 — Functions를 nodejs24로 올렸는데 Gen1 함수가
+문서 전용 PR을 뺀 모든 PR에 `scripts/claude-review/claude-pr-review.ts`가 Claude Opus 5.5로 리뷰
+코멘트를 남긴다. 계기는 #664다 — Functions를 nodejs24로 올렸는데 Gen1 함수가
 nodejs24를 지원하지 않아 배포가 깨졌다. diff만 보면 문제가 없어 보이는 **diff 밖의 제약**을 보게 하는
 것이 이 리뷰의 몫이다.
 
-**자동 리뷰는 이것 하나다.** 모든 PR을 보던 Gemini 리뷰는 2026-12-30 운영자 결정(리뷰는 Claude API만
-쓴다)으로 없앴다. 위험 경로가 아닌 PR과 Dependabot PR에는 자동 리뷰 코멘트가 없는 것이 정상이다.
+**자동 리뷰는 이것 하나다.** 2026-12-30 운영자 결정으로 Gemini 리뷰를 없애고, 위험 경로만 보던 Claude
+리뷰를 모든 PR로 넓혔다.
 
 - **머지를 막지 않는다.** 실패해도 항상 exit 0이고 필수 체크로 걸지 않는다. 판정의 축은 CI(lint·타입·
   테스트·Rules·E2E·번들 예산·CodeQL)에 둔다.
@@ -45,15 +44,12 @@ nodejs24를 지원하지 않아 배포가 깨졌다. diff만 보면 문제가 �
 - **이벤트는 `pull_request`다 — `pull_request_target`으로 바꾸지 말 것.** GitHub가 2026-12-02부터 공개
   저장소의 `pull_request_target`을 기본 정책으로 막는다. PR 머지 커밋의 스크립트가 시크릿과 함께 돌므로
   포크 PR은 건너뛰고, 액션은 SHA로 고정한다.
-- **위험 경로의 단일 원본은 워크플로의 `paths:`다.** 스크립트는 경로를 다시 판정하지 않는다. 경로를
-  더하거나 뺄 때 이 목록만 고친다(지난 한 달 기준 PR의 약 45%가 해당).
-  그래서 나중 푸시에서 위험 경로 변경을 되돌리면 워크플로가 다시 돌지 않아 **이전 Claude 코멘트가 그대로
-  남는다** — 낡은 코멘트일 수 있으니 커밋 시점을 보고 읽는다.
 - **이 워크플로는 SDK를 설치한다** — Anthropic 공식 SDK만 든 `scripts/claude-review/` 폴더 하나를
   lockfile 그대로 `npm ci --ignore-scripts`로. 루트 의존성 설치·빌드·테스트는 넣지 않는다(테스트가 막는다).
   SDK 버전은 package.json에 정확히 고정하고, 갱신은 그 폴더 전용 Dependabot PR로만 들어온다.
-- **시크릿 `ANTHROPIC_API_KEY`는 저장소 시크릿에만 둔다.** Dependabot PR·포크 PR·초안 PR은 잡을
-  건너뛴다. Functions가 쓰는 Claude 키와 별개 키·별개 워크스페이스이고, Console에서 월 사용 한도를 건다.
+- **시크릿 `ANTHROPIC_API_KEY`가 저장소 시크릿과 Dependabot 시크릿 두 곳에 필요하다.** Dependabot PR은
+  Dependabot 시크릿만 받는다. 없으면 리뷰를 건너뛰고 `::warning`을 남긴다. 포크 PR·초안 PR과 **리뷰 SDK를
+  올리는 Dependabot PR**(검증 안 된 새 SDK가 키와 함께 돌게 된다)은 잡을 건너뛴다. Functions가 쓰는 Claude 키와 별개 키·별개 워크스페이스이고, Console에서 월 사용 한도를 건다.
 - **코멘트 끝에 회당 토큰 수와 어림 비용을 적는다.** 한도를 조정하거나 모델(Sonnet)·effort를 바꿀 때
   이 숫자를 근거로 삼는다. 지금은 effort `medium`(Opus 5.5 기본값)이다.
 - 스크립트는 SDK를 `callClaude` 안에서만, 모듈 이름을 변수로 두고 불러온다. 글자 그대로 import하면

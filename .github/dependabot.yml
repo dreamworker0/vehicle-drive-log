@@ -85,9 +85,9 @@ updates:
       - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
 
-  # Claude 심층 리뷰(claude-review.yml) 전용 SDK. 시크릿을 쥔 잡에 설치되므로 package.json에 정확한
-  # 버전으로 고정해 두고, 갱신은 이 PR로만 들어오게 한다(버전이 diff에 드러난다). Dependabot PR에는
-  # Claude 키를 주지 않으므로 이 PR 자체는 Gemini가 리뷰한다.
+  # Claude 리뷰(claude-review.yml) 전용 SDK. 시크릿을 쥔 잡에 설치되므로 package.json에 정확한
+  # 버전으로 고정해 두고, 갱신은 이 PR로만 들어오게 한다(버전이 diff에 드러난다). 이 PR 자체는
+  # Claude 리뷰가 건너뛰므로(새 SDK가 키와 함께 먼저 돌지 않게) 변경 내용을 직접 확인한다.
   - package-ecosystem: npm
     directory: /scripts/claude-review
     schedule:
