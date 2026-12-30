@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import useDriveLogForm from '../../hooks/useDriveLogForm';
 import { useAuth } from '../../hooks/useAuth';
 import useVehiclePriority from '../../hooks/useVehiclePriority';
+import { buildStartKmMismatchMessage } from '../../hooks/driveLogForm/startKmMismatchMessage';
 import MileageInput from './MileageInput';
 import ConfirmModal from '../common/ConfirmModal';
 import type { DriveLog } from '../../types/driveLog';
@@ -285,7 +286,7 @@ export default function DriveLogForm() {
             <ConfirmModal
                 open={!!confirmStartKm}
                 title="출발 주행거리 일치 확인"
-                message={`직전 운행 기록이 ${confirmStartKm?.suggested?.toLocaleString()} km로 끝났습니다.\n\n입력하신 ${confirmStartKm?.original?.toLocaleString()} km 대신, 직전 기록인 ${confirmStartKm?.suggested?.toLocaleString()} km에 맞춰 일치시켜 저장하시겠습니까?`}
+                message={confirmStartKm ? buildStartKmMismatchMessage(confirmStartKm.original, confirmStartKm.suggested) : ''}
                 confirmText="일치시켜 저장"
                 cancelText="취소"
                 onConfirm={handleConfirmStartKm}
