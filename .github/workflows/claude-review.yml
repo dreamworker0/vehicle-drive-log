@@ -32,11 +32,12 @@ concurrency:
 
 jobs:
   review:
-    # 건너뛰는 PR: 포크(시크릿 없음) · 초안(준비되면 ready_for_review로 돈다) · Dependabot의 리뷰 SDK 갱신
-    # (검증 안 된 새 SDK가 Claude 키와 함께 먼저 도는 것을 막는다).
+    # 건너뛰는 PR: 포크(시크릿 없음) · 초안(준비되면 ready_for_review로 돈다) · Dependabot의 리뷰 SDK·액션 갱신
+    # (둘 다 이 잡에서 실행된다 — 검증 안 된 새 코드가 Claude 키와 함께 먼저 도는 것을 막는다).
     if: >-
       github.event.pull_request.head.repo.full_name == github.repository &&
       !startsWith(github.head_ref, 'dependabot/npm_and_yarn/scripts/claude-review/') &&
+      !startsWith(github.head_ref, 'dependabot/github_actions/') &&
       !github.event.pull_request.draft
     runs-on: ubuntu-latest
     # 스크립트의 SDK 상한(5분 × 2회)보다 길게 — 시간 초과도 스크립트가 ::warning으로 처리하게 한다.
