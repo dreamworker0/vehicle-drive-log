@@ -22,69 +22,33 @@ description: 차량운행일지 GitHub Actions 기반 CI/CD 파이프라인 규�
    - **트리거**: PR 생성
    - **목적**: PR에서 변경된 내용을 임시 Firebase Hosting URL로 배포하여 시각적 검증
 
-### 1.1 `gemini-review.yml` (PR 자동 코드 리뷰) — 게이트가 아니다
+### 1.1 `claude-review.yml` (위험한 변경 심층 리뷰) — 게이트가 아니다
 
-`scripts/gemini-pr-review.ts`가 PR diff를 Gemini(`gemini-3.1-flash-lite`)에 보내 리뷰 코멘트를
-남긴다. 범용 리뷰봇과 다른 점은 **CLAUDE.md와 `.agent/rules/`를 변경 경로에 맞춰 골라
-프롬프트에 싣는다**는 것이다(규칙 파일이 단일 원본이므로 규칙을 고치면 리뷰 기준도 따라온다).
+**워크플로·보안 규칙·`firebase.json`·런타임 버전(`.node-version`·`functions/package.json`)·함수 등록과
+트리거·`src/lib/firestore/`·리뷰어 자신**을 건드린 PR에만 `scripts/claude-review/claude-pr-review.ts`가
+Claude Opus 5.5로 리뷰 코멘트를 남긴다. 계기는 #664다 — Functions를 nodejs24로 올렸는데 Gen1 함수가
+nodejs24를 지원하지 않아 배포가 깨졌다. diff만 보면 문제가 없어 보이는 **diff 밖의 제약**을 보게 하는
+것이 이 리뷰의 몫이다.
 
-- **머지를 막지 않는다.** 실패해도 항상 exit 0이고 필수 체크로 걸지 않는다. 기계 판정을
-  게이트로 쓰면 실패가 일상이 되어 진짜 실패를 못 알아본다. 판정의 축은 CI(lint·타입·테스트·
-  Rules·E2E·번들 예산·CodeQL)에 그대로 둔다.
-- **막지 않되 조용히 넘기지도 않는다.** 실패는 `::warning` 주석으로 실행 요약에 남긴다.
-  모델 ID 오타나 API 형식 변경처럼 **항상** 실패하는 고장은 exit 0만 하면 "리뷰가 원래 안
-  붙는 것"과 구별되지 않아 몇 달을 모르고 지나간다(Phase 114의 fail-open과 같은 함정).
-- **봇이 쓴 코멘트만 갈아쓴다.** 갈아쓰기 식별자(마커)는 보이지 않는 HTML 주석이라 누구나
-  자기 코멘트에 심을 수 있다. 작성자 확인 없이 마커만 보고 고르면, 공개 저장소에서 PR을 연
-  사람이 마커 코멘트를 미리 남겨 리뷰 대상을 자기 코멘트로 돌릴 수 있다(`pull-requests: write`
-  토큰은 남의 코멘트도 수정한다). 봇 작성자로 걸러 찾고, 없으면 새로 만든다.
-  **마커는 본문 맨 앞에 있을 때만 인정한다**(`findOwnComment`). Gemini와 Claude 리뷰가 같은
-  `github-actions[bot]`으로 쓰고 리뷰 본문은 diff를 인용하므로, 리뷰어 코드를 고치는 PR에서는 상대
-  마커가 본문 중간에 실린다 — `includes`로 고르면 서로의 리뷰를 덮어쓴다(#670에서 실제로 인용됨).
-- **프롬프트가 CI 중복 지적을 금지한다.** 포맷·미사용 변수·타입 오류·테스트 실패·번들 크기는
-  이미 게이트가 막으므로 리뷰에 적으면 노이즈다.
-- **`GEMINI_API_KEY`가 저장소 시크릿과 Dependabot 시크릿 두 곳에 필요하다.** `pull_request`
-  이벤트에서 Dependabot PR은 Dependabot 시크릿만 받는다. 없으면 조용히 건너뛴다(워크플로는 초록).
-  Functions가 쓰는 Secret Manager 키와는 별개 키를 쓴다 — 사고 범위를 분리한다.
+**자동 리뷰는 이것 하나다.** 모든 PR을 보던 Gemini 리뷰는 2026-12-30 운영자 결정(리뷰는 Claude API만
+쓴다)으로 없앴다. 위험 경로가 아닌 PR과 Dependabot PR에는 자동 리뷰 코멘트가 없는 것이 정상이다.
 
-**이벤트는 `pull_request`다 — `pull_request_target`으로 되돌리지 말 것.** 원래는 Dependabot
-PR에도 시크릿을 주려고 `pull_request_target`을 썼지만, GitHub가 **2026-12-02부터 공개 저장소의
-`pull_request_target`을 기본 정책으로 막아** 모든 실행이 `startup_failure`로 끝났다. 이 워크플로는
-실패해도 초록이라 사흘간 리뷰가 0건인 것을 아무도 몰랐다. 되돌리려면 저장소 Settings → Actions →
-Policies에서 허용 정책을 만들어야 하는데, GitHub 권고("꼭 필요할 때만")에 따라 그 대신 Dependabot
-시크릿을 등록하는 쪽을 택했다.
-
-- **포크 PR은 잡이 돌지 않는다**(`if: head.repo.full_name == github.repository`). 시크릿이 없어 할
-  일도 없다.
-- **PR 머지 커밋의 스크립트가 시크릿과 함께 돈다.** 시크릿을 받는 건 쓰기 권한자의 브랜치와
-  Dependabot뿐이고, Dependabot은 의존성 파일만 바꾸며 이 스크립트는 의존성이 없다. 그래서 의존성
-  설치·빌드·테스트를 이 워크플로에 **추가하지 않는다** — 추가하면 Dependabot PR의 패키지 코드가
-  시크릿과 함께 실행된다.
-- 덕분에 `gemini-review.yml`·`scripts/gemini-pr-review.ts`를 고치는 PR이 **고친 버전으로** 리뷰된다
-  (`pull_request_target` 시절에는 base 버전이 돌아 효과를 머지 뒤 다음 PR에서야 확인했다).
-- **액션은 SHA로 고정한다.** 액션 정의도 PR head에서 읽으므로, Dependabot의 액션 갱신 PR에서 새 릴리스가
-  시크릿과 함께 먼저 돈다. SHA 고정이면 Dependabot이 SHA째 올려 diff에 드러난다.
-- **"초록 = 리뷰가 됐다"가 아니다.** 코멘트가 실제로 달렸는지 가끔 확인한다. Dependabot PR에서
-  `pull-requests: write`로 코멘트가 써지는지는 전환 뒤 첫 Dependabot PR에서 확인한다.
-
-스크립트는 **의존성이 없다** — Node 24의 TS 타입 스트리핑과 내장 `fetch`만 쓰므로 워크플로에
-`npm ci`가 없다(리뷰 1회당 20초 이상 절약). 그래서 타입 스트리핑이 지원하지 않는 문법
-(enum·namespace·파라미터 프로퍼티)은 이 파일에 쓸 수 없다.
-
-### 1.1.1 `claude-review.yml` (위험한 변경 심층 리뷰) — 역시 게이트가 아니다
-
-모든 PR은 위 Gemini 리뷰가 본다. **워크플로·보안 규칙·`firebase.json`·런타임 버전(`.node-version`·
-`functions/package.json`)·함수 등록과 트리거·`src/lib/firestore/`·리뷰어 자신**을 건드린 PR에만
-`scripts/claude-review/claude-pr-review.ts`가 Claude Opus 5.5로 한 번 더 리뷰한다. 계기는 #664다 —
-Functions를 nodejs24로 올렸는데 Gen1 함수가 nodejs24를 지원하지 않아 배포가 깨졌다. diff만 보면 문제가
-없어 보이는 **diff 밖의 제약**을 보게 하는 것이 이 리뷰의 몫이다.
-
+- **머지를 막지 않는다.** 실패해도 항상 exit 0이고 필수 체크로 걸지 않는다. 판정의 축은 CI(lint·타입·
+  테스트·Rules·E2E·번들 예산·CodeQL)에 둔다.
+- **막지 않되 조용히 넘기지도 않는다.** 실패는 `::warning` 주석으로 실행 요약에 남긴다. 모델 ID 오타처럼
+  **항상** 실패하는 고장이 "리뷰가 원래 안 붙는 것"과 구별되지 않으면 몇 달을 모르고 지나간다(Phase 114).
+  **"초록 = 리뷰가 됐다"가 아니다** — 코멘트가 실제로 달렸는지 가끔 확인한다.
+- **CLAUDE.md와 `.agent/rules/`를 변경 경로에 맞춰 골라 프롬프트에 싣는다**(`review-common.ts`). 규칙을
+  고치면 리뷰 기준도 따라온다. CI가 이미 막는 것(포맷·타입·테스트 실패 등)은 지적하지 말라고 지시한다.
+- **봇이 쓰고 마커로 시작하는 코멘트만 갈아쓴다**(`findOwnComment`). 마커는 HTML 주석이라 누구나 자기
+  코멘트에 심을 수 있고, 본문에 인용될 수도 있다(#670).
+- **이벤트는 `pull_request`다 — `pull_request_target`으로 바꾸지 말 것.** GitHub가 2026-12-02부터 공개
+  저장소의 `pull_request_target`을 기본 정책으로 막는다. PR 머지 커밋의 스크립트가 시크릿과 함께 돌므로
+  포크 PR은 건너뛰고, 액션은 SHA로 고정한다.
 - **위험 경로의 단일 원본은 워크플로의 `paths:`다.** 스크립트는 경로를 다시 판정하지 않는다. 경로를
   더하거나 뺄 때 이 목록만 고친다(지난 한 달 기준 PR의 약 45%가 해당).
   그래서 나중 푸시에서 위험 경로 변경을 되돌리면 워크플로가 다시 돌지 않아 **이전 Claude 코멘트가 그대로
   남는다** — 낡은 코멘트일 수 있으니 커밋 시점을 보고 읽는다.
-- 프롬프트·규칙 선택·diff 상한·코멘트 갈아쓰기는 Gemini 리뷰어의 함수를 그대로 쓴다. 마커가 달라
-  서로의 코멘트를 건드리지 않는다. 실패는 Gemini와 같이 `::warning`으로 남기고 잡은 초록이다.
 - **이 워크플로는 SDK를 설치한다** — Anthropic 공식 SDK만 든 `scripts/claude-review/` 폴더 하나를
   lockfile 그대로 `npm ci --ignore-scripts`로. 루트 의존성 설치·빌드·테스트는 넣지 않는다(테스트가 막는다).
   SDK 버전은 package.json에 정확히 고정하고, 갱신은 그 폴더 전용 Dependabot PR로만 들어온다.

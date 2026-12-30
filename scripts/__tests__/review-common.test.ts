@@ -1,8 +1,5 @@
-// Gemini PR 리뷰어(gemini-pr-review.ts)의 순수 헬퍼 단위 테스트.
+// PR 리뷰 공용 함수(claude-review/review-common.ts) 단위 테스트.
 // 규칙 선택·의존성 모드 판정·diff 상한은 프롬프트 비용과 리뷰 품질을 동시에 좌우하므로 고정한다.
-import { readFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { describe, it, expect } from 'vitest';
 import {
     collectRules,
@@ -12,7 +9,7 @@ import {
     buildPrompt,
     findOwnComment,
     type PrFile,
-} from '../gemini-pr-review';
+} from '../claude-review/review-common';
 
 /** 테스트용 PR 파일 한 건. patch 길이만 중요한 경우 내용은 채움 문자로 만든다. */
 function file(filename: string, patchLen = 10, status = 'modified'): PrFile {
@@ -202,51 +199,17 @@ describe('findOwnComment', () => {
     const bot = (body: string) => ({ body, user: { type: 'Bot' } });
 
     it('본문이 자기 마커로 시작하는 봇 코멘트를 고른다', () => {
-        const mine = bot('<!-- gemini-pr-review -->\n## 리뷰');
-        expect(findOwnComment([bot('다른 봇'), mine], '<!-- gemini-pr-review -->')).toBe(mine);
+        const mine = bot('<!-- claude-pr-review -->\n## 리뷰');
+        expect(findOwnComment([bot('다른 봇'), mine], '<!-- claude-pr-review -->')).toBe(mine);
     });
 
     it('본문 중간에 마커를 인용한 다른 리뷰어 코멘트는 고르지 않는다 — 서로 덮어쓰기 방지(#670)', () => {
-        const claude = bot("<!-- claude-pr-review -->\n`expect(MARKER).not.toBe('<!-- gemini-pr-review -->')`");
-        expect(findOwnComment([claude], '<!-- gemini-pr-review -->')).toBeUndefined();
+        const other = bot('<!-- other-bot -->\n`<!-- claude-pr-review -->`');
+        expect(findOwnComment([other], '<!-- claude-pr-review -->')).toBeUndefined();
     });
 
     it('사람이 마커를 심은 코멘트는 고르지 않는다', () => {
-        const human = { body: '<!-- gemini-pr-review -->', user: { type: 'User' } };
-        expect(findOwnComment([human], '<!-- gemini-pr-review -->')).toBeUndefined();
-    });
-});
-
-// 워크플로 자체의 안전 조건. 2026-12-02 GitHub가 공개 저장소의 pull_request_target을 막아
-// 사흘간 리뷰가 조용히 0건이었다(실패해도 초록). 되돌리거나 시크릿 잡에 설치가 끼면 여기서 막는다.
-describe('gemini-review.yml', () => {
-    const yml = readFileSync(
-        resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '.github', 'workflows', 'gemini-review.yml'),
-        'utf-8',
-    );
-    // 주석은 이유 설명에 이벤트 이름을 쓰므로 실제 설정 줄만 본다.
-    const config = yml
-        .split(/\r?\n/)
-        .filter((line) => !line.trimStart().startsWith('#'))
-        .join('\n');
-
-    it('pull_request 이벤트를 쓰고 pull_request_target은 쓰지 않는다', () => {
-        expect(config).toMatch(/^\s{2}pull_request:\s*$/m);
-        expect(config).not.toContain('pull_request_target');
-    });
-
-    it('포크 PR에서는 잡을 건너뛴다', () => {
-        expect(config).toContain('github.event.pull_request.head.repo.full_name == github.repository');
-    });
-
-    it('시크릿을 쥔 잡에서 의존성을 설치·빌드하지 않는다', () => {
-        expect(config).not.toMatch(/\b(npm\s+(ci|i|install|run|exec)|npx|yarn|pnpm|bun)\b|node\s+--run/);
-    });
-
-    it('워크플로 이름과 SHA로 고정한 액션을 유지한다', () => {
-        expect(config).toMatch(/^name: Gemini 리뷰/m);
-        for (const m of config.matchAll(/uses:\s*(\S+)/g)) {
-            expect(m[1]).toMatch(/@[0-9a-f]{40}$/);
-        }
+        const human = { body: '<!-- claude-pr-review -->', user: { type: 'User' } };
+        expect(findOwnComment([human], '<!-- claude-pr-review -->')).toBeUndefined();
     });
 });

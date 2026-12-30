@@ -1,16 +1,16 @@
 name: Claude 리뷰 — 위험한 변경 심층 리뷰
 
-# 모든 PR은 Gemini 리뷰(gemini-review.yml)가 싸게 본다. 이 워크플로는 **아래 `paths:`를 건드린 PR에만**
-# Claude Opus로 한 번 더 리뷰한다(scripts/claude-review/claude-pr-review.ts). 틀리면 배포가 깨지거나
+# **아래 `paths:`를 건드린 PR에만** Claude Opus로 리뷰한다(scripts/claude-review/claude-pr-review.ts). 틀리면 배포가 깨지거나
 # 다른 기관 데이터가 새는 경로들이다. **위험 경로의 단일 원본은 이 `paths:` 목록**이다.
 #
-# 이벤트·포크 처리·SHA 고정은 gemini-review.yml과 같은 이유다(`pull_request_target`은 2026-12-02부터
-# GitHub 기본 정책이 막는다 — .agent/rules/ci-cd.md §1.1).
+# 자동 리뷰는 이것 하나다 — 모든 PR을 보던 Gemini 리뷰는 2026-12-30 운영자 결정으로 없앴다.
 #
-# gemini-review.yml과 다른 점 — **SDK를 설치한다**: Anthropic 공식 SDK만 든 `scripts/claude-review/`
+# `pull_request_target`은 쓰지 않는다(2026-12-02부터 GitHub 기본 정책이 막는다 — .agent/rules/ci-cd.md §1.1).
+#
+# **SDK를 설치한다**: Anthropic 공식 SDK만 든 `scripts/claude-review/`
 # 폴더 하나를 lockfile 그대로(`npm ci`), 설치 스크립트를 끄고(`--ignore-scripts`) 설치한다. 루트 의존성은
 # 설치하지 않는다. 시크릿을 받는 건 쓰기 권한자의 브랜치뿐이다 — Dependabot PR은 아래 `if:`로 건너뛴다
-# (Dependabot 시크릿에 Claude 키를 두지 않는다. 의존성 PR 리뷰는 Gemini 몫이다).
+# (Dependabot 시크릿에 Claude 키를 두지 않는다 — 의존성 PR은 CI와 보안 감사가 본다).
 on:
   pull_request:
     branches: [master]
@@ -31,7 +31,6 @@ on:
       # 멀티테넌트 쿼리 — organizationId 필터가 빠지면 다른 기관 데이터가 샌다
       - 'src/lib/firestore/**'
       # 리뷰어 자신
-      - 'scripts/gemini-pr-review.ts'
       - 'scripts/claude-review/**'
 
 # 최소 권한 — diff를 읽고 코멘트를 남기는 것 외에 아무 것도 하지 않는다.
@@ -56,7 +55,8 @@ jobs:
     # 스크립트의 SDK 상한(5분 × 2회)보다 길게 — 시간 초과도 스크립트가 ::warning으로 처리하게 한다.
     timeout-minutes: 15
     steps:
-      # 시크릿을 쥔 잡이고 액션 정의를 PR head에서 읽으므로 SHA로 고정한다(gemini-review.yml과 같은 이유).
+      # 시크릿을 쥔 잡이고 액션 정의를 PR head에서 읽으므로 SHA로 고정한다 — 검증 안 된
+      # 새 릴리스가 시크릿과 함께 먼저 도는 것을 막는다(갱신은 Dependabot이 SHA째 올린다).
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Setup Node 24

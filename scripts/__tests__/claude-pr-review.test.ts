@@ -61,8 +61,7 @@ describe('extractReview', () => {
 });
 
 describe('리뷰어 식별', () => {
-    it('Gemini와 다른 마커를 써서 서로의 코멘트를 갈아쓰지 않는다', () => {
-        expect(MARKER).not.toBe('<!-- gemini-pr-review -->');
+    it('마커는 보이지 않는 HTML 주석이다', () => {
         expect(MARKER).toMatch(/^<!-- .+ -->$/);
     });
 

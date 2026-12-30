@@ -1,12 +1,11 @@
 /**
- * Claude 심층 리뷰 — **위험한 경로를 건드린 PR에만** Claude Opus로 한 번 더 리뷰 코멘트를 남긴다.
+ * Claude 심층 리뷰 — **위험한 경로를 건드린 PR에만** Claude Opus로 리뷰 코멘트를 남긴다.
  *
- * 모든 PR은 Gemini(`scripts/gemini-pr-review.ts`)가 싸게 리뷰한다. 워크플로·런타임·Firestore 규칙·
- * 트리거·멀티테넌트 쿼리처럼 틀리면 배포가 깨지거나 데이터가 새는 경로만 비싼 모델을 붙인다.
+ * 워크플로·런타임·Firestore 규칙·트리거·멀티테넌트 쿼리처럼 틀리면 배포가 깨지거나 데이터가 새는
+ * 경로만 본다. 그 밖의 PR에는 자동 리뷰가 없다(Gemini 리뷰는 2026-12-30에 없앴다 — 리뷰는 Claude API만 쓴다).
  * "어느 경로가 위험한가"는 `.github/workflows/claude-review.yml`의 `paths:`가 단일 원본이다.
  *
- * 프롬프트·규칙 선택·diff 상한은 Gemini 리뷰어의 것을 그대로 쓴다(규칙을 고치면 두 리뷰가 함께 따라온다).
- * 코멘트도 같은 갈아쓰기 함수를 쓰되 마커가 달라 서로의 코멘트를 건드리지 않는다.
+ * 프롬프트·규칙 선택·diff 상한·코멘트 갈아쓰기는 `review-common.ts`에 있다.
  *
  * 실행 환경: Node 24 타입 스트리핑. SDK는 이 폴더의 package.json에만 있다(워크플로가 이 폴더만
  * lockfile 그대로 `npm ci --ignore-scripts`). SDK는 `callClaude` 안에서만 불러온다 — 순수 함수를
@@ -29,23 +28,23 @@ import {
     readIfExists,
     touchesCiConfig,
     upsertComment,
-} from '../gemini-pr-review.ts';
+} from './review-common.ts';
 
 export const MODEL = 'claude-opus-5-5';
-/** Gemini 코멘트(`<!-- gemini-pr-review -->`)와 다른 마커 — 서로 갈아쓰지 않는다. */
+/** 코멘트를 새로 쌓지 않고 갈아쓰기 위한 식별자. */
 export const MARKER = '<!-- claude-pr-review -->';
 
 /** 100만 토큰당 달러(Opus 5.5 입력 $4 · 출력 $20). 코멘트에 회당 비용을 적어 한도 조정의 근거로 쓴다. */
 const PRICE_PER_MTOK = { input: 4, output: 20 };
 
 /**
- * Gemini 프롬프트 앞에 붙이는 심층 리뷰 지시.
+ * 공용 프롬프트 앞에 붙이는 심층 리뷰 지시.
  * #664에서 Functions를 nodejs24로 올렸다가 Gen1 함수(`onUserDelete`)가 nodejs24를 지원하지 않아
  * 배포가 깨졌다 — diff만 보면 문제가 없어 보이는 **diff 밖의 제약**을 보게 하는 것이 이 리뷰의 몫이다.
  */
 export const DEEP_REVIEW_PREAMBLE = [
     '이 PR은 위험 경로(워크플로·런타임·Firestore 규칙·트리거·멀티테넌트 쿼리 등)를 건드려 심층 리뷰 대상이 됐다.',
-    '같은 PR을 다른 리뷰어(Gemini)가 따로 리뷰하므로, 겉으로 드러나는 문제보다 **실제로 배포·실행이 깨지거나',
+    '겉으로 드러나는 문제보다 **실제로 배포·실행이 깨지거나',
     '데이터·권한이 새는 결함**에 집중하라. diff 밖의 제약(배포 대상 런타임과 플랫폼의 지원 범위, GitHub·Firebase',
     '정책, 다른 파일의 호출부)으로 깨질 수 있는 변경은 확실히 아는 경우에 한해 근거와 함께 지적하라.',
     '',
@@ -149,7 +148,7 @@ async function main(): Promise<void> {
         notes.length ? ` · ${notes.join(' · ')}` : '',
         '</sub>',
         '',
-        '<sub>기계 판정이라 틀릴 수 있고, **머지를 막지 않습니다**. 모든 PR의 기본 리뷰는 Gemini가 따로 답니다.</sub>',
+        '<sub>기계 판정이라 틀릴 수 있고, **머지를 막지 않습니다**. lint·타입·테스트·Rules·E2E·번들 예산은 CI가 따로 검사합니다.</sub>',
     ].join('\n');
 
     await upsertComment(repo, pr, `${MARKER}\n## 🔎 Claude 심층 리뷰\n\n${review}\n${footer}`, MARKER);
@@ -158,7 +157,8 @@ async function main(): Promise<void> {
 // 직접 실행일 때만 돈다 — 순수 함수를 단위 테스트에서 import할 수 있게 분리한다.
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
     main().catch((err: unknown) => {
-        // 리뷰 실패로 CI를 빨갛게 만들지 않되, 조용히 넘기지도 않는다(gemini-pr-review.ts와 같은 이유).
+        // 리뷰 실패로 CI를 빨갛게 만들지 않되, 조용히 넘기지도 않는다 — 모델 ID 오타처럼
+        // 항상 실패하는 고장이 "원래 리뷰가 없는 것"처럼 보이지 않게 실행 요약에 남긴다.
         const msg = err instanceof Error ? err.message : String(err);
         console.log(`::warning title=Claude 리뷰 실패::${msg.replace(/\r?\n/g, ' ')}`);
         console.warn(`Claude 리뷰 실패(무시하고 종료): ${msg}`);
