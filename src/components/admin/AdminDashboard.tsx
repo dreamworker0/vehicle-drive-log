@@ -13,7 +13,8 @@ import ReleaseNotesBanner from '../common/ReleaseNotesBanner';
 import { toLocalDateStr } from '../../lib/dateUtils';
 import type { DriveLog } from '../../types/driveLog';
 import type { Organization } from '../../types/organization';
-import AdminOnboardingWizard from './AdminOnboardingWizard';
+import AdminSetupChecklist from './AdminSetupChecklist';
+import { dismissSetupChecklist, getSetupProgress, isSetupChecklistDismissed, isSetupComplete, type SetupProgress } from '../../lib/setupChecklist';
 
 export default function AdminDashboard() {
     const { userData } = useAuth();
@@ -30,12 +31,24 @@ export default function AdminDashboard() {
     });
     const [recentLogs, setRecentLogs] = useState<DriveLog[]>([]);
     const [loading, setLoading] = useState(true);
-    const [showOnboarding, setShowOnboarding] = useState(false);
+    const [showSetup, setShowSetup] = useState(false);
+    const [setupProgress, setSetupProgress] = useState<SetupProgress | null>(null);
     const [inviteCode, setInviteCode] = useState('');
 
     useEffect(() => {
         if (!userData?.organizationId) return;
         const orgId = userData.organizationId;
+
+        /** 시작 안내를 띄운다. progress가 null이면 진행 상태를 읽지 못한 것이다 */
+        const openSetupChecklist = async (progress: SetupProgress | null) => {
+            if (isSetupChecklistDismissed(orgId)) return;
+            setSetupProgress(progress);
+            setShowSetup(true);
+            try {
+                const org = await getOrganization(orgId);
+                setInviteCode((org as Organization)?.inviteCode || '');
+            } catch { /* 초대 코드가 없으면 [직원 관리 열기]만 보인다 */ }
+        };
 
         const fetchStats = async (retryCount = 0) => {
             try {
@@ -70,14 +83,8 @@ export default function AdminDashboard() {
                 });
                 setRecentLogs(logs as DriveLog[]);
 
-                // 온보딩 위자드 표시 조건 확인
-                if (AdminOnboardingWizard.shouldShow(vehicles.length, members.length)) {
-                    setShowOnboarding(true);
-                    try {
-                        const org = await getOrganization(orgId);
-                        setInviteCode((org as Organization)?.inviteCode || '');
-                    } catch { /* noop */ }
-                }
+                const progress = getSetupProgress(vehicles.length, members, Math.max(logs.length, aggregatedData?.count || 0));
+                if (!isSetupComplete(progress)) await openSetupChecklist(progress);
             } catch (err) {
                 // Custom Claims 토큰이 아직 갱신되지 않은 경우 재시도 (최대 2회)
                 const firebaseErr = err as { code?: string; message?: string };
@@ -94,15 +101,8 @@ export default function AdminDashboard() {
                 }
                 console.error('대시보드 로드 실패:', err);
 
-                // 권한 오류로 데이터 로드에 실패해도 온보딩 위자드는 표시
-                // (차량/직원 0인 상태이므로 shouldShow = true)
-                if (isPermError) {
-                    setShowOnboarding(true);
-                    try {
-                        const org = await getOrganization(orgId);
-                        setInviteCode((org as Organization)?.inviteCode || '');
-                    } catch { /* noop */ }
-                }
+                // 갓 승인된 기관은 권한이 늦게 퍼져 여기로 올 수 있다 — 시작 안내는 그래도 보여 준다
+                if (isPermError) await openSetupChecklist(null);
             } finally {
                 setLoading(false);
             }
@@ -121,10 +121,14 @@ export default function AdminDashboard() {
     return (
         <div className="max-w-4xl mx-auto animate-fade-in">
             <ReleaseNotesBanner />
-            {showOnboarding && (
-                <AdminOnboardingWizard
+            {showSetup && (
+                <AdminSetupChecklist
+                    progress={setupProgress}
                     inviteCode={inviteCode}
-                    onDismiss={() => setShowOnboarding(false)}
+                    onDismiss={() => {
+                        if (userData?.organizationId) dismissSetupChecklist(userData.organizationId);
+                        setShowSetup(false);
+                    }}
                 />
             )}
             <h1 className="text-2xl font-bold text-surface-900 dark:text-surface-100 mb-6">대시보드</h1>
