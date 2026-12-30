@@ -1,9 +1,6 @@
 /**
- * Claude 심층 리뷰 — **위험한 경로를 건드린 PR에만** Claude Opus로 리뷰 코멘트를 남긴다.
- *
- * 워크플로·런타임·Firestore 규칙·트리거·멀티테넌트 쿼리처럼 틀리면 배포가 깨지거나 데이터가 새는
- * 경로만 본다. 그 밖의 PR에는 자동 리뷰가 없다(Gemini 리뷰는 2026-12-30에 없앴다 — 리뷰는 Claude API만 쓴다).
- * "어느 경로가 위험한가"는 `.github/workflows/claude-review.yml`의 `paths:`가 단일 원본이다.
+ * Claude PR 리뷰 — 모든 PR에 Claude Opus로 리뷰 코멘트를 남긴다.
+ * 어떤 PR을 건너뛰는지는 `.github/workflows/claude-review.yml`이 정한다.
  *
  * 프롬프트·규칙 선택·diff 상한·코멘트 갈아쓰기는 `review-common.ts`에 있다.
  *
@@ -13,7 +10,7 @@
  *
  * 실패해도 CI를 빨갛게 만들지 않는다(항상 exit 0). 대신 `::warning`으로 실행 요약에 남긴다.
  *
- * 필요 환경변수: ANTHROPIC_API_KEY(없으면 조용히 종료) · GITHUB_TOKEN · GITHUB_REPOSITORY · PR_NUMBER
+ * 필요 환경변수: ANTHROPIC_API_KEY(없으면 경고를 남기고 종료) · GITHUB_TOKEN · GITHUB_REPOSITORY · PR_NUMBER
  */
 import { pathToFileURL } from 'node:url';
 import type Anthropic from '@anthropic-ai/sdk';
@@ -38,12 +35,11 @@ export const MARKER = '<!-- claude-pr-review -->';
 const PRICE_PER_MTOK = { input: 4, output: 20 };
 
 /**
- * 공용 프롬프트 앞에 붙이는 심층 리뷰 지시.
+ * 공용 프롬프트 앞에 붙이는 지시.
  * #664에서 Functions를 nodejs24로 올렸다가 Gen1 함수(`onUserDelete`)가 nodejs24를 지원하지 않아
  * 배포가 깨졌다 — diff만 보면 문제가 없어 보이는 **diff 밖의 제약**을 보게 하는 것이 이 리뷰의 몫이다.
  */
-export const DEEP_REVIEW_PREAMBLE = [
-    '이 PR은 위험 경로(워크플로·런타임·Firestore 규칙·트리거·멀티테넌트 쿼리 등)를 건드려 심층 리뷰 대상이 됐다.',
+export const REVIEW_PREAMBLE = [
     '겉으로 드러나는 문제보다 **실제로 배포·실행이 깨지거나',
     '데이터·권한이 새는 결함**에 집중하라. diff 밖의 제약(배포 대상 런타임과 플랫폼의 지원 범위, GitHub·Firebase',
     '정책, 다른 파일의 호출부)으로 깨질 수 있는 변경은 확실히 아는 경우에 한해 근거와 함께 지적하라.',
@@ -104,7 +100,7 @@ async function callClaude(prompt: string): Promise<Anthropic.Message> {
 
 async function main(): Promise<void> {
     if (!process.env.ANTHROPIC_API_KEY) {
-        console.log('ANTHROPIC_API_KEY가 없어 Claude 리뷰를 건너뜁니다 — 저장소 시크릿에 등록하면 활성화됩니다.');
+        console.log('::warning title=Claude 리뷰 건너뜀::ANTHROPIC_API_KEY가 없습니다 — Dependabot PR이면 Dependabot 시크릿에, 아니면 저장소 시크릿에 등록하세요.');
         return;
     }
     const repo = env('GITHUB_REPOSITORY');
@@ -124,7 +120,7 @@ async function main(): Promise<void> {
     console.log(`파일 ${files.length}건 · diff ${diff.length}자 · 규칙 ${rules.length}개`);
 
     const prompt =
-        DEEP_REVIEW_PREAMBLE +
+        REVIEW_PREAMBLE +
         buildPrompt({
             title: prData.title,
             body: prData.body ?? '',
@@ -144,14 +140,14 @@ async function main(): Promise<void> {
     const footer = [
         '',
         '<sub>',
-        `\`${MODEL}\` 심층 리뷰(위험 경로 변경) · ${usage} · 근거: CLAUDE.md + ${rules.map((r) => r.name).join(', ')}`,
+        `\`${MODEL}\` 자동 리뷰 · ${usage} · 근거: CLAUDE.md + ${rules.map((r) => r.name).join(', ')}`,
         notes.length ? ` · ${notes.join(' · ')}` : '',
         '</sub>',
         '',
         '<sub>기계 판정이라 틀릴 수 있고, **머지를 막지 않습니다**. lint·타입·테스트·Rules·E2E·번들 예산은 CI가 따로 검사합니다.</sub>',
     ].join('\n');
 
-    await upsertComment(repo, pr, `${MARKER}\n## 🔎 Claude 심층 리뷰\n\n${review}\n${footer}`, MARKER);
+    await upsertComment(repo, pr, `${MARKER}\n## 🔎 Claude 코드 리뷰\n\n${review}\n${footer}`, MARKER);
 }
 
 // 직접 실행일 때만 돈다 — 순수 함수를 단위 테스트에서 import할 수 있게 분리한다.
