@@ -4,6 +4,7 @@
 import { onDocumentWritten } from "firebase-functions/firestore";
 import { defineString } from "firebase-functions/params";
 import { getFirestore } from "firebase-admin/firestore";
+import { sendDiscordAlert, escapeDiscordMarkdown } from "../../core/discord";
 import { sendApprovalAlimtalk } from "../../services/alimtalk/sendAlimtalk";
 import { sanitizePromptValue } from "../../utils/helpers";
 import { generateInviteCode } from "../../utils/inviteCode";
@@ -43,6 +44,21 @@ const BLOCKED_CATEGORIES = [
 
 // OCR 프롬프트·문서 유형 판정은 services/driveLog/documentScreen.ts가 단일 원본이다
 // (접수 프리스크린과 동일 규칙을 써야 "접수는 됐는데 트리거가 거절"하는 모순이 생기지 않는다).
+
+/**
+ * AI가 승인도 거절도 하지 않아 '대기 중'으로 남은 신청을 운영자에게 알린다.
+ *
+ * 접수 알림(notifyNewApplication)은 곧 자동 승인될 신청까지 모두 나가므로, 그것만으로는
+ * 사람이 직접 심사해야 하는 건을 가려낼 수 없었다. 알림 실패가 심사 결과에 영향을 주지는 않는다.
+ */
+async function notifyManualReview(orgName: string, documentType: string, reason: string): Promise<void> {
+    await sendDiscordAlert({
+        title: "🙋 🏢 직접 심사가 필요한 기관 신청 (대기 중)",
+        description: `**${escapeDiscordMarkdown(orgName)}** 기관의 신청이 자동 승인되지 않아 '대기 중'에 있습니다.\n\n**사유**: ${escapeDiscordMarkdown(reason)}\n\n[신청 관리 열기](https://drivelog.socialprism.co.kr/super-admin/applications)`,
+        color: 16753920, // 주황색 계열 — 운영자 확인 필요
+        fields: [{ name: "서류 판별", value: escapeDiscordMarkdown(documentType), inline: true }],
+    }).catch((e) => logger.error("Discord alert error:", e));
+}
 
 /**
  * Firestore Trigger — organization 문서에 uniqueNumberImageUrl이 추가되거나 문서가 생성될 때 자동 OCR 실행
@@ -304,8 +320,21 @@ export const autoVerifyDocument = onDocumentWritten(
                 `[AutoVerify] 기관 ${orgName} (${orgId}) AI 분석 완료:`,
                 aiVerified ? "승인 추천" : "거절 추천"
             );
+
+            // 승인·거절로 정해지지 않았으면 '대기 중'에 남는다 → 직접 심사하도록 알린다
+            if (!updateData.status) {
+                await notifyManualReview(
+                    orgName, finalDocType,
+                    reviewReason ?? "비영리 증빙서류(고유번호증 등)로 확인되지 않아 자동 승인하지 않았습니다. 서류 원본을 확인해 주세요."
+                );
+            }
         } catch (error: unknown) {
             logger.error(`[AutoVerify] 기관 ${orgName} (${orgId}) AI 분석 실패:`, error);
+            // 분석에 실패한 신청도 '대기 중'에 그대로 남는다
+            await notifyManualReview(
+                orgName, "분석 실패",
+                "AI가 서류를 분석하는 중에 오류가 나 자동 심사를 마치지 못했습니다. 서류 원본을 확인해 주세요."
+            );
         }
     }
 );
