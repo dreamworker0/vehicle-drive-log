@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { FAQ_ITEMS } from '@/lib/faqData';
+import { stripEmphasis } from '@/lib/releaseNotes';
 
 /**
  * FAQ 데이터 계약.
@@ -36,5 +37,12 @@ describe('FAQ 데이터 계약', () => {
     it('답변에 빈 문단이 없다 — 화면에 빈 줄로 남는다', () => {
         const blank = FAQ_ITEMS.filter(item => item.answer.some(line => !line?.trim()));
         expect(blank.map(item => item.id)).toEqual([]);
+    });
+
+    it('굵은 글씨 표시(**)의 짝이 맞다 — 맞지 않으면 화면에 별표가 그대로 보인다', () => {
+        const broken = FAQ_ITEMS.filter(item =>
+            item.question.includes('**') || item.answer.some(line => stripEmphasis(line).includes('**'))
+        );
+        expect(broken.map(item => item.id)).toEqual([]);
     });
 });

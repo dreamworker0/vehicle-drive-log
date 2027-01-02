@@ -44,6 +44,9 @@ describe('공개 페이지 정적 HTML', () => {
     it('FAQ는 모든 질문과 답을 담는다', () => {
         const text = parse('/faq').querySelector('.static-page')!.textContent!;
         for (const item of FAQ_ITEMS) expect(text).toContain(item.question);
+        // 굵은 글씨 표시(**)는 strong으로 그려지고 별표가 글자로 남지 않는다
+        expect(text).not.toContain('**');
+        expect(parse('/faq').querySelectorAll('.static-page strong').length).toBeGreaterThan(0);
     });
 
     it('업데이트 소식은 최근 날짜만 담는다', () => {

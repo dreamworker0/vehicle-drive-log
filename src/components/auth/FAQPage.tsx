@@ -1,9 +1,11 @@
 import { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 import { FAQ_ITEMS } from '../../lib/faqData';
+import { stripEmphasis } from '../../lib/releaseNotes';
 import useForceLightMode from '../../hooks/useForceLightMode';
 import SEOHead from '../common/SEOHead';
 import PublicNav from '../common/PublicNav';
+import EmphasisText from '../common/EmphasisText';
 
 /** #faqId 형태의 해시에서 인덱스를 추출 (0-based) */
 function parseQHash(hash: string): number | null {
@@ -93,7 +95,7 @@ export default function FAQPage() {
             name: item.question,
             acceptedAnswer: {
                 '@type': 'Answer',
-                text: item.answer.join(' '),
+                text: stripEmphasis(item.answer.join(' ')),
             },
         })),
     }), []);
@@ -105,7 +107,7 @@ export default function FAQPage() {
             .map((item, idx) => ({ item, idx }))
             .filter(({ item }) =>
                 item.question.toLowerCase().includes(q) ||
-                item.answer.some(a => a.toLowerCase().includes(q)),
+                item.answer.some(a => stripEmphasis(a).toLowerCase().includes(q)),
             );
     }, [search]);
 
@@ -240,7 +242,7 @@ export default function FAQPage() {
                                             <div className="px-4 pb-4 pt-2 space-y-1.5">
                                                 {item.answer.map((line, lineIdx) => (
                                                     <p key={lineIdx} className="text-sm text-surface-600 dark:text-surface-400 leading-relaxed">
-                                                        {line}
+                                                        <EmphasisText text={line} />
                                                     </p>
                                                 ))}
                                             </div>

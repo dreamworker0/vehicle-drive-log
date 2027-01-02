@@ -4,7 +4,8 @@
  * 같은 날짜 안에서 주제(area)별 소제목 아래로 모으고, 본문의 `**강조**`를 굵게 보인다.
  * 예전에는 두 화면이 같은 목록을 따로 그렸고, 항목이 배포 순서대로만 쌓였으며 별표가 그대로 보였다.
  */
-import { groupByArea, splitEmphasis, type ReleaseItem } from '../../lib/releaseNotes';
+import { groupByArea, type ReleaseItem } from '../../lib/releaseNotes';
+import EmphasisText from './EmphasisText';
 
 const TYPE_CONFIG: Record<ReleaseItem['type'], { emoji: string; label: string; color: string }> = {
     new: { emoji: '✨', label: '신규', color: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300' },
@@ -16,9 +17,7 @@ function ItemText({ text }: { text: string }) {
     return (
         // min-w-0 + anywhere: 긴 주소(https://…)가 좁은 화면에서 카드 밖으로 넘치지 않게
         <span className="min-w-0 [overflow-wrap:anywhere]">
-            {splitEmphasis(text).map((part, i) => (part.strong
-                ? <strong key={i} className="font-semibold text-surface-800 dark:text-surface-200">{part.text}</strong>
-                : <span key={i}>{part.text}</span>))}
+            <EmphasisText text={text} />
         </span>
     );
 }
