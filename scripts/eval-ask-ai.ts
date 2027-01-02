@@ -16,7 +16,7 @@
  *
  * 사용법(키는 화면에 내지 않는다):
  *   GEMINI_API_KEY=… ANTHROPIC_API_KEY=… npx tsx scripts/eval-ask-ai.ts [--runs 3] [--models gemini,haiku,sonnet] [--out 파일]
- * 비용이 든다 — 질문 16개 × 3번 × 3모델 기준 약 $2(대부분 Sonnet).
+ * 비용이 든다 — 질문 18개 × 3번 × 3모델 기준 약 $2(대부분 Sonnet).
  */
 import { createRequire } from 'node:module';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -46,6 +46,8 @@ interface Case {
 const CASES: Case[] = [
     { id: 'install', q: '앱을 휴대폰 바탕화면에 아이콘으로 꺼내 두고 싶어요', expect: ['app-install'] },
     { id: 'lock', q: '두 달 전 운행일지를 고치려는데 자물쇠 표시가 있고 수정이 안 돼요', expect: ['drive-log-edit-lock'] },
+    { id: 'delete-admin', q: '테스트로 운행일지를 한번 써 봤는데 삭제가 안 돼요', expect: ['delete-drive-log'] },
+    { id: 'delete-card', q: '운행일지를 지웠는데 예약 화면 운행완료에 그대로 남아 있어요', expect: ['delete-drive-log'] },
     { id: 'purpose', q: '운행 목적을 매번 똑같이 치는 게 귀찮아요', expect: ['favorite-purpose'] },
     { id: 'hipass', q: '하이패스 카드 충전한 건 어디에 기록하나요?', expect: ['hipass-charge'] },
     { id: 'apikey', q: '외부 연동 API 담당자가 바뀌어서 키를 새로 바꾸려고 해요. 앱스 스크립트 쪽은 뭘 고쳐야 하나요?', expect: ['external-api'] },
