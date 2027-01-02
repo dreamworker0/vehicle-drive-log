@@ -90,6 +90,11 @@ export function splitEmphasis(text: string): { text: string; strong: boolean }[]
     return parts;
 }
 
+/** `**강조**` 표시만 떼어 낸 글 — 굵게 그릴 수 없는 곳(검색 엔진에 넘기는 글, 글자 검색)에 쓴다 */
+export function stripEmphasis(text: string): string {
+    return splitEmphasis(text).map(part => part.text).join('');
+}
+
 /**
  * '새 소식' 배지 서명 — `최신 날짜#그날 공지 내용의 지문`.
  *
