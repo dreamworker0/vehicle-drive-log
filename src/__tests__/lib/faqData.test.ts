@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { FAQ_ITEMS } from '@/lib/faqData';
+import { FAQ_ITEMS, buildFaqPromptText } from '@/lib/faqData';
 import { stripEmphasis } from '@/lib/releaseNotes';
 
 /**
@@ -44,5 +44,9 @@ describe('FAQ 데이터 계약', () => {
             item.question.includes('**') || item.answer.some(line => stripEmphasis(line).includes('**'))
         );
         expect(broken.map(item => item.id)).toEqual([]);
+    });
+
+    it('AI 도우미에 넘기는 글에는 굵은 글씨 표시(**)가 없다', () => {
+        expect(buildFaqPromptText()).not.toContain('**');
     });
 });
